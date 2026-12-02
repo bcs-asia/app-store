@@ -880,12 +880,12 @@ function run() {
         eq(app._news.items().length, 0, 'no feed, no announcements');
         eq(added.every((x) => x.op === 'source-add' && (x.channel === 'releases' || x.channel === 'branch:main')), true, 'the feeds are added on their release or branch channel');
         eq(added.length, 13, '3.4.14: each missing core BCS feed is added once (not the one already there); the extra ones wait');
-        eq(added.some((x) => /mlurker|dwz365365|Vizualyse|sas46|jsbaughman|Beem-Net|idrive-labs|NamelsMissing|ALMSTRA|robertnisipeanu\/idrive-apps/.test(x.repo)), false, 'no extra source is added by itself');
+        eq(added.some((x) => /mlurker|dwz365365|Vizualyse|sas46|jsbaughman|Beem-Net|idrive-labs|NamelsMissing|alexp50|pinguinooo|hexlay|iAbadia|Impossible43|alexpereap|HasMan|BMWEnthusiastUK|mistergahan|MaxxxFoka|ALMSTRA|robertnisipeanu\/idrive-apps/.test(x.repo)), false, 'no extra source is added by itself');
         {
             // the waiting sources load a batch at a time, when the list is scrolled to its end or the tile is pressed
             app._stRaw = stSources;
             const mm = app._moreModel();
-            eq([mm.pending, mm.loading], [10, false], 'ten sources wait, nothing loads');
+            eq([mm.pending, mm.loading], [20, false], 'twenty sources wait, nothing loads');
             const sui = require('../src/store_ui.js');
             const vm = (more, view) => sui.view({ st: Object.assign({ components: [], catalog: { checking: false }, online: true, busy: null }, stSources), connected: true, secret: true, version: 'x', look: 'red', stack: [{ name: 'main' }], tab: 'store', filter: 'all',
                 view, held: null, more, news: { count: 0, unseen: 0, index: 0, item: null, error: '', busy: false }, checking: false, language: 'en' }).values.grid;
@@ -907,17 +907,27 @@ function run() {
             const s2 = sent.length;
             for (let i = 0; i < 40; i++) { app._ensureBcsSources(stSources); }
             eq(sent.slice(s2).filter((x) => x.op === 'source-add' && x.type === 'github').length, 0, 'sources are never added without a press');
-            for (let n = 0; n < 5; n++) {
+            for (let n = 0; n < 9; n++) {
                 app._loadMore();
                 for (let i = 0; i < 40; i++) { app._ensureBcsSources(stSources); }
                 app._spinStop(); app._moreUntil = 0;
             }
             eq(app._morePending(stSources), 0, 'a few more presses load them all, each once');
-            eq(sent.filter((x) => x.op === 'source-add' && /mlurker|dwz365365|Vizualyse|sas46|jsbaughman|Beem-Net|idrive-labs|NamelsMissing|ALMSTRA|robertnisipeanu\/idrive-apps/.test(x.repo || '')).length, 10, 'ten extra sources, each asked for once');
+            eq(sent.filter((x) => x.op === 'source-add' && /mlurker|dwz365365|Vizualyse|sas46|jsbaughman|Beem-Net|idrive-labs|NamelsMissing|alexp50|pinguinooo|hexlay|iAbadia|Impossible43|alexpereap|HasMan|BMWEnthusiastUK|mistergahan|MaxxxFoka|ALMSTRA|robertnisipeanu\/idrive-apps/.test(x.repo || '')).length, 20, 'twenty extra sources, each asked for once');
             app._spinStop();
         }
+        {
+            const h = app._hmi;
+            app._hmi = 'ID8';
+            const w8 = app._wantedSources().map((e) => e[0]);
+            app._hmi = 'ID7';
+            const w7 = app._wantedSources().map((e) => e[0]);
+            app._hmi = h;
+            eq([w8.includes('grabandrey/idrive-apps'), w8.includes('hexlay/idrive7-custom-apps'), w8.includes('alexp50/bmw-apps')], [true, false, true], '3.4.22: an iDrive 8 car gets the iDrive 8 sources, not the iDrive 7 ones');
+            eq([w7.includes('grabandrey/idrive-apps'), w7.includes('hexlay/idrive7-custom-apps'), w7.includes('alexp50/bmw-apps')], [false, true, true], '3.4.22: an iDrive 7 car gets the iDrive 7 sources, not the iDrive 8 ones');
+        }
         eq(['waliworld/iDrive8-RideTube', 'cauliflowermossgrape/idrive7-apps', 'IterioDev/car-apps', 'noth4m4d/mgu-hamadstools'].every((r) => added.some((x) => x.repo === r)), true, '3.2.2: the new feeds are added');
-        eq(added.some((x) => /bmw-games|nickgcode|eroobeeroo\/idrive7-apps|hexlay|NamelsMissing/.test(x.repo)), false, 'a retired feed is never added');
+        eq(added.some((x) => /bmw-games|nickgcode|eroobeeroo\/idrive7-apps|isaakbruno2/.test(x.repo)), false, 'a retired feed is never added');
         app._connected = wasConnected;
         // the refused source's page closes once the confirm step gives it the focus back: Sources has the message
         app._states.ST_OnlineApps_StoreSource.emit('visible', { visible: true });
