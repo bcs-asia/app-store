@@ -95,9 +95,11 @@ const SOCKET = '/dev/shm/mgu-updater/updater.sock';
 // the id the updater knows the Store by (updater.conf store_app)
 const APP_ID = 'bcs_store';
 // retired: bcs-develop's feeds, and community feeds that proved not to work on the cars (error or sign-in needed); removed from the updater when found
-const RETIRED_SOURCE = new RegExp('^(bcs-develop/|' + ['eroobeeroo/idrive7-apps', 'arefahmad/idrive7-apps', 'pinguinooo/idrive7-apps', 'nickgcode/idrive7-apps',
-    'aurelmarius/bmw-games', 'hexlay/idrive7-custom-apps', 'NamelsMissing/mgu-apps', 'isaakbruno2/carplay-map-cluster', 'istt1899/x3', 'waliworld/MGU-Styles2'].map((r) => r.replace(/[/-]/g, '\\$&') + '$').join('|') + ')', 'i');
+// (3.4.22: pinguinooo, hexlay and NamelsMissing are back on the list: they could be read again when this was checked)
+const RETIRED_SOURCE = new RegExp('^(bcs-develop/|' + ['eroobeeroo/idrive7-apps', 'arefahmad/idrive7-apps', 'nickgcode/idrive7-apps',
+    'aurelmarius/bmw-games', 'isaakbruno2/carplay-map-cluster', 'istt1899/x3', 'waliworld/MGU-Styles2'].map((r) => r.replace(/[/-]/g, '\\$&') + '$').join('|') + ')', 'i');
 // [repo, channel]: BCS's own source first, then the community feeds BCS Store adds when they are missing
+/* [repo, channel, head unit (optional: only for cars with that head unit)] */
 const BCS_SOURCES = [
     ['bcs-asia/app-store', 'releases'],
     ['bimmer-lab/apps', 'branch:main'],
@@ -135,7 +137,22 @@ const BCS_SOURCES = [
     ['waliworld/Beem-Net', 'releases'],
     // 3.4.21: iDrive Labs' apps (Sideways drift telemetry; iDrive 7 and 8; releases catalog) and NamelsMissing's apps (heating, cluster lyrics, light flasher...; iDrive 7; built from the main branch)
     ['idrive-labs/mgu-apps', 'releases'],
-    ['NamelsMissing/mgu-apps', 'branch:main']
+    ['NamelsMissing/mgu-apps', 'branch:main'],
+    // 3.4.22: more community sources found in the AQ MGU audit (read and checked for a Store catalog; the third item says which head unit)
+    ['alexp50/bmw-apps', 'releases'],                       // ambient studio, drive HUD, ADAS probe...
+    ['pinguinooo/idrive7-apps', 'branch:main', 'ID7'],      // lap tracker, shift lights, vitals
+    ['hexlay/idrive7-custom-apps', 'branch:main', 'ID7'],   // M-Copilot, Spotify, System Monitor
+    ['iAbadia/idrive-games', 'branch:main', 'ID7'],         // M Arcade (six games)
+    ['grabandrey/idrive-apps', 'branch:main', 'ID8'],
+    ['grabandrey/esagono-cluster', 'branch:main', 'ID8'],
+    ['Impossible43/vlad-mgu-apps', 'branch:main', 'ID7'],   // CarPlay Map Mirror
+    ['alexpereap/pereaperformance-idrive7-apps', 'branch:main', 'ID7'],   // Flex Fuel
+    ['HasMan/turnkey-ethanol-blend', 'branch:main', 'ID7'], // E-blend display
+    ['BMWEnthusiastUK/mgu-storage-monitor', 'branch:main', 'ID7'],
+    ['mistergahan/mgu-backgammon', 'branch:main', 'ID7'],
+    ['MaxxxFoka/IDRIVE7GAMES', 'branch:main', 'ID7'],
+    ['giuseppesalatino-boop/mgu-apps-id8', 'branch:main', 'ID8'],
+    ['vecyoroleg-lgtm/turnkey-e-blend-id8', 'releases', 'ID8']
 ];
 // The first CORE_SOURCES are added at once; the rest wait until the list is scrolled to its end (a spinner), MORE_BATCH at a time: every source
 // is one more the updater reads at each check, and a car that adds a dozen at once is slow
@@ -574,7 +591,7 @@ class Store extends OnlineApp {
         if (!id) { return 'no install id'; }
         if (raw.busy) { return 'updater busy'; }
         const have = (repo) => raw.sources.some((src) => String(src.label || src.repo || '').toLowerCase() === repo.toLowerCase());
-        if (BCS_SOURCES.some(([repo]) => !have(repo) && !this._bcsSourceAttempted[repo.toLowerCase()])) { return 'adding the other sources'; }
+        if (this._wantedSources().some(([repo]) => !have(repo) && !this._bcsSourceAttempted[repo.toLowerCase()])) { return 'adding the other sources'; }
         if (this._bcsSourceAttempted.feed) { return 'feed requested, waiting'; }
         return 'feed not added yet';
     }
@@ -1700,13 +1717,18 @@ class Store extends OnlineApp {
     }
 
     /* The sources that wait for the list's end: not in the updater and not asked for yet in this run. */
+    /* The sources for this car: the ones meant for the other head unit (iDrive 7 or 8) are left out once the RHMI says which this is. */
+    _wantedSources() {
+        return BCS_SOURCES.filter((e) => !e[2] || !this._hmi || e[2] === this._hmi);
+    }
+
     _morePending(st) {
         const sources = st && Array.isArray(st.sources) ? st.sources : null;
         if (!sources || !this._connected) {
             return 0;
         }
         const have = (repo) => sources.some((src) => String(src.label || src.repo || '').toLowerCase() === repo.toLowerCase());
-        return BCS_SOURCES.slice(CORE_SOURCES).filter(([repo]) => !have(repo) && !this._bcsSourceAttempted[repo.toLowerCase()]).length;
+        return this._wantedSources().slice(CORE_SOURCES).filter(([repo]) => !have(repo) && !this._bcsSourceAttempted[repo.toLowerCase()]).length;
     }
 
     _moreLoading() {
@@ -1793,7 +1815,7 @@ class Store extends OnlineApp {
             return;
         }
         const have = (repo) => st.sources.some((src) => String(src.label || src.repo || '').toLowerCase() === repo.toLowerCase());
-        const next = BCS_SOURCES.find(([repo], i) => !have(repo) && !this._bcsSourceAttempted[repo.toLowerCase()] &&
+        const next = this._wantedSources().find(([repo], i) => !have(repo) && !this._bcsSourceAttempted[repo.toLowerCase()] &&
             (i < CORE_SOURCES || this._moreBudget > 0));
         if (next && BCS_SOURCES.indexOf(next) >= CORE_SOURCES) {
             this._moreBudget -= 1;

@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.4.22
+
+- 14 more community sources, loaded as you scroll the Apps list: alexp50/bmw-apps, pinguinooo/idrive7-apps, hexlay/idrive7-custom-apps, iAbadia/idrive-games, Impossible43/vlad-mgu-apps, alexpereap/pereaperformance-idrive7-apps, HasMan/turnkey-ethanol-blend, BMWEnthusiastUK/mgu-storage-monitor, mistergahan/mgu-backgammon, MaxxxFoka/IDRIVE7GAMES (iDrive 7); grabandrey/idrive-apps, grabandrey/esagono-cluster, giuseppesalatino-boop/mgu-apps-id8, vecyoroleg-lgtm/turnkey-e-blend-id8 (iDrive 8). A car only gets the sources for its own head unit.
+- pinguinooo, hexlay and NamelsMissing are no longer removed as "retired": they could be read again.
+
 ## 3.4.21
 
 - Two more sources, loaded as you scroll the Apps list: idrive-labs/mgu-apps (Sideways drift telemetry; iDrive 7 and 8) and NamelsMissing/mgu-apps (heating, cluster lyrics, light flasher and more; iDrive 7).
