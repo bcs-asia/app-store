@@ -132,7 +132,10 @@ const BCS_SOURCES = [
     ['jsbaughman/apps', 'branch:main'],
     // (3.4.16: waliworld/MGU-Styles2 dropped: HTTP 404 on the car)
     // 3.4.13: waliworld's Beem-Net, a web browser for iDrive 7 and 8 (releases; beta)
-    ['waliworld/Beem-Net', 'releases']
+    ['waliworld/Beem-Net', 'releases'],
+    // 3.4.21: iDrive Labs' apps (Sideways drift telemetry; iDrive 7 and 8; releases catalog) and NamelsMissing's apps (heating, cluster lyrics, light flasher...; iDrive 7; built from the main branch)
+    ['idrive-labs/mgu-apps', 'releases'],
+    ['NamelsMissing/mgu-apps', 'branch:main']
 ];
 // The first CORE_SOURCES are added at once; the rest wait until the list is scrolled to its end (a spinner), MORE_BATCH at a time: every source
 // is one more the updater reads at each check, and a car that adds a dozen at once is slow
