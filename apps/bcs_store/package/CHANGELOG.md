@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.4.21
+
+- Two more sources, loaded as you scroll the Apps list: idrive-labs/mgu-apps (Sideways drift telemetry; iDrive 7 and 8) and NamelsMissing/mgu-apps (heating, cluster lyrics, light flasher and more; iDrive 7).
+
 ## 3.4.20
 
 - One more source loaded with the first ones: eroobeeroo/idrive7-cluster-info.
