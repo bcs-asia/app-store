@@ -160,6 +160,9 @@ const CORE_SOURCES = 15;
 const MORE_BATCH = 3;
 const PAGE_MS = process.env.BCS_PAGE_MS !== undefined ? Number(process.env.BCS_PAGE_MS) || 0 : 650;      // the ring turns this long before the next tiles show (the env is for tests only)
 const OPEN_CHECK_MS = process.env.BCS_OPEN_CHECK_MS !== undefined ? Number(process.env.BCS_OPEN_CHECK_MS) : 1500;   // the look at the sources waits for the first drawn page
+const AUTO_MS = process.env.BCS_AUTO_MS !== undefined ? Number(process.env.BCS_AUTO_MS) : 3000;                 // the slow background loading: one step each
+const AUTO_SOURCE_MS = process.env.BCS_AUTO_MS !== undefined ? Number(process.env.BCS_AUTO_MS) : 8000;          // ... a source gets longer
+const AUTO_IDLE_MS = process.env.BCS_AUTO_MS !== undefined ? 0 : 5000;                                        // ... after the last touch
 const SPIN_MS = 120;            // the spinner turns this often while sources load
 const SPIN_STEP = 45;           // degrees per turn
 const MORE_SHOW_MS = 2500;      // it keeps turning this long after the last source was asked for (the updater reads it then)
@@ -375,6 +378,8 @@ class Store extends OnlineApp {
         this._moreBudget = 0;
         this._moreUntil = 0;
         this._spin = 0;
+        this._query = '';                             // the search typed on the Apps / Tools pages (store_ui.js m.query)
+        this._autoTimer = null;                       // the slow background loading of the next tiles and sources (_autoStep)
         this._limit = { app: PAGE, tool: PAGE };      // tiles of each list shown (store_ui.js PAGE, more at each scroll to the end)
         this._pageLoading = false;
         this._pageTimer = null;
@@ -926,11 +931,12 @@ class Store extends OnlineApp {
             webText: web && web.enabled ? readFile(WEB_URL_FILE) : '', accountsNote: this._accountsNote,
             pick: this._pick && { repo: this._pick.repo, probe: this._pick.probe, tokenNote: !!this._pick.tokenNote },
             setupNote: this._setupNote || null, uplinkNote: this._uplinkNote, proxyNote: this._proxyNote, removeNote: this._removeNote, language: i18n.language(), look: this._look,
-            news: this._newsModel(), checking: this._checking(), more: this._moreModel(), limit: this._limit };
+            news: this._newsModel(), checking: this._checking(), more: this._moreModel(), limit: this._limit, query: this._query };
     }
 
     /* A press on the drawn screens (src/store_ui.js acts). */
     _act(act) {
+        this._drawn.lastTouchAt = Date.now();
         logger.info(`press ${act.do}${act.id ? ` ${act.id}` : ''}`);
         switch (act.do) {
         case 'tab':
@@ -959,6 +965,8 @@ class Store extends OnlineApp {
         case 'check': this._send({ op: 'check' }); break;
         case 'check-updates': this._checkUpdates(); break;
         case 'load-more': this._loadNext(act.kind); break;
+        case 'search': this._search(); break;
+        case 'search-clear': this._query = ''; this._drawn.setFilter(this._drawn.filter); break;
         case 'open':
             if (act.page.name === 'news') {
                 this._newsShow(0);
@@ -1773,6 +1781,72 @@ class Store extends OnlineApp {
     }
 
     /* The next MORE_BATCH waiting sources are asked for (once each per run), and the spinner turns while the updater reads them. */
+    /* Search: the words are typed on the speller (iDrive 7) or the drawn keyboard (iDrive 8) and the Apps / Tools lists show the matches
+     * (store_ui.js); a search with no words clears it. */
+    _search() {
+        this._spell(tr("Search"), null, { label: tr("Search"), layout: 'text', go: tr("Search"), max: 60, text: this._query }).then((text) => {
+            if (typeof text !== 'string') {
+                return;
+            }
+            this._query = text.trim().slice(0, 60);
+            this._drawn.setFilter(this._drawn.filter);
+        });
+    }
+
+    /* The slow background loading: while the Store is quiet (shown on the Apps / Tools list, not touched for AUTO_IDLE_MS, nothing running
+     * at the updater, nothing being typed) one step each AUTO_MS: the next PAGE tiles of a list, and once those are all shown one source
+     * (the updater reads each one at every check). Scrolling to the end still loads at once (_loadNext). */
+    _autoStart() {
+        if (this._autoTimer || this._halted) {
+            return;
+        }
+        this._autoTimer = setTimeout(() => { this._autoTimer = null; this._autoStep(); }, AUTO_MS);
+        if (this._autoTimer.unref) {
+            this._autoTimer.unref();
+        }
+    }
+
+    _autoQuiet() {
+        const d = this._drawn;
+        const busy = this._st && (this._st.busy || this._st.checking || (Array.isArray(this._st.components) && this._st.components.some((c) => c.busy)));
+        return this._visible && this._connected && !this._halted && this._drawnUi() && (d.tab === 'store' || d.tab === 'tools') && d.stack.length <= 1 &&
+            !this._typing && !this._spelling && !this._pageLoading && !this._moreLoading() && !busy && !(d.touch && d.touch.drag) &&
+            Date.now() - (d.lastTouchAt || 0) >= AUTO_IDLE_MS;
+    }
+
+    _autoStep() {
+        if (this._halted || this._shuttingDown) {
+            return;
+        }
+        let waitMore = false;
+        if (this._autoQuiet() && !this._query) {
+            const here = this._drawn.tab === 'tools' ? 'tool' : 'app';
+            const kinds = [here, here === 'tool' ? 'app' : 'tool'];
+            const hidden = (k) => listLength(this._drawnModel(), k) > this._limit[k];
+            const k = kinds.find(hidden);
+            if (k) {
+                this._limit[k] += PAGE;
+                logger.info(`auto: ${k} list to ${this._limit[k]}`);
+                this._render();
+            } else if (this._stRaw && this._morePending(this._stRaw) > 0) {
+                this._moreBudget = 1;
+                this._moreUntil = Date.now() + MORE_SHOW_MS;
+                logger.info('auto: one more source');
+                this._ensureBcsSources(this._stRaw);
+                this._render();
+                waitMore = true;
+            }
+        }
+        // more to do (tiles hidden or sources waiting): look again; the sources are given more time between them
+        const left = ['app', 'tool'].some((k) => listLength(this._drawnModel(), k) > this._limit[k]) || (!!this._stRaw && this._morePending(this._stRaw) > 0);
+        if ((left || !this._stRaw) && this._visible && !this._halted) {
+            this._autoTimer = setTimeout(() => { this._autoTimer = null; this._autoStep(); }, waitMore ? AUTO_SOURCE_MS : AUTO_MS);
+            if (this._autoTimer.unref) {
+                this._autoTimer.unref();
+            }
+        }
+    }
+
     _loadMore() {
         if (!this._connected || this._halted || !this._stRaw || this._moreLoading() || this._morePending(this._stRaw) === 0) {
             return;
@@ -2365,6 +2439,7 @@ class Store extends OnlineApp {
                 this._openCheckTimer.unref();
             }
             this._newsRefresh(false);
+            this._autoStart();
         }
         if (!this._initialized || !this._appStatusService) {
             return;

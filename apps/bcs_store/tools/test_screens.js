@@ -151,7 +151,7 @@ many.components = [many.components[0]];
 for (let i = 0; i < 44; i++) {
     many.components.push(Object.assign({}, many.components[0], { id: `x${i}`, title: `Extra ${i}` }));
 }
-const T = 8;                    // the first card: after the side menu and the All / Installed toggles (installed ones: no button of their own)
+const T = 9;                    // the first card: after the side menu and the All / Installed toggles (installed ones: no button of their own)
 const scroll = {};
 f = frame(fixture.model({ limit: { app: 60, tool: 12 } }, many), { textScale: 1, focus: T + 40, scroll, layout: ID7.layout });
 ok(scroll['store.grid'] > 0 && !f.items[T + 40].reveal, 'the focused tile scrolled into view');

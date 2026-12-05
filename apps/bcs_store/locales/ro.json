@@ -191,6 +191,9 @@
     "May cause CarPlay issues": "Poate cauza probleme cu CarPlay",
     "On the iPhone, turn on Maximize Compatibility": "Pe iPhone, activați Maximizare compatibilitate",
     "This network is 5 GHz only: CarPlay audio may drop": "Această rețea este doar 5 GHz: sunetul CarPlay se poate întrerupe",
-    "Phone over USB": "Telefon prin USB"
+    "Phone over USB": "Telefon prin USB",
+    "Search": "Căutare",
+    "{0} found": "{0} găsite",
+    "Description": "Descriere"
   }
 }

@@ -195,7 +195,10 @@ module.exports = [
    "May cause CarPlay issues": "قد يسبب مشاكل في CarPlay",
    "On the iPhone, turn on Maximize Compatibility": "على iPhone، شغّل «تعظيم التوافق»",
    "This network is 5 GHz only: CarPlay audio may drop": "هذه الشبكة 5 GHz فقط: قد ينقطع صوت CarPlay",
-   "Phone over USB": "الهاتف عبر USB"
+   "Phone over USB": "الهاتف عبر USB",
+   "Search": "بحث",
+   "{0} found": "تم العثور على {0}",
+   "Description": "الوصف"
   }
  },
  {
@@ -392,7 +395,10 @@ module.exports = [
    "May cause CarPlay issues": "Může způsobit potíže s CarPlay",
    "On the iPhone, turn on Maximize Compatibility": "Na iPhonu zapněte Maximalizovat kompatibilitu",
    "This network is 5 GHz only: CarPlay audio may drop": "Tato síť je jen 5 GHz: zvuk CarPlay může vypadávat",
-   "Phone over USB": "Telefon přes USB"
+   "Phone over USB": "Telefon přes USB",
+   "Search": "Hledat",
+   "{0} found": "Nalezeno: {0}",
+   "Description": "Popis"
   }
  },
  {
@@ -589,7 +595,10 @@ module.exports = [
    "May cause CarPlay issues": "Kan give problemer med CarPlay",
    "On the iPhone, turn on Maximize Compatibility": "Slå Maksimer kompatibilitet til på iPhone",
    "This network is 5 GHz only: CarPlay audio may drop": "Dette netværk er kun 5 GHz: CarPlay-lyd kan falde ud",
-   "Phone over USB": "Telefon via USB"
+   "Phone over USB": "Telefon via USB",
+   "Search": "Søg",
+   "{0} found": "{0} fundet",
+   "Description": "Beskrivelse"
   }
  },
  {
@@ -786,7 +795,10 @@ module.exports = [
    "May cause CarPlay issues": "Kann CarPlay stören",
    "On the iPhone, turn on Maximize Compatibility": "Auf dem iPhone „Kompatibilität maximieren“ einschalten",
    "This network is 5 GHz only: CarPlay audio may drop": "Dieses Netz ist nur 5 GHz: CarPlay-Ton kann aussetzen",
-   "Phone over USB": "Telefon über USB"
+   "Phone over USB": "Telefon über USB",
+   "Search": "Suchen",
+   "{0} found": "{0} gefunden",
+   "Description": "Beschreibung"
   }
  },
  {
@@ -983,7 +995,10 @@ module.exports = [
    "May cause CarPlay issues": "Μπορεί να προκαλέσει προβλήματα στο CarPlay",
    "On the iPhone, turn on Maximize Compatibility": "Στο iPhone, ενεργοποιήστε τη Μεγιστοποίηση συμβατότητας",
    "This network is 5 GHz only: CarPlay audio may drop": "Δίκτυο μόνο 5 GHz: ο ήχος του CarPlay μπορεί να διακόπτεται",
-   "Phone over USB": "Τηλέφωνο μέσω USB"
+   "Phone over USB": "Τηλέφωνο μέσω USB",
+   "Search": "Αναζήτηση",
+   "{0} found": "Βρέθηκαν {0}",
+   "Description": "Περιγραφή"
   }
  },
  {
@@ -1180,7 +1195,10 @@ module.exports = [
    "May cause CarPlay issues": "Puede causar problemas con CarPlay",
    "On the iPhone, turn on Maximize Compatibility": "En el iPhone, activa Maximizar compatibilidad",
    "This network is 5 GHz only: CarPlay audio may drop": "Esta red es solo de 5 GHz: el audio de CarPlay puede cortarse",
-   "Phone over USB": "Teléfono por USB"
+   "Phone over USB": "Teléfono por USB",
+   "Search": "Buscar",
+   "{0} found": "{0} encontrados",
+   "Description": "Descripción"
   }
  },
  {
@@ -1377,7 +1395,10 @@ module.exports = [
    "May cause CarPlay issues": "Puede causar problemas con CarPlay",
    "On the iPhone, turn on Maximize Compatibility": "En el iPhone, activa Maximizar compatibilidad",
    "This network is 5 GHz only: CarPlay audio may drop": "Esta red es solo de 5 GHz: el audio de CarPlay puede cortarse",
-   "Phone over USB": "Móvil por USB"
+   "Phone over USB": "Móvil por USB",
+   "Search": "Buscar",
+   "{0} found": "{0} encontrados",
+   "Description": "Descripción"
   }
  },
  {
@@ -1574,7 +1595,10 @@ module.exports = [
    "May cause CarPlay issues": "Voi aiheuttaa ongelmia CarPlayssa",
    "On the iPhone, turn on Maximize Compatibility": "Laita iPhonessa päälle Maksimoi yhteensopivuus",
    "This network is 5 GHz only: CarPlay audio may drop": "Tämä verkko on vain 5 GHz: CarPlayn ääni voi katkeilla",
-   "Phone over USB": "Puhelin USB:n kautta"
+   "Phone over USB": "Puhelin USB:n kautta",
+   "Search": "Haku",
+   "{0} found": "{0} löytyi",
+   "Description": "Kuvaus"
   }
  },
  {
@@ -1771,7 +1795,10 @@ module.exports = [
    "May cause CarPlay issues": "Peut perturber CarPlay",
    "On the iPhone, turn on Maximize Compatibility": "Sur l'iPhone, activez Optimiser la compatibilité",
    "This network is 5 GHz only: CarPlay audio may drop": "Ce réseau est en 5 GHz uniquement : le son CarPlay peut couper",
-   "Phone over USB": "Cellulaire par USB"
+   "Phone over USB": "Cellulaire par USB",
+   "Search": "Rechercher",
+   "{0} found": "{0} trouvés",
+   "Description": "Description"
   }
  },
  {
@@ -1968,7 +1995,10 @@ module.exports = [
    "May cause CarPlay issues": "Peut perturber CarPlay",
    "On the iPhone, turn on Maximize Compatibility": "Sur l'iPhone, activez Optimiser la compatibilité",
    "This network is 5 GHz only: CarPlay audio may drop": "Ce réseau est en 5 GHz uniquement : le son CarPlay peut couper",
-   "Phone over USB": "Téléphone par USB"
+   "Phone over USB": "Téléphone par USB",
+   "Search": "Rechercher",
+   "{0} found": "{0} trouvés",
+   "Description": "Description"
   }
  },
  {
@@ -2165,7 +2195,10 @@ module.exports = [
    "May cause CarPlay issues": "עלול לגרום לבעיות ב-CarPlay",
    "On the iPhone, turn on Maximize Compatibility": "ב-iPhone, הפעל את הגדלת התאימות",
    "This network is 5 GHz only: CarPlay audio may drop": "רשת זו היא 5 GHz בלבד: השמע של CarPlay עלול להיקטע",
-   "Phone over USB": "טלפון דרך USB"
+   "Phone over USB": "טלפון דרך USB",
+   "Search": "חיפוש",
+   "{0} found": "נמצאו {0}",
+   "Description": "תיאור"
   }
  },
  {
@@ -2362,7 +2395,10 @@ module.exports = [
    "May cause CarPlay issues": "CarPlay-problémákat okozhat",
    "On the iPhone, turn on Maximize Compatibility": "Az iPhone-on kapcsolja be: Kompatibilitás maximalizálása",
    "This network is 5 GHz only: CarPlay audio may drop": "Ez a hálózat csak 5 GHz-es: a CarPlay hangja kimaradhat",
-   "Phone over USB": "Telefon USB-n keresztül"
+   "Phone over USB": "Telefon USB-n keresztül",
+   "Search": "Keresés",
+   "{0} found": "{0} találat",
+   "Description": "Leírás"
   }
  },
  {
@@ -2559,7 +2595,10 @@ module.exports = [
    "May cause CarPlay issues": "Dapat menimbulkan masalah CarPlay",
    "On the iPhone, turn on Maximize Compatibility": "Di iPhone, nyalakan Maksimalkan Kompatibilitas",
    "This network is 5 GHz only: CarPlay audio may drop": "Jaringan ini hanya 5 GHz: audio CarPlay bisa terputus",
-   "Phone over USB": "Ponsel lewat USB"
+   "Phone over USB": "Ponsel lewat USB",
+   "Search": "Cari",
+   "{0} found": "{0} ditemukan",
+   "Description": "Deskripsi"
   }
  },
  {
@@ -2756,7 +2795,10 @@ module.exports = [
    "May cause CarPlay issues": "Può causare problemi con CarPlay",
    "On the iPhone, turn on Maximize Compatibility": "Sull'iPhone, attiva Massimizza compatibilità",
    "This network is 5 GHz only: CarPlay audio may drop": "Questa rete è solo a 5 GHz: l'audio di CarPlay può interrompersi",
-   "Phone over USB": "Telefono tramite USB"
+   "Phone over USB": "Telefono tramite USB",
+   "Search": "Cerca",
+   "{0} found": "{0} trovati",
+   "Description": "Descrizione"
   }
  },
  {
@@ -2953,7 +2995,10 @@ module.exports = [
    "May cause CarPlay issues": "CarPlayで問題が起きる場合があります",
    "On the iPhone, turn on Maximize Compatibility": "iPhoneで「互換性を優先」をオン",
    "This network is 5 GHz only: CarPlay audio may drop": "5 GHz 専用：CarPlay の音声が途切れる場合があります",
-   "Phone over USB": "USB接続のスマートフォン"
+   "Phone over USB": "USB接続のスマートフォン",
+   "Search": "検索",
+   "{0} found": "{0}件見つかりました",
+   "Description": "説明"
   }
  },
  {
@@ -3150,7 +3195,10 @@ module.exports = [
    "May cause CarPlay issues": "CarPlay에 문제가 생길 수 있습니다",
    "On the iPhone, turn on Maximize Compatibility": "iPhone에서 호환성 최대화를 켜세요",
    "This network is 5 GHz only: CarPlay audio may drop": "이 네트워크는 5 GHz 전용입니다: CarPlay 오디오가 끊길 수 있습니다",
-   "Phone over USB": "USB로 연결한 휴대폰"
+   "Phone over USB": "USB로 연결한 휴대폰",
+   "Search": "검색",
+   "{0} found": "{0}개 찾음",
+   "Description": "설명"
   }
  },
  {
@@ -3347,7 +3395,10 @@ module.exports = [
    "May cause CarPlay issues": "Kan gi problemer med CarPlay",
    "On the iPhone, turn on Maximize Compatibility": "Slå på Maksimer kompatibilitet på iPhone",
    "This network is 5 GHz only: CarPlay audio may drop": "Dette nettverket er bare 5 GHz: CarPlay-lyden kan falle ut",
-   "Phone over USB": "Telefon via USB"
+   "Phone over USB": "Telefon via USB",
+   "Search": "Søk",
+   "{0} found": "{0} funnet",
+   "Description": "Beskrivelse"
   }
  },
  {
@@ -3546,7 +3597,10 @@ module.exports = [
    "May cause CarPlay issues": "Kan problemen met CarPlay geven",
    "On the iPhone, turn on Maximize Compatibility": "Zet op de iPhone Maximaliseer compatibiliteit aan",
    "This network is 5 GHz only: CarPlay audio may drop": "Dit netwerk is alleen 5 GHz: CarPlay-audio kan wegvallen",
-   "Phone over USB": "Telefoon via USB"
+   "Phone over USB": "Telefoon via USB",
+   "Search": "Zoeken",
+   "{0} found": "{0} gevonden",
+   "Description": "Beschrijving"
   }
  },
  {
@@ -3743,7 +3797,10 @@ module.exports = [
    "May cause CarPlay issues": "Może powodować problemy z CarPlay",
    "On the iPhone, turn on Maximize Compatibility": "Na iPhonie włącz Maksymalizuj zgodność",
    "This network is 5 GHz only: CarPlay audio may drop": "Ta sieć działa tylko w 5 GHz: dźwięk CarPlay może zanikać",
-   "Phone over USB": "Telefon przez USB"
+   "Phone over USB": "Telefon przez USB",
+   "Search": "Szukaj",
+   "{0} found": "Znaleziono: {0}",
+   "Description": "Opis"
   }
  },
  {
@@ -3940,7 +3997,10 @@ module.exports = [
    "May cause CarPlay issues": "Pode causar problemas no CarPlay",
    "On the iPhone, turn on Maximize Compatibility": "No iPhone, ative Maximizar Compatibilidade",
    "This network is 5 GHz only: CarPlay audio may drop": "Esta rede é só de 5 GHz: o áudio do CarPlay pode falhar",
-   "Phone over USB": "Celular via USB"
+   "Phone over USB": "Celular via USB",
+   "Search": "Buscar",
+   "{0} found": "{0} encontrados",
+   "Description": "Descrição"
   }
  },
  {
@@ -4137,7 +4197,10 @@ module.exports = [
    "May cause CarPlay issues": "Pode causar problemas no CarPlay",
    "On the iPhone, turn on Maximize Compatibility": "No iPhone, ative Maximizar compatibilidade",
    "This network is 5 GHz only: CarPlay audio may drop": "Esta rede é só de 5 GHz: o áudio do CarPlay pode falhar",
-   "Phone over USB": "Telemóvel por USB"
+   "Phone over USB": "Telemóvel por USB",
+   "Search": "Pesquisar",
+   "{0} found": "{0} encontrados",
+   "Description": "Descrição"
   }
  },
  {
@@ -4334,7 +4397,10 @@ module.exports = [
    "May cause CarPlay issues": "Poate cauza probleme cu CarPlay",
    "On the iPhone, turn on Maximize Compatibility": "Pe iPhone, activați Maximizare compatibilitate",
    "This network is 5 GHz only: CarPlay audio may drop": "Această rețea este doar 5 GHz: sunetul CarPlay se poate întrerupe",
-   "Phone over USB": "Telefon prin USB"
+   "Phone over USB": "Telefon prin USB",
+   "Search": "Căutare",
+   "{0} found": "{0} găsite",
+   "Description": "Descriere"
   }
  },
  {
@@ -4531,7 +4597,10 @@ module.exports = [
    "May cause CarPlay issues": "Возможны проблемы с CarPlay",
    "On the iPhone, turn on Maximize Compatibility": "На iPhone включите «Максимальная совместимость»",
    "This network is 5 GHz only: CarPlay audio may drop": "Эта сеть только 5 ГГц: звук CarPlay может прерываться",
-   "Phone over USB": "Телефон через USB"
+   "Phone over USB": "Телефон через USB",
+   "Search": "Поиск",
+   "{0} found": "Найдено: {0}",
+   "Description": "Описание"
   }
  },
  {
@@ -4728,7 +4797,10 @@ module.exports = [
    "May cause CarPlay issues": "Môže spôsobiť problémy s CarPlay",
    "On the iPhone, turn on Maximize Compatibility": "Na iPhone zapnite Maximalizovať kompatibilitu",
    "This network is 5 GHz only: CarPlay audio may drop": "Táto sieť je len 5 GHz: zvuk CarPlay môže vypadávať",
-   "Phone over USB": "Telefón cez USB"
+   "Phone over USB": "Telefón cez USB",
+   "Search": "Hľadať",
+   "{0} found": "Nájdené: {0}",
+   "Description": "Popis"
   }
  },
  {
@@ -4925,7 +4997,10 @@ module.exports = [
    "May cause CarPlay issues": "Lahko povzroči težave s CarPlay",
    "On the iPhone, turn on Maximize Compatibility": "V iPhonu vklopite Maksimiraj združljivost",
    "This network is 5 GHz only: CarPlay audio may drop": "To omrežje je samo 5 GHz: zvok CarPlay se lahko prekinja",
-   "Phone over USB": "Telefon prek USB"
+   "Phone over USB": "Telefon prek USB",
+   "Search": "Iskanje",
+   "{0} found": "Najdeno: {0}",
+   "Description": "Opis"
   }
  },
  {
@@ -5122,7 +5197,10 @@ module.exports = [
    "May cause CarPlay issues": "Kan orsaka problem med CarPlay",
    "On the iPhone, turn on Maximize Compatibility": "Slå på Maximera kompatibilitet på iPhone",
    "This network is 5 GHz only: CarPlay audio may drop": "Nätverket är bara 5 GHz: CarPlay-ljudet kan avbrytas",
-   "Phone over USB": "Telefon via USB"
+   "Phone over USB": "Telefon via USB",
+   "Search": "Sök",
+   "{0} found": "{0} hittades",
+   "Description": "Beskrivning"
   }
  },
  {
@@ -5319,7 +5397,10 @@ module.exports = [
    "May cause CarPlay issues": "อาจทำให้ CarPlay มีปัญหา",
    "On the iPhone, turn on Maximize Compatibility": "เปิด เพิ่มความเข้ากันได้สูงสุด บน iPhone",
    "This network is 5 GHz only: CarPlay audio may drop": "เครือข่ายนี้มีเฉพาะ 5 GHz: เสียง CarPlay อาจขาดหาย",
-   "Phone over USB": "โทรศัพท์ผ่าน USB"
+   "Phone over USB": "โทรศัพท์ผ่าน USB",
+   "Search": "ค้นหา",
+   "{0} found": "พบ {0}",
+   "Description": "คำอธิบาย"
   }
  },
  {
@@ -5516,7 +5597,10 @@ module.exports = [
    "May cause CarPlay issues": "CarPlay'de sorunlara yol açabilir",
    "On the iPhone, turn on Maximize Compatibility": "iPhone'da Uyumluluğu Artır'ı açın",
    "This network is 5 GHz only: CarPlay audio may drop": "Bu ağ yalnızca 5 GHz: CarPlay sesi kesilebilir",
-   "Phone over USB": "USB üzerinden telefon"
+   "Phone over USB": "USB üzerinden telefon",
+   "Search": "Ara",
+   "{0} found": "{0} bulundu",
+   "Description": "Açıklama"
   }
  },
  {
@@ -5713,7 +5797,10 @@ module.exports = [
    "May cause CarPlay issues": "Можливі проблеми з CarPlay",
    "On the iPhone, turn on Maximize Compatibility": "На iPhone увімкніть «Максимальна сумісність»",
    "This network is 5 GHz only: CarPlay audio may drop": "Ця мережа лише 5 ГГц: звук CarPlay може перериватися",
-   "Phone over USB": "Телефон через USB"
+   "Phone over USB": "Телефон через USB",
+   "Search": "Пошук",
+   "{0} found": "Знайдено: {0}",
+   "Description": "Опис"
   }
  },
  {
@@ -5910,7 +5997,10 @@ module.exports = [
    "May cause CarPlay issues": "Có thể gây lỗi CarPlay",
    "On the iPhone, turn on Maximize Compatibility": "Trên iPhone, bật Tối đa hóa tương thích",
    "This network is 5 GHz only: CarPlay audio may drop": "Mạng này chỉ có 5 GHz: âm thanh CarPlay có thể bị ngắt",
-   "Phone over USB": "Điện thoại qua USB"
+   "Phone over USB": "Điện thoại qua USB",
+   "Search": "Tìm kiếm",
+   "{0} found": "Tìm thấy {0}",
+   "Description": "Mô tả"
   }
  },
  {
@@ -6109,7 +6199,10 @@ module.exports = [
    "May cause CarPlay issues": "可能导致 CarPlay 出现问题",
    "On the iPhone, turn on Maximize Compatibility": "请在 iPhone 上打开“最大兼容性”",
    "This network is 5 GHz only: CarPlay audio may drop": "此网络仅支持 5 GHz：CarPlay 音频可能中断",
-   "Phone over USB": "通过 USB 连接手机"
+   "Phone over USB": "通过 USB 连接手机",
+   "Search": "搜索",
+   "{0} found": "找到 {0} 个",
+   "Description": "说明"
   }
  },
  {
@@ -6308,7 +6401,10 @@ module.exports = [
    "May cause CarPlay issues": "可能導致 CarPlay 出現問題",
    "On the iPhone, turn on Maximize Compatibility": "請在 iPhone 上開啟「最大相容性」",
    "This network is 5 GHz only: CarPlay audio may drop": "此網路僅支援 5 GHz：CarPlay 音訊可能中斷",
-   "Phone over USB": "透過 USB 使用手機"
+   "Phone over USB": "透過 USB 使用手機",
+   "Search": "搜尋",
+   "{0} found": "找到 {0} 個",
+   "Description": "說明"
   }
  }
 ];

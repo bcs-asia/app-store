@@ -191,6 +191,9 @@
     "May cause CarPlay issues": "Może powodować problemy z CarPlay",
     "On the iPhone, turn on Maximize Compatibility": "Na iPhonie włącz Maksymalizuj zgodność",
     "This network is 5 GHz only: CarPlay audio may drop": "Ta sieć działa tylko w 5 GHz: dźwięk CarPlay może zanikać",
-    "Phone over USB": "Telefon przez USB"
+    "Phone over USB": "Telefon przez USB",
+    "Search": "Szukaj",
+    "{0} found": "Znaleziono: {0}",
+    "Description": "Opis"
   }
 }

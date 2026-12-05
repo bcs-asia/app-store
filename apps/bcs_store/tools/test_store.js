@@ -1349,7 +1349,7 @@ function runDrawn() {
         eq(app._drawnModel().version, 'test', 'the Store\'s version, from where this HMI\'s oap-sdk keeps package.json');
         eq([lastText(proxy(1, 0)), lastText(proxy(1, 3)), lastText(proxy(1, 4)), lastText(proxy(1, 5))],
             ['Apps', 'USB', 'News', 'Settings'], 'proxies in focus order: the six side menu tabs, then the cards');
-        eq(last(new RegExp(`^${proxy(1, 12)}\\.Visible`)), `${proxy(1, 12)}.Visible=0`, 'unused proxies hidden');
+        eq(last(new RegExp(`^${proxy(1, 13)}\\.Visible`)), `${proxy(1, 13)}.Visible=0`, 'unused proxies hidden');
         // a drag moves the grid's rows: each move one frame of two cached layers (the page as the drag started,
         // the rows); the release keeps them, and the next drag draws from them
         const many = Object.assign({}, st, { components: st.components.concat(Array.from({ length: 30 }, (_, i) =>
@@ -1536,7 +1536,7 @@ function runDrawn() {
     }).then(() => {
         eq(drawn.stack.length, 1, 'BACK leaves the page');
         eq(gpu.visible, true, 'and the tabs show');
-        eq(drawn.focus, 8, 'the focus back on the tile the page opened from');
+        eq(drawn.focus, 9, 'the focus back on the tile the page opened from');
         // touch: under Tools, a tap on Renderer's tile opens it; Install installs it beside the other renderer
         app._act({ do: 'tab', tab: 'tools' });
         reset();
@@ -1974,7 +1974,7 @@ function runDrawn() {
             drawn.focusLost = false;
             ccu(101);
             eq(drawn.focus, 6);
-            drawn.focus = 8;                // the first tile: after the side menu and the All / Installed toggles
+            drawn.focus = 9;                // the first tile: after the side menu and the All / Installed toggles
             reset();
             ccu(101, 'DREHGEBER_KURZ_GEDRUECKT');
             ccu(101, 'DREHGEBER_KURZ_GEDRUECKT');
@@ -1984,11 +1984,11 @@ function runDrawn() {
             eq(states.length, 1, 'once while held, an invalid sample in between');
             ccu(101);
             drawn.pop();
-            drawn.focus = 8;
+            drawn.focus = 9;
             reset();
             ccu(101, 'DREHGEBER_KURZ_GEDRUECKT', 1);
             drawn.pop();
-            drawn.focus = 8;
+            drawn.focus = 9;
             ccu(101, 'DREHGEBER_KURZ_GEDRUECKT', 2);
             eq(states.filter((x) => x.indexOf('open') === 0).length, 2, 'a new sequence number while pushed is a new push');
             ccu(101);

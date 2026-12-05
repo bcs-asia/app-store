@@ -1,5 +1,5 @@
 'use strict';
-const { t: tr } = require('./i18n.js');
+const { t: tr, text: textOf } = require('./i18n.js');
 const look = require('./bcs_look.js');
 /**
  * What the renderer screens (src/am_screens.js) show, from mgu-updater's
@@ -24,7 +24,7 @@ const look = require('./bcs_look.js');
  *
  * What a press does rides on the values as `act`: on a button's opts, on
  * each nav, grid and list item, on each filter cell (acts). The acts:
- * { do: 'tab', tab }, { do: 'filter', filter }, { do: 'view', view: 'all' | 'installed' }, { do: 'open', page },
+ * { do: 'tab', tab }, { do: 'filter', filter }, { do: 'view', view: 'all' | 'installed' }, { do: 'search' }, { do: 'search-clear' }, { do: 'open', page },
  * { do: 'back' }, { do: 'check' }, { do: 'check-updates' }, { do: 'install', id }, { do: 'update-all' },
  * { do: 'remove', id, tools? }, { do: 'restart' }, { do: 'safe-mode-off' },
  * { do: 'source-remove', id }, { do: 'account-remove', id }, { do: 'add-source' },
@@ -295,6 +295,28 @@ function wifiChip(m) {
 const PAGE = 12;       // tiles shown at first, and added each time the list is scrolled to its end
 
 /* The Apps tab (kind 'app') and the Tools tab (kind 'tool'): the cards of one kind, the BCS Store first. */
+/* The search (m.query, typed on the speller / drawn keyboard): every word of it is in the app's name, its description or its source
+ * (owner/repo). Returns the kind of the match - 'name', 'description' or 'source' - or '' for none. */
+function searchMatch(m, c, terms, byId) {
+    const lower = (v) => String(v || '').toLowerCase();
+    const s = byId.get(c.source);
+    const name = lower(`${c.title} ${c.id}`);
+    const desc = lower(`${c.description} ${textOf(c, 'description')} ${textOf(c, 'title')}`);
+    const src = lower(s ? `${sourceLabel(s)} ${s.repo || ''} ${s.label || ''}` : '');
+    const has = (hay) => terms.every((t) => hay.indexOf(t) >= 0);
+    if (has(name)) {
+        return 'name';
+    }
+    if (has(desc)) {
+        return 'description';
+    }
+    if (has(src)) {
+        return 'source';
+    }
+    // the words spread over the three ("waze hud jus"): the name or the source, whichever carries the first word
+    return has(`${name} ${desc} ${src}`) ? (src.indexOf(terms[0]) >= 0 && name.indexOf(terms[0]) < 0 ? 'source' : 'name') : '';
+}
+
 function storeView(m, kind) {
     const busy = busyOf(m);
     const busyRow = busy && find(comps(m), busy.id);
@@ -307,8 +329,17 @@ function storeView(m, kind) {
     const full = base.filter((c) => (kind === 'tool' ? isTool(c) : !isTool(c))).sort((a, b) => own(a) - own(b));
     // the All list shows its first PAGE tiles; the rest, and the sources still to load, come as the list is scrolled to its end (a ring below the last row)
     const limit = Math.max(PAGE, (m.limit && m.limit[kind === 'tool' ? 'tool' : 'app']) | 0);
-    const list = installedOnly ? full : full.slice(0, limit);
-    const more = !installedOnly && m.connected && (full.length > list.length || !!(m.more && (m.more.pending > 0 || m.more.loading)));
+    // a search shows every match (no paging, no ring); each tile says where it matched when that is not its name
+    const query = !installedOnly && m.connected ? String(m.query || '').trim() : '';
+    const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
+    const how = new Map();
+    let found = full;
+    if (terms.length) {
+        const byId = new Map((sources(m) || []).map((s) => [s.id, s]));
+        found = full.filter((c) => { const k = searchMatch(m, c, terms, byId); if (k) { how.set(c, k); } return !!k; });
+    }
+    const list = terms.length ? found : installedOnly ? full : full.slice(0, limit);
+    const more = !installedOnly && !terms.length && m.connected && (full.length > list.length || !!(m.more && (m.more.pending > 0 || m.more.loading)));
     const name = sourceNames(list, sources(m));
     const noun = kind === 'tool' ? 'tools' : 'apps';
     // Restart now and Leave safe mode take the toggles' place while they show
@@ -316,14 +347,17 @@ function storeView(m, kind) {
     const toggle = (view, text) => (m.connected && !crowded ? button(text, { do: 'view', view }, { style: (installedOnly ? 'installed' : 'all') === view ? 'primary' : 'outline', color: BLUE, size: 28 }) : hidden);
     return {
         title: { text: kind === 'tool' ? "Tools" : tr("Apps") },
-        subtitle: busyRow ? { text: `${busy.phase === 'download' ? tr("Downloading {0} %", percent(busy)) : tr(PHASE[busy.phase] || 'Installing')} · ${named(m, busyRow)}`, color: BLUE }
+        subtitle: terms.length && !busyRow ? { text: tr("{0} found", found.length), color: DIM } : busyRow ? { text: `${busy.phase === 'download' ? tr("Downloading {0} %", percent(busy)) : tr(PHASE[busy.phase] || 'Installing')} · ${named(m, busyRow)}`, color: BLUE }
             : { text: m.connected ? statusLine(st, true) : statusLine(null, false, m.secret), color: DIM },
         online: { items: wifiChip(m) },
+        // Search types the words (the speller / drawn keyboard); with a search on, its button shows the words and clears them
+        search: m.connected && !crowded && !installedOnly ? (terms.length ? button(query.length > 14 ? query.slice(0, 13) + '…' : query, { do: 'search-clear' }, { vicon: 'close', style: 'primary', color: BLUE, size: 28 })
+            : button(tr("Search"), { do: 'search' }, { vicon: 'search', style: 'outline', color: BLUE, size: 28 })) : hidden,
         viewAll: toggle('all', `All ${noun}`),
         viewInstalled: toggle('installed', 'Installed'),
         safeModeOff: safeModeOff(m),
         restartNow: safeModeOff(m).hidden ? restartNow(m) : hidden,
-        grid: { items: list.map((c) => tile(m, c, busy, name)), more, moreAct: more ? { do: 'load-more', kind } : null, loading: more && !!(m.more && m.more.loading), spin: m.more ? m.more.spin | 0 : 0, empty: m.connected ? (installedOnly ? `No ${noun} installed` : tr("Nothing here")) : '' }
+        grid: { items: list.map((c) => { const t = tile(m, c, busy, name); const k = how.get(c); if (k === 'description') { t.src = tr("Description"); } else if (k === 'source') { t.src = sourceLabel((sources(m) || []).find((x) => x.id === c.source) || {}) ; } return t; }), more, moreAct: more ? { do: 'load-more', kind } : null, loading: more && !!(m.more && m.more.loading), spin: m.more ? m.more.spin | 0 : 0, empty: m.connected ? (installedOnly ? `No ${noun} installed` : tr("Nothing here")) : '' }
     };
 }
 

@@ -167,6 +167,28 @@ module.exports = {
      }
     },
     {
+     "name": "search",
+     "rtype": "gpu",
+     "gpu": "vbutton",
+     "x": 1330,
+     "y": 134,
+     "w": 270,
+     "h": 84,
+     "opts": {
+      "text": "",
+      "vicon": "search",
+      "style": "outline",
+      "size": 30,
+      "shift": {
+       "subtitle": [
+        0,
+        -300
+       ]
+      }
+     },
+     "onTap": "event:search"
+    },
+    {
      "name": "viewAll",
      "rtype": "gpu",
      "gpu": "vbutton",
