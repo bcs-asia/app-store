@@ -39,6 +39,7 @@ card(find(store, 'grid'));
 place(find(store, 'online'), 2200, 146, 640, 84);
 // All apps / Installed: two buttons left of the Wi-Fi chip (texts are set by the view: All apps / All tools, Installed)
 store.components.push(
+    comp('search', 'vbutton', 1330, 134, 270, 84, { text: '', vicon: 'search', style: 'outline', size: 30, shift: { subtitle: [0, -300] } }, 'event:search'),
     comp('viewAll', 'vbutton', 1630, 134, 260, 84, { text: '', vicon: '', style: 'outline', size: 30, shift: { subtitle: [0, -170] } }, 'event:viewAll'),
     comp('viewInstalled', 'vbutton', 1910, 134, 270, 84, { text: '', vicon: '', style: 'outline', size: 30 }, 'event:viewInstalled'));
 

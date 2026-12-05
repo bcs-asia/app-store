@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.4.23
+
+- Search on the Apps and Tools pages (name, description or source; the word chip clears it; "{n} found").
+- The next 12 tiles and the extra sources now load by themselves, slowly, while the Store is quiet.
+
 ## 3.4.22
 
 - 14 more community sources, loaded as you scroll the Apps list: alexp50/bmw-apps, pinguinooo/idrive7-apps, hexlay/idrive7-custom-apps, iAbadia/idrive-games, Impossible43/vlad-mgu-apps, alexpereap/pereaperformance-idrive7-apps, HasMan/turnkey-ethanol-blend, BMWEnthusiastUK/mgu-storage-monitor, mistergahan/mgu-backgammon, MaxxxFoka/IDRIVE7GAMES (iDrive 7); grabandrey/idrive-apps, grabandrey/esagono-cluster, giuseppesalatino-boop/mgu-apps-id8, vecyoroleg-lgtm/turnkey-e-blend-id8 (iDrive 8). A car only gets the sources for its own head unit.

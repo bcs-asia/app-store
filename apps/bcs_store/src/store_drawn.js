@@ -792,6 +792,7 @@ class Drawn extends EventEmitter {
     }
 
     _touchEvent(phase, x, y) {
+        this.lastTouchAt = Date.now();
         if (phase === 'down') {
             if (this.bounceTimer) {
                 this._bounceStop();

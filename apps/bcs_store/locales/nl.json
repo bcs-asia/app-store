@@ -193,6 +193,9 @@
     "May cause CarPlay issues": "Kan problemen met CarPlay geven",
     "On the iPhone, turn on Maximize Compatibility": "Zet op de iPhone Maximaliseer compatibiliteit aan",
     "This network is 5 GHz only: CarPlay audio may drop": "Dit netwerk is alleen 5 GHz: CarPlay-audio kan wegvallen",
-    "Phone over USB": "Telefoon via USB"
+    "Phone over USB": "Telefoon via USB",
+    "Search": "Zoeken",
+    "{0} found": "{0} gevonden",
+    "Description": "Beschrijving"
   }
 }
