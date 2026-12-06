@@ -151,6 +151,14 @@ const BCS_SOURCES = [
     ['BMWEnthusiastUK/mgu-storage-monitor', 'branch:main', 'ID7'],
     ['mistergahan/mgu-backgammon', 'branch:main', 'ID7'],
     ['MaxxxFoka/IDRIVE7GAMES', 'branch:main', 'ID7'],
+    // cluster themes and cluster tools (3.4.24; all open licences: MIT or GPL-3.0)
+    ['FDX100/KB', 'branch:main', 'ID7'],
+    ['james10424/idrive7-custom', 'branch:main', 'ID7'],
+    ['Acmilangr365/idrive7-apps', 'branch:main'],            // a fork of cauliflowermossgrape's with mcluster (needs BimmerCode M cluster design)
+    ['Hyperionism/idrive7-cockpit-plus', 'releases', 'ID7'],
+    ['chyiz/mgu-apps', 'releases', 'ID7'],
+    ['cruzen991/Cluster', 'branch:main', 'ID7'],
+    ['sl0w-apps/gs-apps', 'releases', 'ID7'],                 // G's Dash / Music / TV: PolyForm Strict, installed unchanged from their own releases (never copied)
     ['giuseppesalatino-boop/mgu-apps-id8', 'branch:main', 'ID8'],
     ['vecyoroleg-lgtm/turnkey-e-blend-id8', 'releases', 'ID8']
 ];

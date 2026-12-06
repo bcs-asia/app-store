@@ -885,7 +885,7 @@ function run() {
             // the waiting sources load a batch at a time, when the list is scrolled to its end or the tile is pressed
             app._stRaw = stSources;
             const mm = app._moreModel();
-            eq([mm.pending, mm.loading], [20, false], 'twenty sources wait, nothing loads');
+            eq([mm.pending, mm.loading], [27, false], '27 sources wait, nothing loads');
             const sui = require('../src/store_ui.js');
             const vm = (more, view) => sui.view({ st: Object.assign({ components: [], catalog: { checking: false }, online: true, busy: null }, stSources), connected: true, secret: true, version: 'x', look: 'red', stack: [{ name: 'main' }], tab: 'store', filter: 'all',
                 view, held: null, more, news: { count: 0, unseen: 0, index: 0, item: null, error: '', busy: false }, checking: false, language: 'en' }).values.grid;

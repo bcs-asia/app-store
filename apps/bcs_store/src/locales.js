@@ -2996,9 +2996,9 @@ module.exports = [
    "On the iPhone, turn on Maximize Compatibility": "iPhoneで「互換性を優先」をオン",
    "This network is 5 GHz only: CarPlay audio may drop": "5 GHz 専用：CarPlay の音声が途切れる場合があります",
    "Phone over USB": "USB接続のスマートフォン",
-   "Search": "検索",
+   "Search": "サーチ",
    "{0} found": "{0}件見つかりました",
-   "Description": "説明"
+   "Description": "ディスクリプション"
   }
  },
  {
@@ -3198,7 +3198,7 @@ module.exports = [
    "Phone over USB": "USB로 연결한 휴대폰",
    "Search": "검색",
    "{0} found": "{0}개 찾음",
-   "Description": "설명"
+   "Description": "소개"
   }
  },
  {
@@ -6200,9 +6200,9 @@ module.exports = [
    "On the iPhone, turn on Maximize Compatibility": "请在 iPhone 上打开“最大兼容性”",
    "This network is 5 GHz only: CarPlay audio may drop": "此网络仅支持 5 GHz：CarPlay 音频可能中断",
    "Phone over USB": "通过 USB 连接手机",
-   "Search": "搜索",
+   "Search": "查找",
    "{0} found": "找到 {0} 个",
-   "Description": "说明"
+   "Description": "内容"
   }
  },
  {
@@ -6402,9 +6402,9 @@ module.exports = [
    "On the iPhone, turn on Maximize Compatibility": "請在 iPhone 上開啟「最大相容性」",
    "This network is 5 GHz only: CarPlay audio may drop": "此網路僅支援 5 GHz：CarPlay 音訊可能中斷",
    "Phone over USB": "透過 USB 使用手機",
-   "Search": "搜尋",
+   "Search": "查找",
    "{0} found": "找到 {0} 個",
-   "Description": "說明"
+   "Description": "內容"
   }
  }
 ];

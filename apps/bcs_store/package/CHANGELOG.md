@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.4.24
+
+- 7 more community sources, loaded as you scroll the Apps list: FDX100/KB, james10424/idrive7-custom, Hyperionism/idrive7-cockpit-plus, chyiz/mgu-apps, cruzen991/Cluster, Acmilangr365/idrive7-apps and sl0w-apps/gs-apps.
+
 ## 3.4.23
 
 - Search on the Apps and Tools pages (name, description or source; the word chip clears it; "{n} found").
