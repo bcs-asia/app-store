@@ -172,7 +172,7 @@ function screens() {
             text: '', date: '2026-11-10', src: '', fresh: false } } }],
         ['news-empty', { tab: 'news', stack: main }],
         ['news-new', { tab: 'settings', stack: main, news: { count: 3, index: 0, unseen: 2, item: null } }],
-        ['theme-blue', { tab: 'settings', stack: main.concat([{ name: 'theme' }]), look: 'blue' }],
+        ['theme-red', { tab: 'settings', stack: main.concat([{ name: 'theme' }]), look: 'red' }],
         ['proxy-on', { tab: 'settings', stack: main.concat([{ name: 'proxy' }]) }, proxySt({ on: true, kind: 'socks5', address: '192.168.8.1:7891' })],
         ['proxy-error', { tab: 'settings', stack: main.concat([{ name: 'proxy' }]) },
             proxySt({ on: true, kind: 'http', address: '192.168.8.1:7890', error: 'proxy 192.168.8.1:7890: connection refused (5 tries)' })],

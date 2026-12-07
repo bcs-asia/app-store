@@ -13,7 +13,7 @@ const W = require('./am_widgets.js');
 const { t: tr } = require('./i18n.js');
 const look = require('./bcs_look.js');
 const kit = require('./kit_record.js');
-const { BG, CARBON, RATIO: BG_RATIO } = require('./bcs_bg.js');
+const { BG, CARBON, XMAS, RATIO: BG_RATIO } = require('./bcs_bg.js');
 
 const GREEN = '#35d07f', BLUE = '#e4002b', AMBER = '#ffb020';
 const C = (t, c, d) => (c ? t[c] || c : d);
@@ -103,13 +103,13 @@ function appIconEl(cv, t, b, o) {
 // ---- Settings > Theme: a tile per look, a miniature of the Apps screen in that look over its name ---------------
 /* The Apps screen of look `id` in miniature inside box (x, y, w, h). The corners are those of that look, whichever look is in use. */
 function themeThumb(cv, id, x, y, w, h) {
-    const red = id !== 'blue', lux = id === 'carbon', inUse = look.get().sharp, AC = look.LOOKS[id].accent;
+    const red = id !== 'blue', lux = !!look.LOOKS[id].lux, inUse = look.get().sharp, AC = look.LOOKS[id].accent;
     kit.setSharp(red);
     try {
         const rd = red ? 0 : Math.max(4, w * 0.012), nw = w * 0.13;
         if (red) {
             cv.fillRect(x, y, w, h, '#0a0a0a');
-            const ih = Math.min(h, (w - nw) / BG_RATIO), img = W.picture(lux ? CARBON : BG);
+            const ih = Math.min(h, (w - nw) / BG_RATIO), img = W.picture(id === 'xmas' ? XMAS : lux ? CARBON : BG);
             if (img) cv.image(img, x + nw, y + h - ih, w - nw, ih, 0);
         } else {
             cv.card(x, y, w, h, 0, [[0, '#0d3a5c'], [1, '#06182a']]);
