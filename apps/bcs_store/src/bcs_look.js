@@ -2,7 +2,7 @@
 /**
  * BCS Store's looks, the choice on Settings > Theme:
  *
- *   blue  BCS Blue         the cyan-blue look on the kit's tricolour theme, soft round cards
+ *   xmas  BCS Christmas    (3.4.25, replaces BCS Blue, the default) a midnight-blue winter night with gold: snowy mountains, string lights, dark glass cards with gold frames
  *   red   Performance Red  the black and red sport look: square cards with a red corner flag, a flat red tab, the M4 GT3 backdrop
  *   carbon Luxury Carbon   black carbon fibre with a light sweep, gold buttons and thin gold frames
  *
@@ -13,12 +13,12 @@
 const kit = require('./kit_record.js');
 const RED = '#e4002b';
 const LOOKS = {
-    blue: { id: 'blue', name: 'BCS Blue', theme: 'm_tricolour', accent: '#00bfff', sport: false, sharp: false },
+    xmas: { id: 'xmas', name: 'BCS Christmas', theme: 'm_xmas', accent: '#e8c56a', sport: true, sharp: true, lux: true, photo: 'xmas' },
     carbon: { id: 'carbon', name: 'Luxury Carbon', theme: 'm_carbon', accent: '#d4b36a', sport: true, sharp: true, lux: true, photo: 'carbon' },
     red: { id: 'red', name: 'Performance Red', theme: 'm_red', accent: RED, sport: true, sharp: true, photo: 'red' }
 };
-const ORDER = ['blue', 'red', 'carbon'];
-const DEFAULT = 'red';
+const ORDER = ['xmas', 'red', 'carbon'];
+const DEFAULT = 'xmas';        // a car that chose BCS Blue before 3.4.25 has no such look now and gets this one
 let current = LOOKS[DEFAULT];
 
 const known = (id) => Object.prototype.hasOwnProperty.call(LOOKS, id);

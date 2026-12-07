@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.4.25
+
+- BCS Christmas replaces BCS Blue and is the default look: midnight-blue winter night, gold-framed dark glass cards, gold buttons. Cars that had BCS Blue get it; Performance Red and Luxury Carbon stay as they were.
+
 ## 3.4.24
 
 - 7 more community sources, loaded as you scroll the Apps list: FDX100/KB, james10424/idrive7-custom, Hyperionism/idrive7-cockpit-plus, chyiz/mgu-apps, cruzen991/Cluster, Acmilangr365/idrive7-apps and sl0w-apps/gs-apps.

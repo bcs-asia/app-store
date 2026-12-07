@@ -476,21 +476,21 @@ eq(rowIds(f), ['wifi', 'accounts', 'sources', 'prefer', 'proxy', 'phone', 'theme
 eq(rowIds(screen('settings', {}, { uplink: null, web: null, proxy: null, tokens: null })), ['sources', 'theme', 'system'], 'only Sources, Theme and System without the uplink, the phone page, the proxy and accounts');
 eq(f.values.accessLeft.items.length, 4, 'four rows in the first column');
 f.values.accessLeft.items.concat(f.values.accessRight.items).forEach((i) => eq(i.act.do, i.id === 'sources' ? 'tab' : 'open', `${i.id} opens its page`));
-// Theme: BCS Blue and Performance Red; the one in use is marked, the other a tap away
+// Theme: BCS Christmas (the default), Performance Red and Luxury Carbon; the one in use is marked, the others a tap away
 f = screen('theme');
-eq([text(f, 'title'), own(f)], ['Theme', ['BCS Blue', 'Luxury Carbon', 'Back']]);
-eq(f.values.grid.items.map((i) => [i.title, i.thumb, i.state]), [['BCS Blue', 'blue', 'TAP TO USE'], ['Performance Red', 'red', 'SELECTED'], ['Luxury Carbon', 'carbon', 'TAP TO USE']], 'a tile with a miniature per look');
-eq(f.values.grid.items.map((i) => [i.selected ? 'chip:Selected' : '', i.act]), [['', { do: 'look', id: 'blue' }], ['chip:Selected', null], ['', { do: 'look', id: 'carbon' }]], 'Performance Red is the default');
-f = screen('theme-blue');
-eq(f.values.grid.items.map((i) => [i.selected ? 'chip:Selected' : '', i.act]), [['chip:Selected', null], ['', { do: 'look', id: 'red' }], ['', { do: 'look', id: 'carbon' }]]);
-eq(screen('settings').values.accessRight.items.concat(screen('settings').values.accessLeft.items).find((i) => i.id === 'theme').sub, 'Performance Red');
+eq([text(f, 'title'), own(f)], ['Theme', ['Performance Red', 'Luxury Carbon', 'Back']]);
+eq(f.values.grid.items.map((i) => [i.title, i.thumb, i.state]), [['BCS Christmas', 'xmas', 'SELECTED'], ['Performance Red', 'red', 'TAP TO USE'], ['Luxury Carbon', 'carbon', 'TAP TO USE']], 'a tile with a miniature per look');
+eq(f.values.grid.items.map((i) => [i.selected ? 'chip:Selected' : '', i.act]), [['chip:Selected', null], ['', { do: 'look', id: 'red' }], ['', { do: 'look', id: 'carbon' }]], 'BCS Christmas is the default');
+f = screen('theme-red');
+eq(f.values.grid.items.map((i) => [i.selected ? 'chip:Selected' : '', i.act]), [['', { do: 'look', id: 'xmas' }], ['chip:Selected', null], ['', { do: 'look', id: 'carbon' }]]);
+eq(screen('settings').values.accessRight.items.concat(screen('settings').values.accessLeft.items).find((i) => i.id === 'theme').sub, 'BCS Christmas');
 // the look in use sets the screen's theme and the accent
 {
     const look = require('../src/bcs_look.js');
     const stOf = (lk) => require('../src/store_frame.js').layoutOf(fixture.model({ tab: 'settings', stack: [{ name: 'main' }], look: lk }), { layout: ID7.layout, textScale: ID7.scale }).st;
-    eq([stOf('blue').theme, stOf('red').theme, stOf('carbon').theme], ['m_tricolour', 'm_red', 'm_carbon'], 'each look has its screen theme');
+    eq([stOf('xmas').theme, stOf('red').theme, stOf('carbon').theme], ['m_xmas', 'm_red', 'm_carbon'], 'each look has its screen theme');
     eq(stOf('carbon').components.length, stOf('red').components.length, 'the backdrop is on in both photo looks'); look.use('carbon'); eq(look.accent('#e4002b'), '#d4b36a'); look.use('red');
-    look.use('blue'); eq(look.accent('#e4002b'), '#00bfff'); look.use('red'); eq(look.accent('#e4002b'), '#e4002b');
+    look.use('xmas'); eq(look.accent('#e4002b'), '#e8c56a'); look.use('blue'); eq(look.get().id, 'xmas', 'BCS Blue is gone: a car that chose it gets BCS Christmas'); look.use('red'); eq(look.accent('#e4002b'), '#e4002b');
 }
 // Announcements: one at a time, NEW on the first showing, arrows only with more than one; Settings and its tab say what is new
 f = screen('news');
@@ -813,7 +813,7 @@ eq([text(f, 'state'), text(f, 'note'), f.values.networks.empty, f.values.scan.di
 // the proxy (an updater from 0.8.27): a row in Settings' access card; its page turns it on or off and sets its address
 f = screen('settings');
 eq(f.values.access.items.map((i) => [i.title, i.sub]), [['Wi-Fi', 'Online · Mario iPhone'], ['Accounts', '2 accounts'], ['Sources', '5 sources'], ['Preferred connection', 'Wi-Fi'],
-    ['Proxy', 'Off'], ['Phone access', 'Off'], ['Theme', 'Performance Red'], ['System', 'Store 0.7.0']]);
+    ['Proxy', 'Off'], ['Phone access', 'Off'], ['Theme', 'BCS Christmas'], ['System', 'Store 0.7.0']]);
 eq(f.items.find((i) => i.label === 'Proxy').act, { do: 'open', page: { name: 'proxy' } });
 ok(screen('settings', {}, { proxy: undefined }).labels.indexOf('Proxy') < 0, 'no Proxy row with an updater before 0.8.27');
 eq(screen('settings-proxy-on').values.access.items[4].sub, '192.168.8.1:7891');
