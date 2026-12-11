@@ -27,6 +27,7 @@ process.env.BCS_FEED_TEST = '1';
 process.env.BCS_LOOP_MAX = '1000000';       // the loop breaker has its own test
 process.env.BCS_PAGE_MS = '0';
 process.env.BCS_OFFLINE = '1';           // BCS's own feeds (Announcements, statistics) never reach the internet from a test
+process.env.BCS_ACTIVATION_TEST = '1';   // these fixtures are not a car with a token or prior data; activation has its own test
 const HMI = process.env.STORE_HMI === 'ID8' ? 'ID8' : 'ID7';
 
 const ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'store-test-'));
@@ -869,7 +870,7 @@ function run() {
             eq(app._feedWhy(), 'no install id', 'and the News page says so');
             app._stats.seed = () => 'stable-seed'; app._stats._id = null;
             const u1 = app._feedUrl(); app._stats._id = null; const u2 = app._feedUrl();
-            eq([/\?id=[0-9a-f-]{36}&v=3.4.9&hmi=ID7$/.test(u1), u1 === u2], [true, true], 'with something stable to come from, the same id comes out every time');
+            eq([new RegExp(`\\?id=[0-9a-f-]{36}&v=3.4.9&hmi=${HMI}$`).test(u1), u1 === u2], [true, true], 'with something stable to come from, the same id comes out every time');
             app._stats.seed = seedWas;
             app._packageJson = pjWas;
             app._stats._write = was;
@@ -885,7 +886,9 @@ function run() {
             // the waiting sources load a batch at a time, when the list is scrolled to its end or the tile is pressed
             app._stRaw = stSources;
             const mm = app._moreModel();
-            eq([mm.pending, mm.loading], [27, false], '27 sources wait, nothing loads');
+            // BCS_SOURCES minus CORE_SOURCES, counting only this HMI's own sources (the ID7-only and ID8-only ones are
+            // mutually exclusive, so the two HMIs wait on a different number; see store.js's _wantedSources)
+            eq([mm.pending, mm.loading], [HMI === 'ID8' ? 16 : 27, false], `${HMI === 'ID8' ? 16 : 27} sources wait, nothing loads`);
             const sui = require('../src/store_ui.js');
             const vm = (more, view) => sui.view({ st: Object.assign({ components: [], catalog: { checking: false }, online: true, busy: null }, stSources), connected: true, secret: true, version: 'x', look: 'red', stack: [{ name: 'main' }], tab: 'store', filter: 'all',
                 view, held: null, more, news: { count: 0, unseen: 0, index: 0, item: null, error: '', busy: false }, checking: false, language: 'en' }).values.grid;
@@ -913,7 +916,10 @@ function run() {
                 app._spinStop(); app._moreUntil = 0;
             }
             eq(app._morePending(stSources), 0, 'a few more presses load them all, each once');
-            eq(sent.filter((x) => x.op === 'source-add' && /mlurker|dwz365365|Vizualyse|sas46|jsbaughman|Beem-Net|idrive-labs|NamelsMissing|alexp50|pinguinooo|hexlay|iAbadia|Impossible43|alexpereap|HasMan|BMWEnthusiastUK|mistergahan|MaxxxFoka|ALMSTRA|robertnisipeanu\/idrive-apps/.test(x.repo || '')).length, 20, 'twenty extra sources, each asked for once');
+            // a partial list of the waiting sources' names (not every one: some of these 20 are ID7-only, so fewer of them
+            // are among the sources ID8 waits on)
+            eq(sent.filter((x) => x.op === 'source-add' && /mlurker|dwz365365|Vizualyse|sas46|jsbaughman|Beem-Net|idrive-labs|NamelsMissing|alexp50|pinguinooo|hexlay|iAbadia|Impossible43|alexpereap|HasMan|BMWEnthusiastUK|mistergahan|MaxxxFoka|ALMSTRA|robertnisipeanu\/idrive-apps/.test(x.repo || '')).length,
+                HMI === 'ID8' ? 11 : 20, `${HMI === 'ID8' ? 11 : 20} of them, each asked for once`);
             app._spinStop();
         }
         {

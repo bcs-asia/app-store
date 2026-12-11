@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "bcs_store",
-  "version": "3.4.25",
+  "version": "3.4.26",
   "tree": "package",
   "modules": [
     "src/store.js",
@@ -21,6 +21,7 @@
     "src/bcs_news.js",
     "src/bcs_stats.js",
     "src/bcs_config.js",
+    "src/bcs_activation.js",
     "src/bcs_bg.js",
     "src/am_screens.js",
     "src/am_gpu.js",

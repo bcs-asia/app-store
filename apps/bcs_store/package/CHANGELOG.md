@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.4.26
+
+- Activation: BCS Store now checks for a signed activation token, written onto the car only by the BCS Installer, and shows a lock screen instead of the ordinary Store on any copy without one for that car. Existing installs keep working with no action needed. See apps/bcs_store/src/bcs_activation.js.
+
 ## 3.4.25
 
 - BCS Christmas replaces BCS Blue and is the default look: midnight-blue winter night, gold-framed dark glass cards, gold buttons. Cars that had BCS Blue get it; Performance Red and Luxury Carbon stay as they were.
