@@ -287,8 +287,9 @@ const cases = [
     [statusLine(st({ components: [row({ status: 'installed' })] }), true), 'Up to date, checked 14:02'],
     [statusLine(st({ online: false }), true), 'Offline, checked 14:02'],
     [statusLine(st({ catalog: { checking: true } }), true), 'Checking for updates'],
+    // the component's own raw error never reaches the status line, whatever it says
     [statusLine(st({ components: [row({ error: 'download does not match the catalog (size or sha256)' })] }), true),
-        'DOOM: download does not match the catalog (size or sha256)'],
+        'DOOM: Failed'],
     [statusLine(st({ busy: { id: 'doom', phase: 'install' }, components: [row({})] }), true), '1 update, checked 14:02'],
     [statusLine(st({ privacy: 'mismatch', components: [row({})] }), true), 'App privacy patch not in effect'],
     [statusLine(st({ privacy: 'restart-needed', components: [row({})] }), true), 'App privacy patch not in effect'],
@@ -304,8 +305,8 @@ const cases = [
     // an app of ours whose tile an install that restarted the app manager left hidden
     [statusLine(st({ components: [row({ status: 'installed', tileHidden: true }), row({ id: 'vc' })] }), true), 'Restart head unit to show DOOM'],
     [statusLine(st({ components: [row({ status: 'available', installed: null, tileHidden: true })] }), true), 'Up to date, checked 14:02'],
-    // an install error comes before both
-    [statusLine(st({ mainappGuard: 'x', components: [row({ tileHidden: true, error: 'install failed' })] }), true), 'DOOM: install failed'],
+    // an install error comes before both - never the component's own raw error text
+    [statusLine(st({ mainappGuard: 'x', components: [row({ tileHidden: true, error: 'install failed' })] }), true), 'DOOM: Failed'],
     [statusLine(st({ rebooting: true, components: [row({ error: 'x' })] }), true), 'Restarting'],
     [statusLine(st({ rebootError: 'the head unit did not restart', components: [row({})] }), true),
         'Restart failed: the head unit did not restart'],
@@ -322,7 +323,9 @@ const cases = [
     [probeStatus({ status: 'auth-needed' }), 'Not found or private'],
     [probeStatus({ status: 'offline' }), 'Offline'],
     [probeStatus({ status: 'rate-limited' }), 'GitHub limit reached. Try later or sign in.'],
-    [probeStatus({ status: 'error', error: 'HTTP 500 from api.github.com' }), 'HTTP 500 from api.github.com'],
+    // the probe's own raw error never reaches the screen, whatever it says
+    [probeStatus({ status: 'error', error: 'HTTP 500 from api.github.com' }), 'Failed'],
+    [probeStatus({ status: 'unknown-status' }), 'Failed'],
     // a proxy address: what the updater takes
     [['http://192.168.8.1:7890', 'socks5://192.168.8.1:7891', 'socks5h://u:p@proxy.lan', 'http://[fd00::1]:3128/', ' http://h:1 ', 'SOCKS5://u:p%40ss@h:1']
         .map(proxyUrlError).join(','), ',,,,,'],

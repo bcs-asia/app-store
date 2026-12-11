@@ -270,7 +270,8 @@ two.sources = [{ id: 'idrive7-apps', label: 'cauliflowermossgrape/idrive7-apps' 
 const dooms = (o) => Object.assign({}, two, { components: [Object.assign({}, two.components[0], o), Object.assign({}, two.components[1], { blocked: null })] });
 eq(sub(Object.assign(dooms({}), { busy: { id: 'doom2', op: 'install', phase: 'download', progress: 42, total: 100 } })),
     'Downloading 42 % · DOOM (cauliflowermossgrape)');
-eq(sub(dooms({ error: 'the build failed (exit 3)' })), 'DOOM (cauliflowermossgrape): the build failed (exit 3)');
+// the component's own raw error never reaches the screen, whatever it says
+eq(sub(dooms({ error: 'the build failed (exit 3)' })), 'DOOM (cauliflowermossgrape): Failed');
 // Remove? names which of two installed DOOMs; with one DOOM, its title alone
 const confirmOf = (st) => text(frame(fixture.model({ stack: [{ name: 'main' }, { name: 'app', id: 'doom2' }, { name: 'confirm', kind: 'remove', id: 'doom2' }] }, st),
     { textScale: 1, focus: 0, scroll: {} }), 'title');
@@ -350,8 +351,9 @@ eq(text(laterOf({ stack: [{ name: 'main' }, { name: 'app', id: 'car_vitals' }, {
 later.components = [Object.assign({}, later.components[0], { pendingReboot: false, nextStart: null,
     error: 'the install at the start of the head unit failed: package checksum mismatch at /x' })];
 f = laterOf({ stack: [{ name: 'main' }, { name: 'app', id: 'car_vitals' }] });
+// a failed apply shows that it failed - never the updater's own raw error text
 eq([f.items.map((i) => i.label).slice(0, -6), f.values.desc.lead],
-    [['Try again', 'Back'], 'Failed: the install at the start of the head unit failed: package checksum mismatch at /x']);
+    [['Try again', 'Back'], 'Failed']);
 // with the updater's applyFailed: a failed first install also has Remove (clears it); a failed removal's Try again removes
 later.components[0].applyFailed = 'install';
 eq(laterOf({ stack: [{ name: 'main' }, { name: 'app', id: 'car_vitals' }] }).items.map((i) => i.label).slice(0, -6),
@@ -362,8 +364,8 @@ f = laterOf({ stack: [{ name: 'main' }, { name: 'app', id: 'doom' }] });
 eq([f.items.map((i) => i.label).slice(0, -6), f.items[0].act], [['Try again', 'Back'], { do: 'open', page: { name: 'confirm', kind: 'remove', id: 'doom' } }],
     'a failed removal is tried again');
 
-// an error of about 200 characters is drawn in full, in either unit's box: on a component's page above its description,
-// on a source's page
+// an error of about 200 characters never reaches either unit's box, whole or cut: on a component's page above its
+// description, on a source's page - just that it failed
 const { Recorder } = require(path.join(__dirname, '..', 'src', 'kit_record.js'));
 const LONG = fixture.LONG_ERROR;
 Object.keys(UNITS).forEach((unit) => {
@@ -381,10 +383,10 @@ Object.keys(UNITS).forEach((unit) => {
         }
     };
     let e = shown('app-failed');
-    ok(e.texts.indexOf(`Failed: ${LONG}`) >= 0, `${unit}: the page's failure in full (${e.texts})`);
+    ok(e.texts.indexOf(LONG) === -1 && e.texts.indexOf('Failed') >= 0, `${unit}: the page shows only that it failed (${e.texts})`);
     eq([text(e, 'note1'), e.items[0].label], ['', 'Try again'], `${unit}: not cut into the panel's notes`);
     e = shown('source-failed');
-    ok(e.texts.indexOf(LONG) >= 0, `${unit}: the source's error in full (${e.texts})`);
+    ok(e.texts.indexOf(LONG) === -1, `${unit}: the source's raw error never reaches the screen (${e.texts})`);
 });
 
 // confirm steps: Cancel first

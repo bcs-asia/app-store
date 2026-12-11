@@ -2282,7 +2282,8 @@ class Store extends OnlineApp {
         this._show(C.srcChannel, !!(src && sourceChannel(src)));
         this._show(C.srcAccount, !!(src && sourceAccount(src)));
         this._show(C.srcComponents, !!src);
-        this._text(C.srcError, src && src.error ? String(src.error) : '');
+        // never the updater's own raw error text (src_ui.js's sourceView does the same for iDrive 8)
+        this._text(C.srcError, src && src.error ? tr("Failed") : '');
         this._show(C.srcRemove, !!actions.remove);
         // a private repo no account reaches after a sign-in: the GitHub App's install page
         const app = src && src.status === 'auth-needed' && this._st && this._st.signinApp;
