@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.4.30
+
+- BCS YouTube (bcs-asia/bcs-apps, iDrive 7 and iDrive 8) is now a built-in source, like BCS Store's own repository, so it shows up without the customer having to add it by hand.
+- BCS's own sources (BCS Store and BCS YouTube) no longer show up as entries on the Sources screen, and no longer appear in search results as "found in: source" - their GitHub links stay off a customer's screen. They still work exactly the same; only the Sources list changes.
+- BCS Store and every app from a BCS source (BCS YouTube included) now sort to the top of the Apps and Tools lists, ahead of community sources.
+
 ## 3.4.29
 
 - Fixes a bug in 3.4.26's activation check that could lock an existing, already-activated install out of the Store on its own update, even without any issue on that car: the check now also recognises an upgrade from mgu-deploy's own install bookkeeping, not only from files bcs_store itself may or may not have written. No action needed on any car.

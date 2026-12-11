@@ -89,6 +89,20 @@ eq(f.items[7].act, { do: 'open', page: { name: 'app', id: 'bcs_store', source: '
     const g = frame(fixture.model({ tab: 'store' }, st), { textScale: 1, focus: 0, scroll: {} });
     eq(g.items.filter((i) => i.act && i.act.page && i.act.page.id === 'bcs_store').map((i) => i.act.page.source), ['bcs-asia'], 'BCS Store only from bcs-asia/app-store');
 }
+// BCS's own apps (bcs-asia/bcs-apps, like bcs-asia/app-store) sort above everyone else, and never show up as a
+// source in the Sources list - only the GitHub repos a customer added themselves do
+{
+    const st = fixture.state();
+    st.sources.push({ id: 'bcs-apps', type: 'github', label: 'bcs-asia/bcs-apps', builtin: false, usb: false, channel: 'releases',
+        status: 'ok', error: null, auth: null, checkedAt: 1, components: 1 });
+    st.components.push(Object.assign({}, st.components.find((c) => c.id === 'bcs_store'),
+        { id: 'bcs_youtube', title: 'YouTube', version: '1.0.3', installed: null, status: 'available', source: 'bcs-apps' }));
+    const g = frame(fixture.model({ tab: 'store' }, st), { textScale: 1, focus: 0, scroll: {} });
+    eq(g.values.grid.items.slice(0, 2).map((c) => c.id), ['bcs_store', 'bcs_youtube'], 'BCS Store first, then BCS YouTube, ahead of every other app');
+    const s = frame(fixture.model({ tab: 'sources' }, st), { textScale: 1, focus: 0, scroll: {} });
+    const sLabels = s.items.map((i) => i.label);
+    ok(sLabels.every((l) => l !== 'bcs-asia/app-store' && l !== 'bcs-asia/bcs-apps'), 'neither BCS source is listed on the Sources tab');
+}
 {
     // a USB stick marked as a copy of bcs-asia/app-store offers BCS Store in the USB tab (its row's source is the stick)
     const st = fixture.state();
@@ -467,10 +481,10 @@ f = screen('usb');
 eq(f.labels.slice(6), ['Drive Recorder', 'Install now', 'GPU renderer'], 'not the one for another head unit only');
 eq(text(f, 'subtitle'), 'USB STICK · 2 packages');
 
-// Sources: every source, Add source
+// Sources: every source but BCS's own (never shown here, so its GitHub link stays off a customer's screen), Add source
 f = screen('sources');
-eq(f.labels.slice(6), ['Back', 'robertnisipeanu/mgu-store', 'bcs-asia/app-store', 'cauliflower/idrive7-apps', 'IterioDev/car-apps', 'USB STICK', 'Add source', 'Refresh']);
-eq(text(f, 'subtitle'), '5 sources');
+eq(f.labels.slice(6), ['Back', 'robertnisipeanu/mgu-store', 'cauliflower/idrive7-apps', 'IterioDev/car-apps', 'USB STICK', 'Add source', 'Refresh']);
+eq(text(f, 'subtitle'), '4 sources');
 // Settings: a row per page (Wi-Fi, Accounts, Phone access, Preferred connection, Proxy, System), none without its feature
 f = screen('settings');
 const rowIds = (g) => g.values.accessLeft.items.concat(g.values.accessRight.items).map((i) => i.id);
@@ -814,7 +828,7 @@ eq([text(f, 'state'), text(f, 'note'), f.values.networks.empty, f.values.scan.di
 
 // the proxy (an updater from 0.8.27): a row in Settings' access card; its page turns it on or off and sets its address
 f = screen('settings');
-eq(f.values.access.items.map((i) => [i.title, i.sub]), [['Wi-Fi', 'Online · Mario iPhone'], ['Accounts', '2 accounts'], ['Sources', '5 sources'], ['Preferred connection', 'Wi-Fi'],
+eq(f.values.access.items.map((i) => [i.title, i.sub]), [['Wi-Fi', 'Online · Mario iPhone'], ['Accounts', '2 accounts'], ['Sources', '4 sources'], ['Preferred connection', 'Wi-Fi'],
     ['Proxy', 'Off'], ['Phone access', 'Off'], ['Theme', 'BCS Christmas'], ['System', 'Store 0.7.0']]);
 eq(f.items.find((i) => i.label === 'Proxy').act, { do: 'open', page: { name: 'proxy' } });
 ok(screen('settings', {}, { proxy: undefined }).labels.indexOf('Proxy') < 0, 'no Proxy row with an updater before 0.8.27');
