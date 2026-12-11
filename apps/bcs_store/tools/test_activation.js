@@ -78,6 +78,44 @@ activation.PRIOR_MARKERS.forEach((marker) => {
     eq(activation.status(dir, publicKey), { active: true, reason: 'legacy' }, 'saved news also counts as prior data');
 })();
 
+// --- hasPriorInstall(): mgu-deploy's versions/ layout, independent of any app-level marker ---
+function fakeInstallRoot(versionDirs) {
+    const root = tmpDir();
+    const versions = path.join(root, 'versions');
+    fs.mkdirSync(versions);
+    versionDirs.forEach((v) => fs.mkdirSync(path.join(versions, v)));
+    const dataDir = path.join(root, 'data');
+    fs.mkdirSync(dataDir);
+    return dataDir;
+}
+(() => {
+    const dataDir = fakeInstallRoot(['3.4.28']);
+    eq(activation.hasPriorInstall(dataDir, '3.4.28'), false,
+        'only this version under versions/ (a fresh install): nothing to grandfather from mgu-deploy alone');
+    ok(!fs.existsSync(path.join(dataDir, '..', 'versions', 'nonexistent')), 'sanity: no stray version folder was created');
+})();
+(() => {
+    const dataDir = fakeInstallRoot(['3.4.25', '3.4.28']);
+    eq(activation.hasPriorInstall(dataDir, '3.4.28'), true,
+        'an older version still sits alongside this one under versions/ (an upgrade, before mgu-deploy prunes it): grandfathered by mgu-deploy alone');
+})();
+(() => {
+    // the exact incident this exists for: a car with NONE of the app-level PRIOR_MARKERS (never touched the theme
+    // picker, stats never ran because STATS_URL is empty, feed-swap never hit its narrow timing window, and any
+    // live news arrived only through setFeed(), which never touches disk) - but mgu-deploy's own versions/ folder
+    // still proves this is an upgrade. status() always checks against SELF_VERSION_DIR (where bcs_activation.js
+    // actually sits), so the fake layout's "current" entry has to be that, same as a real car's would be.
+    const dataDir = fakeInstallRoot(['3.4.25', activation.SELF_VERSION_DIR]);
+    eq(activation.status(dataDir, publicKey), { active: true, reason: 'legacy' },
+        'zero app-level markers, no token, but an older version still present under versions/: grandfathered, not locked out');
+    ok(fs.existsSync(path.join(dataDir, activation.LEGACY_FILE)), 'the legacy marker is written from the mgu-deploy signal alone');
+})();
+(() => {
+    const dataDir = fakeInstallRoot([activation.SELF_VERSION_DIR]);
+    eq(activation.status(dataDir, publicKey), { active: false, reason: 'missing' },
+        'a genuinely fresh install (only this version under versions/, no app-level markers, no token): still locked');
+})();
+
 // --- status(): a valid signed token for this car ---
 (() => {
     const dir = tmpDir();
