@@ -30,6 +30,7 @@ const { withAlpha } = require('./kit_canvas.js');
 const { theme: kitTheme } = require('./kit_themes.js');
 const look = require('./bcs_look.js');
 const { BG, CARBON, XMAS } = require('./bcs_bg.js');
+const customBg = require('./bcs_custom_bg.js');
 const { view, icons } = require('./store_ui.js');
 const { tabCells } = require('./am_widgets.js');
 const { gridView, listView, navItems, rightBoxes, keyBoxes, shown, cardBox, cardLayout } = require('./am_store_widgets.js');
@@ -172,16 +173,32 @@ function translated(opts) {
  * dw] }) moves those components right by dx and widens them by dw. */
 function screenOf(v, scroll, layout) {
     const def = (layout || SCREENS).screens.find((s) => s.name === v.screen);
-    const components = def.components.filter((c) => c.name !== 'bgPhoto' || look.get().photo).map((c) => {
+    const components = [];
+    def.components.filter((c) => c.name !== 'bgPhoto' || look.get().photo).forEach((c) => {
         const opts = look.paint(Object.assign(translated(c.opts), v.values[c.name] || {}));
-        if (c.name === 'bgPhoto') opts.src = look.get().photo === 'xmas' ? XMAS : look.get().photo === 'carbon' ? CARBON : BG;
+        if (c.name === 'bgPhoto') {
+            const key = look.get().photo || 'red';
+            const embedded = key === 'xmas' ? XMAS : key === 'carbon' ? CARBON : BG;
+            opts.src = customBg.get(key, embedded);        // a live override file for this look, else its own picture
+        }
         if (layout) {
             SIZES.filter((k) => c.opts[k] !== undefined).forEach((k) => { opts[k] = c.opts[k]; });
         }
         if (c.gpu === 'appGrid' || c.gpu === 'appList') {
             opts.top = scroll[`${def.name}.${c.name}`] || 0;
         }
-        return Object.assign({}, c, { opts });
+        components.push(Object.assign({}, c, { opts }));
+        if (c.name === 'bgPhoto') {
+            // An admin's own override photo rarely comes pre-faded like the built-in backdrops do, so lay a dark
+            // rect over it (same box) when bcs_custom_bg.js says this look's photo wants one - none for the three
+            // built-in looks, which already keep their own text readable (src/bcs_custom_bg.js).
+            const strength = customBg.overlay(look.get().photo || 'red');
+            if (strength > 0) {
+                const alpha = Math.max(0, Math.min(255, Math.round(strength * 255))).toString(16).padStart(2, '0');
+                components.push({ name: 'bgOverlay', rtype: 'gpu', gpu: 'rect', x: c.x, y: c.y, w: c.w, h: c.h,
+                    opts: { color: `#000000${alpha}`, radius: 0 } });
+            }
+        }
     });
     const shift = Object.assign({}, ...components.filter((c) => c.opts.shift && !c.opts.hidden).map((c) => c.opts.shift));
     const placed = components.map((c) => (!shift[c.name] ? c

@@ -1,0 +1,12 @@
+name = "bcs-activation"
+main = "src/index.js"
+compatibility_date = "2024-11-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "bcs-activation"
+database_id = "REPLACE-AFTER-wrangler-d1-create"
+
+# secrets (not stored here):
+#   wrangler secret put ACTIVATION_PRIVATE_KEY   # the PKCS8 PEM from keygen.js - signs every token
+#   wrangler secret put INSTALLER_TOKEN           # a long random password the BCS Installer sends; rejects anyone else's requests

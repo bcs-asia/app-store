@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.4.28
+
+- BCS Christmas's backdrop is now a snowy mountain village at night - a full moon, warm paper lanterns, falling snow - in place of the previous illustrated winter scene. Same BCS red/blue accent colours in the UI on top of it; only the photo behind the cards has changed.
+
+## 3.4.27
+
+- Replaceable backdrop: each look's background photo (behind the Apps, Tools and USB cards) can now be swapped by an admin by dropping a PNG, JPG or WebP file on the car, with no new release needed - an optional overlay file sets how dark a readability overlay goes over it. The built-in BCS Christmas, Performance Red and Luxury Carbon backdrops are unchanged unless a file is dropped in for them. See apps/bcs_store/src/bcs_custom_bg.js.
+
+## 3.4.26
+
+- Activation: BCS Store now checks for a signed activation token, written onto the car only by the BCS Installer, and shows a lock screen instead of the ordinary Store on any copy without one for that car. Existing installs keep working with no action needed. See apps/bcs_store/src/bcs_activation.js.
+
 ## 3.4.25
 
 - BCS Christmas replaces BCS Blue and is the default look: midnight-blue winter night, gold-framed dark glass cards, gold buttons. Cars that had BCS Blue get it; Performance Red and Luxury Carbon stay as they were.
