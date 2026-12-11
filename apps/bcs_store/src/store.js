@@ -72,7 +72,6 @@ const i18n = require('./i18n.js');
 const look = require('./bcs_look.js');
 const { News } = require('./bcs_news.js');
 const { Stats } = require('./bcs_stats.js');
-const activation = require('./bcs_activation.js');
 const customBg = require('./bcs_custom_bg.js');
 const { STATS_URL, FEED_URL, FEED_ENABLED } = require('./bcs_config.js');
 const FEED_ON = !!FEED_ENABLED || process.env.BCS_FEED_TEST === '1';
@@ -346,9 +345,6 @@ class Store extends OnlineApp {
         this._sendTimes = [];            // when the last looping-prone messages to the updater went out (the loop breaker)
         this._halted = false;
         this._feedOn = FEED_ON;
-        // Whether the BCS Installer activated this install for this car (src/bcs_activation.js); checked once, here,
-        // not on every render: it only changes when the Installer writes a new token, which always restarts the Store.
-        this._activation = activation.status(DATA_DIR);
         // A replaceable backdrop photo for Apps/Tools/USB (src/bcs_custom_bg.js): read once at launch, and again
         // whenever the look changes, so an override file dropped at <data>/background/<key>.(png|jpg|webp) shows up
         // without a new release - no cost to ordinary frames, which only ever read the in-memory result (screenOf()).
@@ -950,7 +946,7 @@ class Store extends OnlineApp {
             webText: web && web.enabled ? readFile(WEB_URL_FILE) : '', accountsNote: this._accountsNote,
             pick: this._pick && { repo: this._pick.repo, probe: this._pick.probe, tokenNote: !!this._pick.tokenNote },
             setupNote: this._setupNote || null, uplinkNote: this._uplinkNote, proxyNote: this._proxyNote, removeNote: this._removeNote, language: i18n.language(), look: this._look,
-            news: this._newsModel(), checking: this._checking(), more: this._moreModel(), limit: this._limit, query: this._query, activation: this._activation };
+            news: this._newsModel(), checking: this._checking(), more: this._moreModel(), limit: this._limit, query: this._query };
     }
 
     /* A press on the drawn screens (src/store_ui.js acts). */

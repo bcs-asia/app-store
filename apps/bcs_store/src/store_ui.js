@@ -9,8 +9,7 @@ const look = require('./bcs_look.js');
  * javascript/store_ui.js), fed from the
  * updater's components, sources, accounts, sign-in and phone page.
  *
- * model: { activation (src/bcs_activation.js: { active, reason }; active false shows the lock screen in place of every
- * page, on every tab, until the car is reactivated), st (the updater's state or null), connected, secret (whether the
+ * model: { st (the updater's state or null), connected, secret (whether the
  * updater secret is there), version (this Store's), stack (pages; the first
  * { name: 'main' }), tab (store = Apps, tools, installed = Updates, usb, sources,
  * settings), filter (all, app, tool; the Apps and Tools tabs set it themselves), note (the Sources status line), login ({ waiting, refusal }),
@@ -939,33 +938,10 @@ function newsView(m) {
     };
 }
 
-/* The lock screen (src/bcs_activation.js): shown instead of every page, on every tab, while this install has no valid
- * activation for this car. Reuses the store/tools screen's own shape (title, subtitle, grid) so no renderer layout
- * (am_screens.js, store_compact.js) needs a page of its own for it. */
-function lockedView() {
-    return {
-        title: { text: 'BCS Store' },
-        subtitle: { text: 'Not activated for this vehicle', color: AMBER },
-        online: { items: [] },
-        search: hidden,
-        viewAll: hidden,
-        viewInstalled: hidden,
-        safeModeOff: hidden,
-        restartNow: hidden,
-        grid: { items: [], more: false, moreAct: null, loading: false, spin: 0, empty: 'Activate with the BCS Installer' }
-    };
-}
-
 /* The screen and its values for the page on top. */
 function view(m) {
     look.use(m.look);
     const tabSel = m.tab === 'sources' ? TABS.indexOf('settings') : Math.max(0, TABS.indexOf(m.tab));
-    if (m.activation && m.activation.active === false) {
-        const values = lockedView();
-        values.nav = nav(m, tabSel);
-        values.back = { act: { do: 'back' } };
-        return { screen: 'store', values };
-    }
     const page = m.stack[m.stack.length - 1] || { name: 'main' };
     let screen = page.name === 'main' ? m.tab : page.name;
     let values;
