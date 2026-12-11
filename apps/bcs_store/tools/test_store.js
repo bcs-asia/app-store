@@ -27,7 +27,6 @@ process.env.BCS_FEED_TEST = '1';
 process.env.BCS_LOOP_MAX = '1000000';       // the loop breaker has its own test
 process.env.BCS_PAGE_MS = '0';
 process.env.BCS_OFFLINE = '1';           // BCS's own feeds (Announcements, statistics) never reach the internet from a test
-process.env.BCS_ACTIVATION_TEST = '1';   // these fixtures are not a car with a token or prior data; activation has its own test
 const HMI = process.env.STORE_HMI === 'ID8' ? 'ID8' : 'ID7';
 
 const ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'store-test-'));

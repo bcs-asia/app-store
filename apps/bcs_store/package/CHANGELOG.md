@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.4.31
+
+- The BCS Installer activation lock (introduced in 3.4.26) is removed for now: the Store no longer checks for or
+  requires an activation token at all, and the Installer no longer asks the activation server for one. This is a
+  deliberate step back while the activation mechanism itself is reworked - a bench car was found to run with its
+  token written to a path the Store never actually reads (`/var/opt/bcs_store/data/...`, not the real
+  `/var/opt/public/oap/oap_<uid>/data/...` the app runs from), and there is more to fix before relying on it again.
+  A car on 3.4.26-3.4.30 that was showing "Not activated" starts working normally again once updated to this
+  version; nothing else changes.
+
 ## 3.4.30
 
 - BCS YouTube (bcs-asia/bcs-apps, iDrive 7 and iDrive 8) is now a built-in source, like BCS Store's own repository, so it shows up without the customer having to add it by hand.
