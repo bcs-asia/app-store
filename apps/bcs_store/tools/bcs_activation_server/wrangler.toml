@@ -5,7 +5,7 @@ compatibility_date = "2024-11-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "bcs-activation"
-database_id = "REPLACE-AFTER-wrangler-d1-create"
+database_id = "4d958d8e-6d49-415c-9fe1-a89ac81f6545"
 
 # secrets (not stored here):
 #   wrangler secret put ACTIVATION_PRIVATE_KEY   # the PKCS8 PEM from keygen.js - signs every token

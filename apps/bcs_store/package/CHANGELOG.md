@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.4.29
+
+- Fixes a bug in 3.4.26's activation check that could lock an existing, already-activated install out of the Store on its own update, even without any issue on that car: the check now also recognises an upgrade from mgu-deploy's own install bookkeeping, not only from files bcs_store itself may or may not have written. No action needed on any car.
+- The BCS activation server is now live, so BCS Installer installs issue a real signed token again.
+
 ## 3.4.28
 
 - BCS Christmas's backdrop is now a snowy mountain village at night - a full moon, warm paper lanterns, falling snow - in place of the previous illustrated winter scene. Same BCS red/blue accent colours in the UI on top of it; only the photo behind the cards has changed.
