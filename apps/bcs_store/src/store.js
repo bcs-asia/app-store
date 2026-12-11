@@ -104,6 +104,8 @@ const RETIRED_SOURCE = new RegExp('^(bcs-develop/|' + ['eroobeeroo/idrive7-apps'
 /* [repo, channel, head unit (optional: only for cars with that head unit)] */
 const BCS_SOURCES = [
     ['bcs-asia/app-store', 'releases'],
+    // 3.4.30: BCS YouTube (id7 and id8; each release carries its own catalog, filtered to the car's head unit by mguHmi)
+    ['bcs-asia/bcs-apps', 'releases'],
     ['bimmer-lab/apps', 'branch:main'],
     ['JustAnotherPU/ridetube', 'releases'],
     ['JustAnotherPU/mgu-apps', 'releases'],

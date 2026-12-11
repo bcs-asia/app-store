@@ -892,7 +892,7 @@ function run() {
             const mm = app._moreModel();
             // BCS_SOURCES minus CORE_SOURCES, counting only this HMI's own sources (the ID7-only and ID8-only ones are
             // mutually exclusive, so the two HMIs wait on a different number; see store.js's _wantedSources)
-            eq([mm.pending, mm.loading], [HMI === 'ID8' ? 16 : 27, false], `${HMI === 'ID8' ? 16 : 27} sources wait, nothing loads`);
+            eq([mm.pending, mm.loading], [HMI === 'ID8' ? 17 : 28, false], `${HMI === 'ID8' ? 17 : 28} sources wait, nothing loads`);
             const sui = require('../src/store_ui.js');
             const vm = (more, view) => sui.view({ st: Object.assign({ components: [], catalog: { checking: false }, online: true, busy: null }, stSources), connected: true, secret: true, version: 'x', look: 'red', stack: [{ name: 'main' }], tab: 'store', filter: 'all',
                 view, held: null, more, news: { count: 0, unseen: 0, index: 0, item: null, error: '', busy: false }, checking: false, language: 'en' }).values.grid;

@@ -77,6 +77,10 @@ function colors(id) {           // a steady colour per component for its letter 
     return PALETTE[h % PALETTE.length].join(',');
 }
 const plural = (n, word) => tr(`{0} ${word}${n === 1 ? '' : 's'}`, n);
+// BCS's own sources (never shown in the Sources list: their GitHub links stay off the screen); bcs_store itself is
+// always treated as ours even from a source row that isn't one of these (compsOf's own() below handles that case).
+const BCS_OWN_SOURCE = /^bcs-asia\/(app-store|bcs-apps)$/i;
+const isBcsSource = (src) => !!src && BCS_OWN_SOURCE.test(String(src.label || src.repo || ''));
 const isTool = (c) => c.kind !== 'app';
 /* The version a row would install: a branch's new commit, else its version. */
 const target = (c) => (c.revision && c.version === c.installed ? c.revision : c.version);
@@ -91,7 +95,7 @@ function compsOf(m) {
             return true;
         }
         const src = (sources(m) || []).find((x) => x.id === c.source);
-        return !src || !!src.usb || /^bcs-asia\/app-store$/i.test(String(src.label || src.repo || ''));
+        return !src || !!src.usb || isBcsSource(src);
     };
     return rawComps(m).filter(listed).filter(own);
 }
@@ -147,6 +151,12 @@ function rowOf(m, page) {
 }
 function sources(m) {
     return m.connected && m.st && Array.isArray(m.st.sources) ? m.st.sources : null;
+}
+// What the Sources screen shows: every source but BCS's own (added or kept working the same, just never listed
+// or counted there, so their GitHub links stay off a screen a customer can open).
+function visibleSources(m) {
+    const srcs = sources(m);
+    return srcs ? srcs.filter((s) => !isBcsSource(s)) : srcs;
 }
 function tokens(m) {
     return m.connected && m.st && Array.isArray(m.st.tokens) ? m.st.tokens : null;
@@ -295,7 +305,7 @@ function wifiChip(m) {
 
 const PAGE = 12;       // tiles shown at first, and added each time the list is scrolled to its end
 
-/* The Apps tab (kind 'app') and the Tools tab (kind 'tool'): the cards of one kind, the BCS Store first. */
+/* The Apps tab (kind 'app') and the Tools tab (kind 'tool'): the cards of one kind, BCS Store first, then BCS's own apps. */
 /* The search (m.query, typed on the speller / drawn keyboard): every word of it is in the app's name, its description or its source
  * (owner/repo). Returns the kind of the match - 'name', 'description' or 'source' - or '' for none. */
 function searchMatch(m, c, terms, byId) {
@@ -303,7 +313,8 @@ function searchMatch(m, c, terms, byId) {
     const s = byId.get(c.source);
     const name = lower(`${c.title} ${c.id}`);
     const desc = lower(`${c.description} ${textOf(c, 'description')} ${textOf(c, 'title')}`);
-    const src = lower(s ? `${sourceLabel(s)} ${s.repo || ''} ${s.label || ''}` : '');
+    // a BCS source's own label/repo never matches here, so a search can't surface its hidden GitHub link as "found in: source"
+    const src = lower(s && !isBcsSource(s) ? `${sourceLabel(s)} ${s.repo || ''} ${s.label || ''}` : '');
     const has = (hay) => terms.every((t) => hay.indexOf(t) >= 0);
     if (has(name)) {
         return 'name';
@@ -323,7 +334,9 @@ function storeView(m, kind) {
     const busyRow = busy && find(comps(m), busy.id);
     // the status line names a row as the tiles tell it apart
     const st = m.st && Object.assign({}, m.st, { components: m.st.components.map((c) => (listed(c) ? Object.assign({}, c, { title: named(m, c) }) : c)) });
-    const own = (c) => Number(c.id !== 'bcs_store');
+    // bcs_store first, then every app from a BCS source (bcs-apps included), then everyone else, each group keeping its own order
+    const bcsSourceIds = new Set((sources(m) || []).filter(isBcsSource).map((s) => s.id));
+    const own = (c) => (c.id === 'bcs_store' ? 0 : bcsSourceIds.has(c.source) ? 1 : 2);
     const installedOnly = m.view === 'installed';
     // All: what the Store offers (not Robert's Store). Installed: what is installed of the kind, Robert's Store too when it is
     const base = installedOnly ? rawComps(m).filter((c) => c.installed && (c.id !== 'bcs_store' || comps(m).indexOf(c) >= 0)) : comps(m);
@@ -421,9 +434,9 @@ function sourceRow(s) {
         right: 'chevron', act: { do: 'open', page: { name: 'source', id: s.id } } };
 }
 
-/* The Sources tab: every source, and Add source. */
+/* The Sources tab: every source but BCS's own, and Add source. */
 function sourcesView(m) {
-    const srcs = sources(m);
+    const srcs = visibleSources(m);
     return {
         note: { text: m.note || (restartFailed(m) || '') },
         subtitle: { text: srcs ? plural(srcs.length, 'source') : '' },
@@ -450,7 +463,7 @@ function settingsView(m) {
     if (toks) {
         row('accounts', tr("Accounts"), accountsState(toks), 'lock');
     }
-    const srcs = sources(m);
+    const srcs = visibleSources(m);
     if (srcs) {
         row('sources', tr("Sources"), plural(srcs.length, 'source'), 'unlock', { act: { do: 'tab', tab: 'sources' } });
     }
@@ -629,7 +642,7 @@ function confirmView(m, page) {
 
 function sourceView(m, id) {
     const s = find(sources(m), id);
-    if (!s) {
+    if (!s || isBcsSource(s)) {
         return { name: { text: tr("Not listed") }, state: { text: '' }, facts: { items: [] }, desc: { text: '' }, appLabel: { text: '' },
             appQr: { text: '' }, appUrl: { text: '' }, remove: hidden };
     }
