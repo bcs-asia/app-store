@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.4.31
+
+- Fixes the Installer's activation step: it was writing the car's activation token to `/var/opt/bcs_store/data/activation.json`, which turns out not to be where `bcs_store` actually runs on a real car (it is deployed as an OAP app under `/var/opt/public/oap/oap_<uid>/`, whose uid is assigned per install). The Installer now finds the real folder itself, so a car activated with this version shows as activated right away, with no extra restart needed beyond the usual one.
+- A car that was already activated once but has lost its local token (a reset, a wiped data folder) can now get a fresh one over its own internet connection, without a technician reconnecting to the car: the Store briefly adds a hidden source pointing at the BCS activation server, which only ever reissues a token for a car it already has a record of - a car that never went through the Installer still cannot activate itself this way.
+
 ## 3.4.30
 
 - BCS YouTube (bcs-asia/bcs-apps, iDrive 7 and iDrive 8) is now a built-in source, like BCS Store's own repository, so it shows up without the customer having to add it by hand.

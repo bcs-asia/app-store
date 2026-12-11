@@ -2331,7 +2331,46 @@ function runPaging() {
     });
 }
 
-run().then(runWidgetsExtra).then(runLanguage).then(runAbsentContext).then(runClusterClock).then(runEntryPoint).then(runDrawn).then(runTiming).then(runPaging).then(() => {
+/* The hidden reactivation source (src/bcs_config.js REACTIVATE_URL, store.js _ensureReactivation/_applyReactivation):
+ * added once while this install is locked, removed once it is not, and its component is always hidden from the
+ * screens whether or not its envelope actually verifies - the signing itself is tested end to end, with an
+ * injectable key, in test_activation.js (writeToken), since the real private key lives only in
+ * tools/bcs_activation_server/ and never in this app or this test. */
+function runReactivation() {
+    const activation = require('../src/bcs_activation.js');
+    const { REACTIVATE_URL } = require('../src/bcs_config.js');
+    const activationWas = app._activation;
+    const attemptedWas = Object.assign({}, app._bcsSourceAttempted);
+    app._activation = { active: false, reason: 'missing' };
+    app._bcsSourceAttempted = Object.create(null);
+    const hw = activation.hwid();
+    const url = app._reactivateUrl();
+    eq(url, `${REACTIVATE_URL}?hwid=${hw}`, 'the address carries this car\'s own hwid');
+    const s0 = sent.length;
+    app._ensureReactivation({ sources: [] });
+    app._ensureReactivation({ sources: [] });
+    app._ensureReactivation({ sources: [] });
+    eq(sent.slice(s0).map(secretless), [{ op: 'source-add', type: 'https', url }], 'added once, however often it is checked');
+    const withReact = { sources: [{ id: 'r1', type: 'https', label: url, status: 'ok' }, { id: 'c', label: 'bcs-asia/app-store' }],
+        components: [{ id: 'bcs-reactivation', source: 'r1', description: 'not-a-real-signature', author: 'not-a-real-payload' },
+            { id: 'doom', source: 'c', title: 'DOOM' }] };
+    let threw = null;
+    let shown;
+    try { shown = app._shown(withReact); } catch (e) { threw = e; }
+    eq(threw, null, 'an envelope that cannot verify: never thrown');
+    eq([shown.sources.map((x) => x.id), shown.components.map((x) => x.id)], [['c'], ['doom']], 'the reactivation source and its component are hidden from the screens either way');
+    eq(app._activation.active, false, 'and this install stays locked: a garbage envelope activates nothing');
+    // once active (by whatever means - the Installer's own write, or a genuine server answer), the hidden source is removed, once
+    app._activation = { active: true, reason: 'token' };
+    const s1 = sent.length;
+    app._ensureReactivation(withReact);
+    app._ensureReactivation(withReact);
+    eq(sent.slice(s1).map(secretless), [{ op: 'source-remove', id: 'r1' }], 'and cleaned up once activated, not asked again');
+    app._activation = activationWas;
+    app._bcsSourceAttempted = attemptedWas;
+}
+
+run().then(runWidgetsExtra).then(runLanguage).then(runAbsentContext).then(runClusterClock).then(runEntryPoint).then(runReactivation).then(runDrawn).then(runTiming).then(runPaging).then(() => {
     cleanUp();
     console.log(`store: ${checks} checks pass`);
     process.exit(0);

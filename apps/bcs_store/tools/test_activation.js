@@ -148,6 +148,34 @@ function fakeInstallRoot(versionDirs) {
         'with the real key and no BCS_ACTIVATION_TEST env, a fresh folder is locked (the production path)');
 })();
 
+// --- writeToken(): store.js's hidden reactivation source (the only caller) - never persists anything that does not verify ---
+(() => {
+    const dir = tmpDir();
+    const good = sign({ product: 'BCS_STORE', hwid: realHwid, vin: 'WBA00000000000003', issued: Math.floor(Date.now() / 1000) });
+    ok(activation.writeToken(dir, good, publicKey), 'a correctly signed envelope for this car\'s own hwid: written');
+    eq(activation.status(dir, publicKey), { active: true, reason: 'token' }, 'and status() then reads it back as a normal token');
+})();
+(() => {
+    const dir = tmpDir();
+    const wrongCar = sign({ product: 'BCS_STORE', hwid: 'not-this-cars-hwid', vin: 'WBA00000000000004', issued: Math.floor(Date.now() / 1000) });
+    eq(activation.writeToken(dir, wrongCar, publicKey), false, 'an envelope signed for a different car: refused, nothing written');
+    eq(fs.existsSync(path.join(dir, activation.TOKEN_FILE)), false, 'no token file appears');
+})();
+(() => {
+    const dir = tmpDir();
+    eq(activation.writeToken(dir, { payload: 'not base64 json!!', signature: 'garbage' }, publicKey), false,
+        'a garbage envelope: refused, not thrown');
+    eq(fs.existsSync(path.join(dir, activation.TOKEN_FILE)), false, 'no token file appears');
+})();
+(() => {
+    const dir = tmpDir();
+    const wrongKeyPair = crypto.generateKeyPairSync('rsa', { modulusLength: 2048,
+        publicKeyEncoding: { type: 'spki', format: 'pem' }, privateKeyEncoding: { type: 'pkcs8', format: 'pem' } });
+    const signedWithOtherKey = sign({ product: 'BCS_STORE', hwid: realHwid, vin: 'WBA00000000000005', issued: Math.floor(Date.now() / 1000) });
+    eq(activation.writeToken(dir, signedWithOtherKey, wrongKeyPair.publicKey), false,
+        'a correctly-shaped envelope but checked against the wrong public key: refused');
+})();
+
 // --- the lock screen (src/store_ui.js view()): every tab, while not active ---
 (() => {
     const base = { st: null, connected: false, secret: false, version: 'test', look: {}, stack: [], query: '', limit: {} };

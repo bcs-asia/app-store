@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { generateKeyPairSync, createVerify } from 'node:crypto';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import worker, { shorten } from './src/index.js';
+import worker, { shorten, reactivateCatalog } from './src/index.js';
 
 function d1() {
     const db = new DatabaseSync(':memory:');
@@ -33,6 +33,11 @@ const call = (e, path, bodyObj, headers, cf) => {
     return worker.fetch(req, e);
 };
 const auth = (token) => ({ authorization: `Bearer ${token}` });
+const getCall = (e, path, cf) => {
+    const req = new Request(`https://x.example${path}`);
+    if (cf) { Object.defineProperty(req, 'cf', { value: cf }); }
+    return worker.fetch(req, e);
+};
 
 test('shorten', () => {
     assert.equal(shorten('203.0.113.77'), '203.0.113.0');
@@ -92,4 +97,58 @@ test('unknown route: 404', async () => {
     const e = env();
     const res = await worker.fetch(new Request('https://x.example/v1/nope'), e);
     assert.equal(res.status, 404);
+});
+
+test('reactivateCatalog: shapes an envelope as a one-component catalog, or an empty one with none', () => {
+    const empty = reactivateCatalog(null, 'https://x.example');
+    assert.deepEqual(empty, { schema: 2, components: [] });
+    const withOne = reactivateCatalog({ payload: 'PAY', signature: 'SIG' }, 'https://x.example');
+    assert.equal(withOne.schema, 2);
+    assert.equal(withOne.components.length, 1);
+    const c = withOne.components[0];
+    assert.equal(c.id, 'bcs-reactivation');
+    assert.equal(c.description, 'SIG');
+    assert.equal(c.author, 'PAY');
+    assert.ok(c.artifact && c.artifact.url === 'https://x.example/v1/none.tgz', 'a placeholder artifact, never actually installed');
+});
+
+test('reactivate: no bearer needed, but a hwid never activated before gets nothing', async () => {
+    const e = env();
+    const res = await getCall(e, `/v1/reactivate.json?hwid=${HWID}`);
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), { schema: 2, components: [] }, 'an unknown hwid: an empty catalog, not an error');
+});
+
+test('reactivate: a hwid this Worker already activated before gets a fresh envelope, with the SAME vin on file', async () => {
+    const e = env();
+    await call(e, '/v1/activate', { vin: VIN, hwid: HWID }, auth(e.INSTALLER_TOKEN));
+    const res = await getCall(e, `/v1/reactivate.json?hwid=${HWID}`, { country: 'SG' });
+    assert.equal(res.status, 200);
+    const cat = await res.json();
+    assert.equal(cat.components.length, 1);
+    const envelope = { payload: cat.components[0].author, signature: cat.components[0].description };
+    const payload = Buffer.from(envelope.payload, 'base64');
+    const signature = Buffer.from(envelope.signature, 'base64');
+    const verifier = createVerify('RSA-SHA256');
+    verifier.update(payload); verifier.end();
+    assert.equal(verifier.verify(publicKey, signature), true, 'the envelope inside the catalog verifies the same way /v1/activate\'s does');
+    const data = JSON.parse(payload.toString('utf8'));
+    assert.deepEqual([data.product, data.hwid, data.vin], ['BCS_STORE', HWID, VIN], 'the same car, the same vin already on file - never one the caller supplied');
+    const rows = e.DB.raw.prepare('SELECT via FROM activations WHERE hwid = ? ORDER BY issued_at').all(HWID).map((r) => r.via);
+    assert.deepEqual(rows, ['installer', 'self'], 'logged distinctly from a technician\'s own activation, same table');
+});
+
+test('reactivate: a different car\'s hwid that was never activated still gets nothing, even right after a real activation', async () => {
+    const e = env();
+    await call(e, '/v1/activate', { vin: VIN, hwid: HWID }, auth(e.INSTALLER_TOKEN));
+    const otherHwid = 'cd'.repeat(32);
+    const res = await getCall(e, `/v1/reactivate.json?hwid=${otherHwid}`);
+    assert.deepEqual(await res.json(), { schema: 2, components: [] });
+});
+
+test('reactivate: a malformed hwid is refused the same quiet way, never a 400 (bcs_store only ever reads this as a catalog)', async () => {
+    const e = env();
+    const res = await getCall(e, '/v1/reactivate.json?hwid=not-hex');
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), { schema: 2, components: [] });
 });

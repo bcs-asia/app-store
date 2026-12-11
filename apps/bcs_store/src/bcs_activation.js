@@ -120,6 +120,27 @@ function verifyEnvelope(envelope) {
     return verifyPayload(envelope, PUBLIC_KEY_PEM);
 }
 
+/* Writes a fresh token to TOKEN_FILE in dataDir, but only once it has verified for this exact car - used solely by
+ * store.js's hidden reactivation source (_applyReactivation), which gets the envelope from the BCS activation server
+ * over the updater (tools/bcs_activation_server/'s /v1/reactivate.json), never from anything this app trusts blindly.
+ * A bad, foreign, or unparseable envelope is simply not written (returns false); nothing is ever half-written. Same
+ * 644 permissions as the Installer's own write (bcs_store_activation.sh) - the payload is not secret. */
+function writeToken(dataDir, envelope, publicKeyPem) {
+    const data = verifyPayload(envelope, publicKeyPem || PUBLIC_KEY_PEM);
+    if (!data || data.hwid !== hwid()) {
+        return false;
+    }
+    try {
+        fs.mkdirSync(dataDir, { recursive: true });
+        const file = path.join(dataDir, TOKEN_FILE);
+        fs.writeFileSync(file, JSON.stringify(envelope));
+        fs.chmodSync(file, 0o644);
+        return true;
+    } catch (e) {
+        return false;
+    }
+}
+
 function hasPriorData(dataDir) {
     if (PRIOR_MARKERS.some((name) => fs.existsSync(path.join(dataDir, name)))) {
         return true;
@@ -193,5 +214,5 @@ function status(dataDir, publicKeyPem) {
     return { active: false, reason: 'missing' };
 }
 
-module.exports = { status, hwid, parseEnvelope, verifyEnvelope, verifyPayload, hasPriorData, hasPriorInstall,
+module.exports = { status, hwid, parseEnvelope, verifyEnvelope, verifyPayload, writeToken, hasPriorData, hasPriorInstall,
     SELF_VERSION_DIR, PUBLIC_KEY_PEM, TOKEN_FILE, LEGACY_FILE, PRIOR_MARKERS };

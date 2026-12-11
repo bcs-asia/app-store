@@ -74,7 +74,7 @@ const { News } = require('./bcs_news.js');
 const { Stats } = require('./bcs_stats.js');
 const activation = require('./bcs_activation.js');
 const customBg = require('./bcs_custom_bg.js');
-const { STATS_URL, FEED_URL, FEED_ENABLED } = require('./bcs_config.js');
+const { STATS_URL, FEED_URL, FEED_ENABLED, REACTIVATE_URL } = require('./bcs_config.js');
 const FEED_ON = !!FEED_ENABLED || process.env.BCS_FEED_TEST === '1';
 /* The loop breaker: more than LOOP_MAX of the same one of these messages (same operation, same target) to the updater within LOOP_MS stops
  * the feed and closes the Store. */
@@ -1637,6 +1637,46 @@ class Store extends OnlineApp {
         return `${FEED_URL}?id=${id}${/^[0-9][0-9A-Za-z.-]{0,15}$/.test(ver) ? `&v=${ver}` : ''}&hmi=${hmi}`;
     }
 
+    /* The hidden reactivation source's address (src/bcs_config.js REACTIVATE_URL): only while this install has no
+     * valid token, and only once this car's hwid is known - the address never changes afterwards for a given car,
+     * so unlike _feedUrl there is nothing to swap on a version change. */
+    _reactivateUrl() {
+        if (!REACTIVATE_URL || this._activation.active) {
+            return '';
+        }
+        const hw = activation.hwid();
+        return hw ? `${REACTIVATE_URL}?hwid=${hw}` : '';
+    }
+
+    /* Adds the hidden reactivation source once per run while this install is locked, and removes it (once) as soon
+     * as _applyReactivation has turned this install active - so a car that activates this way is never left polling
+     * its own activation server forever afterwards, same as a normal Installer-written token. */
+    _ensureReactivation(st) {
+        if (!REACTIVATE_URL) {
+            return false;
+        }
+        const have = st.sources.filter((src) => this._isReactivate(src));
+        if (this._activation.active) {
+            const drop = have.filter((src) => !this._bcsSourceAttempted[`reactdrop:${src.id}`]);
+            drop.forEach((src) => {
+                this._bcsSourceAttempted[`reactdrop:${src.id}`] = true;
+                this._privileged({ op: 'source-remove', id: src.id });
+            });
+            return drop.length > 0;
+        }
+        if (have.length || this._bcsSourceAttempted.reactivate) {
+            return false;
+        }
+        const url = this._reactivateUrl();
+        if (!url) {
+            return false;
+        }
+        this._bcsSourceAttempted.reactivate = true;      // once per run, whatever happens
+        this._privileged({ op: 'source-add', type: 'https', url });
+        logger.info('BCS reactivation source requested');
+        return true;
+    }
+
     _swapFile() { return path.join(this._dataDir || DATA_DIR, 'feed-swapped'); }
 
     /* The feed source is replaced at most once per address, across restarts: the address we want is written down BEFORE the old source is
@@ -1659,6 +1699,10 @@ class Store extends OnlineApp {
         return !!FEED_URL && !!src && src.type === 'https' && String(src.label || '').indexOf(FEED_URL.split('?')[0]) === 0;
     }
 
+    _isReactivate(src) {
+        return !!REACTIVATE_URL && !!src && src.type === 'https' && String(src.label || '').indexOf(REACTIVATE_URL.split('?')[0]) === 0;
+    }
+
     /* What the screens see of the updater's state: titles in the language, and no BCS feed. The feed's announcements go to News. */
     _shown(raw) {
         try {
@@ -1669,21 +1713,62 @@ class Store extends OnlineApp {
         }
     }
 
+    /* Applies the hidden reactivation source's answer (src/bcs_config.js REACTIVATE_URL), if one is there and this
+     * install still has no valid token: verifies the envelope tools/bcs_activation_server/'s /v1/reactivate.json
+     * signed and, only if it verifies for this exact car, writes it as the real token (src/bcs_activation.js
+     * writeToken) and refreshes this._activation so the lock screen (store_ui.js lockedView) clears on the very next
+     * render - no restart needed, unlike every other way a token reaches this car. A bad, missing, or foreign answer
+     * just leaves the install locked, same as before this existed; never throws (called from _shownFeed's own
+     * try/catch, but kept defensive here too since it also runs from _ensureBcsSources). */
+    _applyReactivation(st) {
+        if (this._activation.active || !Array.isArray(st.sources)) {
+            return;
+        }
+        const src = st.sources.find((s) => this._isReactivate(s));
+        if (!src) {
+            return;
+        }
+        const c = (st.components || []).find((x) => x && x.source === src.id && x.id === 'bcs-reactivation');
+        if (!c || typeof c.description !== 'string' || typeof c.author !== 'string') {
+            return;
+        }
+        try {
+            // tools/bcs_activation_server/'s reactivateCatalog: signature in description (344 chars, RSA-2048),
+            // payload in author - swapped from the obvious names only because those are the two string fields a
+            // catalog component is guaranteed to carry through the updater unmodified (see store.js _shownFeed's
+            // existing, already-shipped use of the same two fields for announcements).
+            if (activation.writeToken(this._dataDir || DATA_DIR, { signature: c.description, payload: c.author })) {
+                this._activation = activation.status(this._dataDir || DATA_DIR);
+                logger.info('BCS Store self-reactivated from its own activation server');
+            }
+        } catch (e) {
+            logger.warn(`BCS reactivation not applied: ${e.message}`);
+        }
+    }
+
     _shownFeed(raw) {
         const st = localized(raw);
         if (!st || !Array.isArray(st.sources)) {
             return st;
         }
+        this._applyReactivation(st);
         const feed = st.sources.find((src) => this._isFeed(src));
+        const react = st.sources.find((src) => this._isReactivate(src));
         if (!feed) {
             this._feed = null;
             this._news.setFeed([]);
+        } else {
+            const rows = (st.components || []).filter((c) => c && c.source === feed.id);
+            this._feed = { id: feed.id, status: feed.status, error: feed.error || '' };
+            this._news.setFeed(rows.map((c) => ({ id: c.id, title: c.title, text: c.description, date: c.author, file: c.icon })));
+        }
+        if (!feed && !react) {
             return st;
         }
-        const rows = (st.components || []).filter((c) => c && c.source === feed.id);
-        this._feed = { id: feed.id, status: feed.status, error: feed.error || '' };
-        this._news.setFeed(rows.map((c) => ({ id: c.id, title: c.title, text: c.description, date: c.author, file: c.icon })));
-        return Object.assign({}, st, { sources: st.sources.filter((src) => src !== feed), components: (st.components || []).filter((c) => !(c && c.source === feed.id)) });
+        return Object.assign({}, st, {
+            sources: st.sources.filter((src) => src !== feed && src !== react),
+            components: (st.components || []).filter((c) => !(c && ((feed && c.source === feed.id) || (react && c.source === react.id))))
+        });
     }
 
     /* Feed off: every BCS feed source an earlier version left in the updater is removed, all at once, each only once. */
@@ -1905,6 +1990,7 @@ class Store extends OnlineApp {
         if (!st || !Array.isArray(st.sources) || !this._connected || st.busy || !readSecret()) {
             return;
         }
+        try { this._ensureReactivation(st); } catch (e) { logger.warn(`BCS reactivation not set up: ${e.message}`); }
         if (this._dropRetiredSources(st)) {
             return;
         }

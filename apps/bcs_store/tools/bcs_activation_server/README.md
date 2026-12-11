@@ -22,6 +22,34 @@ the same way `bcs_activation.js` hashes it on the car side to compare. `vin` is 
 the Store does not check it (a VIN is printed on the car and in its glovebox, so it is not something to rely on as a
 secret - the hwid is what binds the token to one physical head unit).
 
+```
+GET /v1/reactivate.json?hwid=<sha256 of the car's /etc/machine-id>
+
+200 { "schema": 2, "components": [...] }   - a catalog.json shape; empty components: nothing to reissue for this hwid
+```
+
+Self-reactivation for a car that was already activated once (a prior `/v1/activate` row exists for its hwid) but lost
+its local token - an app-manager/OAP reset, a wiped data folder, the class of bug 3.4.30 itself had, where the token
+was written to the wrong path on disk. `bcs_store` cannot reach the internet directly on a real car (only the native
+updater can), so it reads this the same way it already reads BCS's own announcements feed: added as a hidden `https`
+*source*, fetched by the updater, and reporting back as an ordinary (if tiny) app catalog. `apps/bcs_store/src/store.js`
+(`_ensureReactivation`/`_applyReactivation`) adds the source while the install is locked, pulls the envelope back out
+of the one component's `description`/`author` fields, and removes the source again once active.
+
+Deliberately carries **no bearer secret**, unlike `/v1/activate` - no shared token of any kind ships inside `bcs_store`'s
+own code. The safety property instead: this endpoint can only ever reissue a token for a hwid that already has a row in
+`activations` from a real `/v1/activate` call, with the **same vin** already on file (never one a caller supplies) - it
+can never mint a first activation for a car the Installer has not touched. Knowing a hwid is not nothing (it takes having
+had root on that exact car once), but it is also not a secret worth protecting the way `INSTALLER_TOKEN` is; every call is
+logged in `activations` with `via = 'self'` so it is easy to tell apart from a technician's own activation, same table.
+
+If your `activations` table was created before this endpoint existed, run the one-time migration first (`schema.sql`'s
+`CREATE TABLE IF NOT EXISTS` does not alter a table that already exists):
+
+```
+npx wrangler d1 execute bcs-activation --remote --file=migrations/001_add_via.sql
+```
+
 ## Deploy (about ten minutes, needs a free Cloudflare account and Node)
 
 ```
