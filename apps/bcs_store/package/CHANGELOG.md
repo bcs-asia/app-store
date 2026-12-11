@@ -4,6 +4,7 @@
 
 - Fixes a bug in 3.4.26's activation check that could lock an existing, already-activated install out of the Store on its own update, even without any issue on that car: the check now also recognises an upgrade from mgu-deploy's own install bookkeeping, not only from files bcs_store itself may or may not have written. No action needed on any car.
 - The BCS activation server is now live, so BCS Installer installs issue a real signed token again.
+- The Store and Tools screens no longer show the updater's or GitHub's raw error text when an app, a source check, or a catalog check fails - just that it failed. (Detailed errors are still in the car's own logs for support to read.)
 
 ## 3.4.28
 

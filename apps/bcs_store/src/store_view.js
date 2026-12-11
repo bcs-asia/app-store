@@ -279,9 +279,10 @@ function statusLine(st, connected, secret) {
     if (st.privacy && st.privacy !== 'patched') {
         return tr("App privacy patch not in effect");
     }
+    // the component's own raw error (the updater's, not ours) never reaches the screen: just which one and that it failed
     const failed = st.components.find((c) => c.error && listed(c));
     if (failed && !st.busy) {
-        return `${failed.title}: ${failed.error}`;
+        return `${failed.title}: ${tr("Failed")}`;
     }
     if (st.rebootError && !st.busy) {
         return tr("Restart failed: {0}", st.rebootError);
@@ -301,7 +302,10 @@ function statusLine(st, connected, secret) {
         return tr("Offline, {0}", checked);
     }
     if (st.catalog.error) {
-        return tr("Check failed: {0}", st.catalog.error);
+        // the catalog check's own raw error never reaches the screen - just that it failed (sourceView/appView show the
+        // same per-item, also without the raw text: see src/store_ui.js). tr("Failed") is already a translated word
+        // (tileState's own failed tiles use it), so no new translation key is needed here.
+        return tr("Failed");
     }
     const updates = st.components.filter((c) => c.status === 'update' && !notForUnit(c) && !c.blocked && !startPending(c)).length;
     return `${updates ? (updates > 1 ? tr('{0} updates', updates) : tr('{0} update', updates)) : tr("Up to date")}, ${checked}`;
@@ -491,7 +495,7 @@ function probeStatus(probe) {
     case 'auth-needed': return tr("Not found or private");
     case 'offline': return tr("Offline");
     case 'rate-limited': return tr("GitHub limit reached. Try later or sign in.");
-    default: return probe.error ? String(probe.error) : tr("Failed");
+    default: return tr("Failed");
     }
 }
 

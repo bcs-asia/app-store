@@ -9,8 +9,8 @@
       "version": "3.4.29",
       "artifact": {
         "name": "bcs_store@3.4.29.tgz",
-        "size": 4671546,
-        "sha256": "3bd0e4857ade65df96d836af18f17d9525831097d0c0b563119147282d3244a7",
+        "size": 4671393,
+        "sha256": "f79cf8845885729a655aeff61800b455a3eba29973233c0f76c5de59f267c12b",
         "url": "https://github.com/bcs-asia/app-store/releases/download/v3.4.29/bcs_store@3.4.29.tgz"
       },
       "build": "unit",

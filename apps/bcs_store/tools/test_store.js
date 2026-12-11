@@ -328,14 +328,14 @@ function run() {
     }).then(() => {
         eq(last(/storeSafeModeOff\.Visible/), 'storeSafeModeOff.Visible=0', 'Leave safe mode hidden out of safe mode');
         eq(last(/storeStatus\.\d*\.?Text/).split('=')[1] !== 'Safe mode', true, 'no safe mode in the status line');
-        // an error of any length is written whole: the status line and a source's error wrap over their rows
+        // the component's and the source's own raw error, however long, never reaches the screen - just that it failed
         app._sourceId = 'idrive7-apps';
         app._client.emit('state', Object.assign({}, ST, { components: [comp({ error: LONG })],
             sources: ST.sources.map((s) => (s.id === 'idrive7-apps' ? Object.assign({}, s, { status: 'error', error: LONG }) : s)) }));
         return tick();
     }).then(() => {
-        eq(last(/storeStatus\.\d*\.?Text/).split('=').slice(1).join('='), `DOOM: ${LONG}`);
-        eq(last(/storeSrcError\.\d*\.?Text/).split('=').slice(1).join('='), LONG);
+        eq(last(/storeStatus\.\d*\.?Text/).split('=').slice(1).join('='), `DOOM: Failed`);
+        eq(last(/storeSrcError\.\d*\.?Text/).split('=').slice(1).join('='), 'Failed');
         app._sourceId = null;
         app._client.emit('state', ST);
         return tick();
@@ -438,7 +438,8 @@ function run() {
         app._states.ST_OnlineApps_StoreSources.emit('focus', { focus: true });
         return tick();
     }).then(() => {
-        eq(last(/storeSourcesStatus\.0\.Text/), 'storeSourcesStatus.0.Text=Add source failed: someone/idrive7-apps is already a source');
+        // the probe's own raw error never reaches the screen, whatever it says
+        eq(last(/storeSourcesStatus\.0\.Text/), 'storeSourcesStatus.0.Text=Add source failed: Failed');
         eq(states, []);
 
         // a private repo no account reaches: its page offers Sign in and Add token; a token added asks again
@@ -553,7 +554,8 @@ function run() {
         app._states.ST_OnlineApps_StoreSources.emit('focus', { focus: true });
         return tick();
     }).then(() => {
-        eq(last(/storeSourcesStatus\.0\.Text/), 'storeSourcesStatus.0.Text=Add source failed: the updater did not answer');
+        // the probe's own raw error never reaches the screen, whatever it says
+        eq(last(/storeSourcesStatus\.0\.Text/), 'storeSourcesStatus.0.Text=Add source failed: Failed');
         eq(app._pick, null);
         reset();
         spellerAnswers.push('o/gone');
@@ -564,7 +566,8 @@ function run() {
         app._client.emit('down');
         return tick();
     }).then(() => {
-        eq(last(/storeSourcesStatus\.0\.Text/), 'storeSourcesStatus.0.Text=Add source failed: updater not running');
+        // the probe's own raw error never reaches the screen, whatever it says
+        eq(last(/storeSourcesStatus\.0\.Text/), 'storeSourcesStatus.0.Text=Add source failed: Failed');
         app._client.emit('state', ST);
         // on an open page: Try again
         reset();
@@ -584,7 +587,8 @@ function run() {
         app._client.emit('down');
         return tick();
     }).then(() => {
-        eq([last(/storePickStatus\.0\.Text/), app._written['storePickRetry.visible']], ['storePickStatus.0.Text=o/page: updater not running', true]);
+        // the probe's own raw error never reaches the screen, whatever it says
+        eq([last(/storePickStatus\.0\.Text/), app._written['storePickRetry.visible']], ['storePickStatus.0.Text=o/page: Failed', true]);
         app._client.emit('state', ST);
         reset();
         app._components.storePickRetry.emit('action', {});

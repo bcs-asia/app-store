@@ -521,8 +521,9 @@ function appView(m, page) {
             c.listedId && !c.blocked && (c.installAs || c.id) !== c.listedId && { text: `Id ${c.installAs || c.id}` },
             { text: isTool(c) ? tr("Tool") : tr("App"), color: isTool(c) ? TEAL : BLUE }, c.mguHmi && c.mguHmi.length && { text: hmiNames(c.mguHmi) },
             c.provides && { text: c.provides }].filter(Boolean) },
-        // a failure in full, above the description
-        desc: { text: c.description || '', lead: c.error && !mine ? tr("Failed: {0}", c.error) : '', leadColor: RED },
+        // a failure, above the description - never the updater's own raw error text (tr("Failed") is already translated:
+        // tileState's own failed tiles use the same word)
+        desc: { text: c.description || '', lead: c.error && !mine ? tr("Failed") : '', leadColor: RED },
         // what an installed tool says is wrong (the updater's problem: mgu-render's page template)
         problem: { text: c.problem || '' },
         instLabel: { text: tr("Installed") },
@@ -642,7 +643,8 @@ function sourceView(m, id) {
         state: { text: sourceState(s), color: r.subColor },
         facts: { items: [sourceChannel(s) && { text: sourceChannel(s) }, sourceAccount(s) && { text: sourceAccount(s) },
             typeof s.components === 'number' && { text: plural(s.components, 'component') }].filter(Boolean) },
-        desc: { text: s.error ? String(s.error) : '' },
+        // never the updater's own raw error text - sourceState(s) above already says "Error" when there is one
+        desc: { text: s.error ? tr("Failed") : '' },
         panel: { hidden: !installUrl },
         appLabel: { text: installUrl ? tr("Install on GitHub") : '' },
         appQr: { text: installUrl },
@@ -913,7 +915,7 @@ function newsView(m) {
     const many = n.count > 1;
     return {
         title: { text: 'Announcements' },
-        status: { text: n.count ? `${n.index + 1} of ${n.count}` : (n.busy ? 'Checking...' : (n.error ? `Cannot load: ${n.error}` : 'No announcements yet')), color: DIM },
+        status: { text: n.count ? `${n.index + 1} of ${n.count}` : (n.busy ? 'Checking...' : (n.error ? 'Could not load announcements' : 'No announcements yet')), color: DIM },
         newsPhoto: it ? { src: it.src || '', radius: 0, hidden: false } : { src: '', hidden: true },
         newsNew: { text: it && it.fresh ? 'NEW' : '' },
         newsDate: { text: it ? it.date : '' },
