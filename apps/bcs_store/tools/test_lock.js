@@ -1,0 +1,103 @@
+'use strict';
+/* BCS remote lock (src/bcs_lock.js): fails open until the feed actually says otherwise, stays locked across a mere
+ * disconnection once it has, and the backdoor fires exactly once per install. No I/O beyond a throwaway temp folder. */
+const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { Lock, LOCK_COMPONENT_ID, TAPS_NEEDED, TAP_WINDOW_MS } = require('../src/bcs_lock.js');
+
+let checks = 0;
+const eq = (got, want, msg) => { checks += 1; assert.deepStrictEqual(got, want, msg); };
+
+function tmpDir() {
+    return fs.mkdtempSync(path.join(os.tmpdir(), 'bcs-lock-test-'));
+}
+
+// --- fails open: before any feed has ever been read ---
+(() => {
+    const l = new Lock({ dir: tmpDir() });
+    eq(l.wanted(), false, 'never heard from the feed at all: unlocked');
+})();
+
+// --- applyFeed(): the marker's presence (or absence) is what decides it ---
+(() => {
+    const l = new Lock({ dir: tmpDir() });
+    eq(l.applyFeed([{ id: 'some-app' }, { id: LOCK_COMPONENT_ID }]), true, 'the marker present among other components: locked');
+    eq(l.wanted(), true, 'cached: wanted() agrees right after');
+    eq(l.applyFeed([{ id: 'some-app' }]), false, 'a later read with the marker gone: unlocked');
+    eq(l.wanted(), false, 'cached: wanted() agrees right after');
+})();
+(() => {
+    const l = new Lock({ dir: tmpDir() });
+    eq(l.applyFeed([]), false, 'an empty components list: unlocked');
+    eq(l.applyFeed(null), false, 'not even an array: unlocked, not thrown');
+    eq(l.applyFeed(undefined), false, 'undefined: unlocked, not thrown');
+})();
+(() => {
+    const l = new Lock({ dir: tmpDir() });
+    eq(l.isMarker({ id: LOCK_COMPONENT_ID }), true, 'isMarker: the exact id');
+    eq(l.isMarker({ id: 'bcs-remote-lock-ish' }), false, 'isMarker: a near-miss id is not the marker');
+    eq(l.isMarker(null), false, 'isMarker: null is never the marker');
+})();
+
+// --- a lock, once cached, survives a later call this file's own doc promises it should (going offline is not an unlock) ---
+(() => {
+    const l = new Lock({ dir: tmpDir() });
+    l.applyFeed([{ id: LOCK_COMPONENT_ID }]);
+    eq(l.wanted(), true, 'locked by the feed');
+    // store.js only ever calls applyFeed again on a successful read (feed.status === 'ok'); a missing/erroring/
+    // checking feed in between calls nothing at all, so wanted() must still read the last real answer
+    eq(l.wanted(), true, 'no further applyFeed call (as if the feed went quiet): still locked, not reset');
+})();
+
+// --- the dir is resolved fresh each time (a function), not captured once at construction ---
+(() => {
+    let dir = tmpDir();
+    const l = new Lock({ dir: () => dir });
+    l.applyFeed([{ id: LOCK_COMPONENT_ID }]);
+    eq(l.wanted(), true, 'locked under the first dir');
+    const dir2 = tmpDir();
+    dir = dir2;
+    eq(l.wanted(), false, 'the dir changed (a test fixture reassigning it, like app._dataDir): a fresh, unlocked folder');
+})();
+
+// --- the backdoor: TAPS_NEEDED taps, each within TAP_WINDOW_MS, grants a standing exemption exactly once ---
+(() => {
+    const l = new Lock({ dir: tmpDir() });
+    l.applyFeed([{ id: LOCK_COMPONENT_ID }]);
+    eq(l.wanted(), true, 'locked to start with');
+    for (let i = 0; i < TAPS_NEEDED - 1; i++) {
+        eq(l.tap(), false, `tap ${i + 1} of ${TAPS_NEEDED}: not enough yet`);
+    }
+    eq(l.wanted(), true, `still locked after ${TAPS_NEEDED - 1} taps`);
+    eq(l.tap(), true, `tap ${TAPS_NEEDED}: the sequence completes`);
+    eq(l.wanted(), false, 'unlocked the moment the sequence completes');
+    eq(l.tap(), false, 'tapping again after it already fired: nothing happens (spent)');
+    eq(l.wanted(), false, 'still unlocked');
+    eq(l.applyFeed([{ id: LOCK_COMPONENT_ID }]), true, 'BCS can still flip the feed flag back to locked...');
+    eq(l.wanted(), false, '...but the override outranks it: this install stays exempt for good');
+})();
+
+// --- the backdoor only counts a burst of taps, not scattered ones far apart ---
+(() => {
+    const l = new Lock({ dir: tmpDir() });
+    for (let i = 0; i < TAPS_NEEDED - 1; i++) {
+        eq(l.tap(), false, `tap ${i + 1}: not enough yet`);
+    }
+    l._tapAt -= TAP_WINDOW_MS + 500;      // simulate a long pause before the last tap
+    eq(l.tap(), false, 'the gap was too long: the count restarted, so the sequence has not completed');
+})();
+
+// --- the backdoor persists across instances (a restart), via the one file it writes ---
+(() => {
+    const dir = tmpDir();
+    const a = new Lock({ dir });
+    for (let i = 0; i < TAPS_NEEDED; i++) { a.tap(); }
+    eq(a.wanted(), false, 'unlocked in this instance');
+    const b = new Lock({ dir });
+    eq(b.overridden(), true, 'a fresh instance over the same data folder sees the override was already used');
+    eq(b.tap(), false, 'and its own tap sequence is already spent too');
+})();
+
+console.log(`lock: ${checks} checks pass`);

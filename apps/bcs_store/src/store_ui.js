@@ -943,10 +943,35 @@ function newsView(m) {
     };
 }
 
+/* The lock screen (src/bcs_lock.js): shown instead of every page, on every tab, while BCS has remotely locked this
+ * install. Reuses the store/tools screen's own shape (title, subtitle, grid) so no renderer layout (am_screens.js,
+ * store_compact.js) needs a page of its own for it. The backdoor (tapping the BCS logo TAPS_NEEDED times) is wired
+ * in view()'s headerLogo act, not here - this is just what the locked screen looks like. */
+function lockedView() {
+    return {
+        title: { text: 'BCS Store' },
+        subtitle: { text: 'Locked by BCS', color: AMBER },
+        online: { items: [] },
+        search: hidden,
+        viewAll: hidden,
+        viewInstalled: hidden,
+        safeModeOff: hidden,
+        restartNow: hidden,
+        grid: { items: [], more: false, moreAct: null, loading: false, spin: 0, empty: 'Contact BCS Automotive Solutions' }
+    };
+}
+
 /* The screen and its values for the page on top. */
 function view(m) {
     look.use(m.look);
     const tabSel = m.tab === 'sources' ? TABS.indexOf('settings') : Math.max(0, TABS.indexOf(m.tab));
+    if (m.locked) {
+        const values = lockedView();
+        values.nav = nav(m, tabSel);
+        values.back = { act: { do: 'back' } };
+        values.headerLogo = { act: { do: 'logo-tap' } };
+        return { screen: 'store', values };
+    }
     const page = m.stack[m.stack.length - 1] || { name: 'main' };
     let screen = page.name === 'main' ? m.tab : page.name;
     let values;
