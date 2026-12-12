@@ -763,8 +763,15 @@ function run() {
             app._ensureBcsSources(stSources);
         }
         const addedAll = sent.slice(sentBefore + 4).map(secretless);
-        const feedAdds = addedAll.filter((x) => x.type === 'https');
+        // 3.4.31: BCS YouTube's release-asset URL is its own https add, separate from the BCS feed's; only an ID7 car
+        // gets it so far (there is no id8 catalog URL yet)
+        const youtubeAdds = addedAll.filter((x) => x.type === 'https' && /bcs-asia\/bcs-apps/.test(x.url || ''));
+        const feedAdds = addedAll.filter((x) => x.type === 'https' && !/bcs-asia\/bcs-apps/.test(x.url || ''));
         const added = addedAll.filter((x) => x.type !== 'https');
+        eq(youtubeAdds.length, HMI === 'ID8' ? 0 : 1, 'BCS YouTube\'s id7 catalog URL is added once, only for an ID7 car');
+        if (HMI !== 'ID8') {
+            eq(youtubeAdds[0].url, 'https://github.com/bcs-asia/bcs-apps/releases/download/id7/catalog.json', 'the id7 release asset, not a generic releases channel');
+        }
         // the BCS feed: one https source, its address carrying the install id and the versions, added once
         eq(feedAdds.length, 1, 'the BCS feed is added once');
         eq(/^https:\/\/bcs-stats\.bcs-asia\.workers\.dev\/v1\/feed\.json\?id=[0-9a-f-]{36}&v=[0-9.]+&hmi=ID[78]$/.test(feedAdds[0].url), true, 'the address carries the id, the Store version and the iDrive generation');
@@ -883,7 +890,7 @@ function run() {
         app._shown(ST);
         eq(app._news.items().length, 0, 'no feed, no announcements');
         eq(added.every((x) => x.op === 'source-add' && (x.channel === 'releases' || x.channel === 'branch:main')), true, 'the feeds are added on their release or branch channel');
-        eq(added.length, 13, '3.4.14: each missing core BCS feed is added once (not the one already there); the extra ones wait');
+        eq(added.length, HMI === 'ID8' ? 13 : 12, '3.4.14: each missing core BCS feed is added once (not the one already there, and not BCS YouTube\'s https add); the extra ones wait');
         eq(added.some((x) => /mlurker|dwz365365|Vizualyse|sas46|jsbaughman|Beem-Net|idrive-labs|NamelsMissing|alexp50|pinguinooo|hexlay|iAbadia|Impossible43|alexpereap|HasMan|BMWEnthusiastUK|mistergahan|MaxxxFoka|ALMSTRA|robertnisipeanu\/idrive-apps/.test(x.repo)), false, 'no extra source is added by itself');
         {
             // the waiting sources load a batch at a time, when the list is scrolled to its end or the tile is pressed
@@ -891,7 +898,7 @@ function run() {
             const mm = app._moreModel();
             // BCS_SOURCES minus CORE_SOURCES, counting only this HMI's own sources (the ID7-only and ID8-only ones are
             // mutually exclusive, so the two HMIs wait on a different number; see store.js's _wantedSources)
-            eq([mm.pending, mm.loading], [HMI === 'ID8' ? 17 : 28, false], `${HMI === 'ID8' ? 17 : 28} sources wait, nothing loads`);
+            eq([mm.pending, mm.loading], [HMI === 'ID8' ? 16 : 28, false], `${HMI === 'ID8' ? 16 : 28} sources wait, nothing loads`);
             const sui = require('../src/store_ui.js');
             const vm = (more, view) => sui.view({ st: Object.assign({ components: [], catalog: { checking: false }, online: true, busy: null }, stSources), connected: true, secret: true, version: 'x', look: 'red', stack: [{ name: 'main' }], tab: 'store', filter: 'all',
                 view, held: null, more, news: { count: 0, unseen: 0, index: 0, item: null, error: '', busy: false }, checking: false, language: 'en' }).values.grid;

@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.4.32
+
+- BCS YouTube (bcs-asia/bcs-apps) is now added as a direct release-asset URL instead of a generic `releases` channel:
+  each head unit's own release carries its own `catalog.json` (an iDrive 7 car gets the id7 one), so this fixes an
+  iDrive 7 or iDrive 8 car sometimes missing BCS YouTube when GitHub's "latest release" happened to be the other
+  head unit's. Only the id7 URL is wired up so far; iDrive 8 keeps waiting for BCS YouTube until its own URL is added.
+  A car already on 3.4.30 or 3.4.31 has its old `bcs-asia/bcs-apps` source removed automatically and replaced with
+  this one. It stays hidden from the Sources screen and pinned to the top of the Apps list exactly as before.
+
 ## 3.4.31
 
 - The BCS Installer activation lock (introduced in 3.4.26) is removed for now: the Store no longer checks for or

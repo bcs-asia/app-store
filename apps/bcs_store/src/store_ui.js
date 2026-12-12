@@ -78,8 +78,13 @@ function colors(id) {           // a steady colour per component for its letter 
 const plural = (n, word) => tr(`{0} ${word}${n === 1 ? '' : 's'}`, n);
 // BCS's own sources (never shown in the Sources list: their GitHub links stay off the screen); bcs_store itself is
 // always treated as ours even from a source row that isn't one of these (compsOf's own() below handles that case).
+// bcs-asia/bcs-apps is matched as a bare repo name too, even though 3.4.31 no longer adds it that way: a car updating from
+// 3.4.30-3.4.31 can still have that leftover github source until store.js's retirement cleanup removes it.
 const BCS_OWN_SOURCE = /^bcs-asia\/(app-store|bcs-apps)$/i;
-const isBcsSource = (src) => !!src && BCS_OWN_SOURCE.test(String(src.label || src.repo || ''));
+// 3.4.31: BCS YouTube (bcs-asia/bcs-apps) is added as a direct release-asset URL, one per head unit, so it is matched by
+// its URL (any head unit's tag) too - see store.js's BCS_SOURCES.
+const BCS_OWN_URL = /^https:\/\/github\.com\/bcs-asia\/bcs-apps\/releases\/download\//i;
+const isBcsSource = (src) => !!src && (BCS_OWN_SOURCE.test(String(src.label || src.repo || '')) || BCS_OWN_URL.test(String(src.label || '')));
 const isTool = (c) => c.kind !== 'app';
 /* The version a row would install: a branch's new commit, else its version. */
 const target = (c) => (c.revision && c.version === c.installed ? c.revision : c.version);

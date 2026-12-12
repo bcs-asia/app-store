@@ -97,14 +97,19 @@ const SOCKET = '/dev/shm/mgu-updater/updater.sock';
 const APP_ID = 'bcs_store';
 // retired: bcs-develop's feeds, and community feeds that proved not to work on the cars (error or sign-in needed); removed from the updater when found
 // (3.4.22: pinguinooo, hexlay and NamelsMissing are back on the list: they could be read again when this was checked)
-const RETIRED_SOURCE = new RegExp('^(bcs-develop/|' + ['eroobeeroo/idrive7-apps', 'arefahmad/idrive7-apps', 'nickgcode/idrive7-apps',
+// 3.4.31: bcs-asia/bcs-apps on the generic releases channel is retired too - that channel picked whichever release GitHub calls
+// "latest", not necessarily the car's own head unit, so it is replaced below by a release-asset URL per head unit; a car that
+// already added the old github source (3.4.30-3.4.31) has it dropped here, once, and the new URL takes its place.
+const RETIRED_SOURCE = new RegExp('^(bcs-develop/|bcs-asia/bcs-apps$|' + ['eroobeeroo/idrive7-apps', 'arefahmad/idrive7-apps', 'nickgcode/idrive7-apps',
     'aurelmarius/bmw-games', 'isaakbruno2/carplay-map-cluster', 'istt1899/x3', 'waliworld/MGU-Styles2'].map((r) => r.replace(/[/-]/g, '\\$&') + '$').join('|') + ')', 'i');
 // [repo, channel]: BCS's own source first, then the community feeds BCS Store adds when they are missing
-/* [repo, channel, head unit (optional: only for cars with that head unit)] */
+/* [repo, channel, head unit (optional: only for cars with that head unit)]; channel 'https' means repo is actually a direct
+ * release-asset URL (added as an https source, not a github one) - see _ensureBcsSources. */
 const BCS_SOURCES = [
     ['bcs-asia/app-store', 'releases'],
-    // 3.4.30: BCS YouTube (id7 and id8; each release carries its own catalog, filtered to the car's head unit by mguHmi)
-    ['bcs-asia/bcs-apps', 'releases'],
+    // 3.4.31: BCS YouTube - one release-asset URL per head unit (each release carries its own catalog.json, so there is no
+    // single "releases" channel that is right for both id7 and id8); add the id8 URL here once BCS YouTube ships one
+    ['https://github.com/bcs-asia/bcs-apps/releases/download/id7/catalog.json', 'https', 'ID7'],
     ['bimmer-lab/apps', 'branch:main'],
     ['JustAnotherPU/ridetube', 'releases'],
     ['JustAnotherPU/mgu-apps', 'releases'],
@@ -1905,9 +1910,17 @@ class Store extends OnlineApp {
             return;
         }
         const have = (repo) => st.sources.some((src) => String(src.label || src.repo || '').toLowerCase() === repo.toLowerCase());
-        const next = this._wantedSources().find(([repo], i) => !have(repo) && !this._bcsSourceAttempted[repo.toLowerCase()] &&
-            (i < CORE_SOURCES || this._moreBudget > 0));
-        if (next && BCS_SOURCES.indexOf(next) >= CORE_SOURCES) {
+        // the wanted list's own position decides core vs waits (not BCS_SOURCES' raw index): a head unit that skips an
+        // ID7-only or ID8-only entry sees everyone after it one slot earlier, so the two must agree on the same position
+        let foundAt = -1;
+        const next = this._wantedSources().find(([repo], i) => {
+            if (have(repo) || this._bcsSourceAttempted[repo.toLowerCase()] || !(i < CORE_SOURCES || this._moreBudget > 0)) {
+                return false;
+            }
+            foundAt = i;
+            return true;
+        });
+        if (next && foundAt >= CORE_SOURCES) {
             this._moreBudget -= 1;
             this._moreUntil = Date.now() + MORE_SHOW_MS;
         }
@@ -1916,8 +1929,10 @@ class Store extends OnlineApp {
             return;
         }
         this._bcsSourceAttempted[next[0].toLowerCase()] = true;
-        if (this._privileged({ op: 'source-add', type: 'github', repo: next[0], channel: next[1] })) {
-            logger.info(`BCS source add requested: ${next[0]} ${next[1]}`);
+        const https = next[1] === 'https';
+        const add = https ? { op: 'source-add', type: 'https', url: next[0] } : { op: 'source-add', type: 'github', repo: next[0], channel: next[1] };
+        if (this._privileged(add)) {
+            logger.info(`BCS source add requested: ${next[0]}${https ? '' : ` ${next[1]}`}`);
         } else {
             logger.warn(`BCS source add not sent: ${next[0]}; check the updater's authorization`);
         }
