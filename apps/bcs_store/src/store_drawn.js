@@ -175,8 +175,10 @@ class Drawn extends EventEmitter {
         this.touch = null;
         this.drag = null;                   // a drag's cached layers (_dragFrame), for the page as at gen
         this.gen = 0;                       // counts changes to what the page draws besides a grid's or list's scroll
-        this.drawn = null;                  // the model the page was last built from (JSON), and its focus
+        this.drawn = null;                  // the model the page was last built from (a signature string, see _sigOf), and its focus
         this.drawnFocus = 0;
+        this._stSigOf = undefined;          // _stSig's cache: the st object it was last asked about, and its JSON
+        this._stSigJson = '';
         this.settleKey = null;              // a released drag's region whose last position is still to be drawn
         this.prebuild = null;
         this.pageAt = 0;                    // when the page last changed (_page)
@@ -349,12 +351,17 @@ class Drawn extends EventEmitter {
     }
 
     setTab(tab) {
+        // tapping the tab you're already on (nothing pushed over it) is "take me back to the top", not a no-op
+        const toTop = tab === this.tab && this.stack.length === 1;
         while (this.stack.length > 1) {
             this.pop();
         }
         this.tab = tab;
         this.view = 'all';
         this._page();
+        if (toTop) {
+            this.scroll = {};
+        }
         this.render();
     }
 
@@ -476,7 +483,7 @@ class Drawn extends EventEmitter {
         const b0 = this.timing.on ? usNow() : 0;
         const t0 = this.timing.on ? msNow() : 0;
         const m = this._model();
-        const json = JSON.stringify(m);
+        const json = this._sigOf(m);
         if (!same || json !== this.drawn) {
             this.gen++;
             same = false;
@@ -537,7 +544,7 @@ class Drawn extends EventEmitter {
      * moves cached rows, once the drag ends (its release builds the page); decoded pictures redraw the rows. A
      * state the page was built from already draws nothing; its proxies are written again where they differ. */
     refresh(pictures) {
-        const same = !pictures && !!this.mode && JSON.stringify(this._model()) === this.drawn;
+        const same = !pictures && !!this.mode && this._sigOf(this._model()) === this.drawn;
         if (this.touch && this.touch.drag) {
             if (!same) {
                 this.gen++;
@@ -587,6 +594,25 @@ class Drawn extends EventEmitter {
 
     _model() {
         return Object.assign(this.host.model(), { stack: this.stack, tab: this.tab, filter: this.filter, view: this.view, held: this._held() });
+    }
+
+    /* m.st (the updater's raw state: every component and source) is the costly part of the model to stringify, and while
+     * sources load the spinner calls render/refresh every SPIN_MS regardless of whether anything changed - re-stringifying
+     * the whole thing that often is the actual cost, not the compare itself. The updater hands over a new st object only
+     * when it has something new to say, so a cached JSON of it keyed on object identity is reused for every call in
+     * between, and only remade when st itself is a new object. */
+    _stSig(st) {
+        if (this._stSigOf !== st) {
+            this._stSigOf = st;
+            this._stSigJson = st ? JSON.stringify(st) : 'null';
+        }
+        return this._stSigJson;
+    }
+
+    /* A signature of the model cheap enough to take every spin tick: the small fields stringified fresh (they do change
+     * every tick - _spin, more's pending/loading...), m.st swapped for its cached signature above. */
+    _sigOf(m) {
+        return `${JSON.stringify(Object.assign({}, m, { st: undefined }))}|${this._stSig(m.st)}`;
     }
 
     /* The Installed lists' rows and its Restart now as drawn while the focus
