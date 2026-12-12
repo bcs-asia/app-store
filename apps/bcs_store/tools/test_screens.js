@@ -103,6 +103,19 @@ eq(f.items[7].act, { do: 'open', page: { name: 'app', id: 'bcs_store', source: '
     const sLabels = s.items.map((i) => i.label);
     ok(sLabels.every((l) => l !== 'bcs-asia/app-store' && l !== 'bcs-asia/bcs-apps'), 'neither BCS source is listed on the Sources tab');
 }
+// 3.4.31: BCS YouTube as the Store now actually adds it, a direct release-asset URL (one per head unit) rather than a
+// github/releases source - its https source is hidden and its apps pinned to the top the same way
+{
+    const st = fixture.state();
+    st.sources.push({ id: 'bcs-apps-id7', type: 'https', label: 'https://github.com/bcs-asia/bcs-apps/releases/download/id7/catalog.json',
+        builtin: false, usb: false, status: 'ok', error: null, auth: null, checkedAt: 1, components: 1 });
+    st.components.push(Object.assign({}, st.components.find((c) => c.id === 'bcs_store'),
+        { id: 'bcs_youtube', title: 'YouTube', version: '1.0.3', installed: null, status: 'available', source: 'bcs-apps-id7' }));
+    const g = frame(fixture.model({ tab: 'store' }, st), { textScale: 1, focus: 0, scroll: {} });
+    eq(g.values.grid.items.slice(0, 2).map((c) => c.id), ['bcs_store', 'bcs_youtube'], 'BCS Store first, then BCS YouTube, same as from the old github source');
+    const s = frame(fixture.model({ tab: 'sources' }, st), { textScale: 1, focus: 0, scroll: {} });
+    ok(s.items.every((i) => i.label !== 'https://github.com/bcs-asia/bcs-apps/releases/download/id7/catalog.json'), 'the release-asset URL is not listed on the Sources tab either');
+}
 {
     // a USB stick marked as a copy of bcs-asia/app-store offers BCS Store in the USB tab (its row's source is the stick)
     const st = fixture.state();
