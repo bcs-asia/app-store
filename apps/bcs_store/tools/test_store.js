@@ -1426,6 +1426,49 @@ function runDrawn() {
         [40, 80, 120].forEach((dy) => gpu.emit('touch', 'move', x0, g.y + 20 + dy));
         eq(frames.length - n1, 0, 'no drag frames where the rows cannot move');
         gpu.emit('touch', 'up', x0, g.y + 140);
+        // tapping the active tab again (not switching tabs) jumps the scrolled rows back to the top
+        eq(drawn.tab, 'store', 'still on the Apps tab');
+        drawn.scroll[g.key] = 7;
+        drawn.setTab('store');
+        eq(drawn.scroll[g.key] || 0, 0, 'tap the active tab again: scrolled back to the top');
+        // switching tabs, and pushing a page over a tab, leave scroll alone - only a same-tab re-tap resets it
+        drawn.scroll[g.key] = 7;
+        drawn.setTab('tools');
+        eq(drawn.scroll[g.key], 7, 'switching tabs: scroll untouched');
+        drawn.setTab('store');
+        drawn.scroll[g.key] = 7;
+        drawn.push('sources');
+        drawn.setTab('store');
+        eq(drawn.scroll[g.key], 7, 'a page pushed over the tab, then the same tab again: scroll untouched');
+        drawn.pop();
+        // the spin timer's own cost (render/refresh every SPIN_MS while sources load): the dirty-check no longer
+        // re-stringifies st (every component and source) on each tick when the updater hasn't sent a new one -
+        // only the small per-tick fields (the spinner's own angle, more's pending/loading...) are freshly
+        // stringified; st's own JSON is cached by object identity and reused. This is the fix for "the app
+        // start to lag in apps page" once BCS_SOURCES grew large (47 entries: see store.js).
+        {
+            const bigLen = JSON.stringify(app._st).length;
+            let bigStringifies = 0;
+            const realStringify = JSON.stringify;
+            JSON.stringify = (...args) => {
+                const out = realStringify(...args);
+                if (out.length >= bigLen) {
+                    bigStringifies++;
+                }
+                return out;
+            };
+            try {
+                app._render();
+                app._render();
+                app._render();
+            } finally {
+                JSON.stringify = realStringify;
+            }
+            eq(bigStringifies, 0, 'three renders with no new state: st is not re-stringified each time');
+        }
+        // the cache is correctness-neutral: it only ever skips re-stringifying st, never the comparison itself,
+        // so a state the updater actually changes is still picked up and drawn (regression already covered
+        // above by "the release: the page built from the new state" and "the same state: nothing built").
         // the renderer's connection lost mid-drag: the gesture ends with it
         gpu.emit('touch', 'down', x0, y0);
         gpu.emit('touch', 'move', x0, y0 - 40);
