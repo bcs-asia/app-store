@@ -519,7 +519,7 @@ eq(screen('settings').values.accessRight.items.concat(screen('settings').values.
     const stOf = (lk) => require('../src/store_frame.js').layoutOf(fixture.model({ tab: 'settings', stack: [{ name: 'main' }], look: lk }), { layout: ID7.layout, textScale: ID7.scale }).st;
     eq([stOf('xmas').theme, stOf('red').theme, stOf('carbon').theme], ['m_xmas', 'm_red', 'm_carbon'], 'each look has its screen theme');
     eq(stOf('carbon').components.length, stOf('red').components.length, 'the backdrop is on in both photo looks'); look.use('carbon'); eq(look.accent('#e4002b'), '#d4b36a'); look.use('red');
-    look.use('xmas'); eq(look.accent('#e4002b'), '#e8c56a'); look.use('blue'); eq(look.get().id, 'xmas', 'BCS Blue is gone: a car that chose it gets BCS Christmas'); look.use('red'); eq(look.accent('#e4002b'), '#e4002b');
+    look.use('xmas'); eq(look.accent('#e4002b'), '#e4002b', 'BCS Christmas is BCS\'s own red now, so the universal red swaps to itself'); look.use('blue'); eq(look.get().id, 'xmas', 'BCS Blue is gone: a car that chose it gets BCS Christmas'); look.use('red'); eq(look.accent('#e4002b'), '#e4002b');
 }
 // Announcements: one at a time, NEW on the first showing, arrows only with more than one; Settings and its tab say what is new
 f = screen('news');
