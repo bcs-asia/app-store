@@ -783,6 +783,48 @@ function run() {
         eq(app._news.items().map((x) => [x.id, x.title, x.text, x.date]), [['bcsnews-a', 'Hello', 'Body', '2026-11-19']], 'its components are the announcements');
         eq([app._newsModel().count, app._feedError()], [1, ''], 'and the page has no error');
         {
+            // the remote lock (src/bcs_lock.js): a marker component on the feed locks the install; losing the feed
+            // (an error, or simply not being read this round) never unlocks it again - only a later feed read saying
+            // otherwise, or the one-time backdoor, can change that
+            const { LOCK_COMPONENT_ID } = require(path.join(SRC, 'bcs_lock.js'));
+            const storeUi = require(path.join(SRC, 'store_ui.js'));
+            const { frame } = require(path.join(SRC, 'store_frame.js'));
+            const dirWas = app._dataDir;
+            const d = fs.mkdtempSync(path.join(os.tmpdir(), 'bcs_lock_test_'));
+            app._dataDir = d;
+            const lockRow = { id: LOCK_COMPONENT_ID, source: 'f1', title: 'locked', description: '', author: '', icon: null };
+            const lockedSt = Object.assign({}, withFeed, { components: withFeed.components.concat([lockRow]) });
+            app._shown(lockedSt);
+            eq(app._lock.wanted(), true, 'a feed carrying the lock marker locks the install');
+            eq(app._drawnModel().locked, true, 'and _drawnModel says so');
+            eq(app._news.items().some((x) => x.id === LOCK_COMPONENT_ID), false, 'the lock marker itself is never shown as an announcement');
+            app._shown({ busy: false, sources: [{ id: 'f1', type: 'https', label: feedUrl, status: 'error', error: 'timeout' }], components: [] });
+            eq(app._lock.wanted(), true, 'a failing feed read does not unlock the install');
+            // the real view(): the locked screen hides search/nav and shows the contact message, with the BCS
+            // logo wired to the backdoor (store_frame.js turns it into a touchable item over the real screen)
+            const lockedM = { locked: true, look: 'day', tab: 'store', stack: [], connected: false, st: null, news: { unseen: 0 } };
+            const locked = storeUi.view(lockedM);
+            eq(locked.values.search, { hidden: true }, 'locked: search hidden');
+            eq(locked.values.viewAll, { hidden: true }, 'locked: view-all hidden');
+            eq(locked.values.subtitle.text, 'Locked by BCS', 'locked: the subtitle says so');
+            eq(locked.values.grid.empty, 'Contact BCS Automotive Solutions', 'locked: the empty message');
+            const r = frame(lockedM, { textScale: 1, focus: 0, scroll: {}, layout: null });
+            const logoItem = r.items.find((i) => i.act && i.act.do === 'logo-tap');
+            eq(!!logoItem, true, 'locked: the BCS logo is a touchable item on the drawn screen');
+            // the backdoor: 9 taps do nothing, the 10th unlocks for good, and the feed can no longer re-lock it
+            for (let i = 0; i < 9; i++) {
+                app._act({ do: 'logo-tap' });
+                eq(app._lock.wanted(), true, `tap ${i + 1}/10: still locked`);
+            }
+            app._act({ do: 'logo-tap' });
+            eq(app._lock.wanted(), false, 'the 10th tap unlocks the install');
+            app._shown(lockedSt);
+            eq(app._lock.wanted(), false, 'and the install is now exempt from the remote lock for good');
+            app._act({ do: 'logo-tap' });
+            eq(app._lock.wanted(), false, 'further taps do nothing once spent');
+            app._dataDir = dirWas;
+        }
+        {
             // feed off: all the feed sources left by earlier versions are removed at once, each once, and none is added
             app._feedOn = false;
             const left = ['a', 'b', 'c', 'd'].map((x, i) => ({ id: `z${x}`, type: 'https', label: `${feedUrl.split('?')[0]}?id=${i}&v=3.3.${i}`, status: 'ok' }));
@@ -869,6 +911,31 @@ function run() {
             const n2 = sent.length;
             app._ensureFeed(gone); app._ensureFeed(gone); app._ensureFeed(gone);
             eq(sent.slice(n2).filter((x) => x.op === 'source-add').length, 1, 'with none there it is added once per run, however often the state comes');
+            {
+                // 3.4.33: the very first time the feed source is ever added, the address carries this car's VIN once
+                // (from its activation token, src/bcs_activation.js) - and never again afterward (activation.vinSent)
+                const activation = require(path.join(SRC, 'bcs_activation.js'));
+                const vinDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bcs_vin_test_'));
+                const dirWas2 = app._dataDir;
+                app._dataDir = vinDir;
+                app._bcsSourceAttempted.feed = false;
+                const readWas = activation.read;
+                activation.read = () => ({ product: 'BCS_STORE', hwid: activation.hwid(), vin: 'WBA00000000000001', issued: 1700000000 });
+                const goneVin = { busy: false, unit: { hmi: 'ID7' }, sources: [{ id: 'c', label: 'bcs-asia/app-store' }], components: [] };
+                const v0 = sent.length;
+                app._ensureFeed(goneVin);
+                const firstAdd = sent.slice(v0).find((x) => x.op === 'source-add' && x.type === 'https' && !/bcs-asia\/bcs-apps/.test(x.url || ''));
+                eq(!!firstAdd && /&vin=WBA00000000000001$/.test(firstAdd.url), true, 'the very first feed add carries this car\'s VIN once');
+                eq(activation.vinSent(vinDir), true, 'and it is marked sent');
+                // the feed source is gone again later (an earlier version's leftover removed, say) and re-added: no VIN this time
+                app._bcsSourceAttempted.feed = false;
+                const v1 = sent.length;
+                app._ensureFeed(goneVin);
+                const secondAdd = sent.slice(v1).find((x) => x.op === 'source-add' && x.type === 'https' && !/bcs-asia\/bcs-apps/.test(x.url || ''));
+                eq(!!secondAdd && !/vin=/.test(secondAdd.url), true, 'a later add never repeats the VIN');
+                activation.read = readWas;
+                app._dataDir = dirWas2;
+            }
             app._stats._id = null;
             const was = app._stats._write; app._stats._write = () => {};
             app._stats.dir = path.join(os.tmpdir(), `bcs_noid_${process.pid}`);

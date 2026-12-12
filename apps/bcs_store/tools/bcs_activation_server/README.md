@@ -1,11 +1,17 @@
 # BCS Store activation server
 
 A small Cloudflare Worker (free tier), with the same shape as [analytics/worker](../../../../analytics/worker) (bcs-stats). It
-signs the token the BCS Installer writes onto a car during Install / Update BCS Store, so the Store app itself refuses to
-run unless a valid one is there for that exact car (`apps/bcs_store/src/bcs_activation.js`). That is the one thing that
-stops a copy of BCS Store (installed by adding `bcs-asia/app-store` as a source in a different store app, for example)
-from doing anything once it is on a head unit: there is no token, so it shows a lock screen instead of the ordinary
-Store, and this Worker is the only thing that can produce a token that verifies.
+signs the token the BCS Installer writes onto a car during Install / Update BCS Store (or that `apps/bcs_store/tools/inject_token.js`
+writes for a manual/field activation), and logs which car (VIN) and which head unit (a hashed hardware id) each activation was
+for - so BCS support can look an install up later.
+
+3.4.33 and later: this token no longer locks the Store by itself. It is a record of who installed BCS Store and on which car,
+nothing more - `apps/bcs_store/src/bcs_activation.js` reads it (to report the VIN to BCS once, see `PRIVACY.md`) but never decides
+whether the Store runs. The remote lock is a separate, later mechanism (`apps/bcs_store/src/bcs_lock.js`, controlled from the BCS
+Store Live dashboard in [analytics/worker](../../../../analytics/worker)) keyed by the install's own anonymous statistics ID, not
+by this token - so a Store can be locked or unlocked at any time with no new release and no re-activation, and a fresh install
+with no token at all ships unlocked. (Earlier releases, 3.4.26 through 3.4.31, did tie a lock to this token directly; that was
+removed in 3.4.31 after it left a bench car stuck locked with no way back short of a technician - see that version's changelog.)
 
 ```
 POST /v1/activate
@@ -46,9 +52,15 @@ Paste the **PUBLIC KEY** block from `keygen.js`'s output into `apps/bcs_store/sr
 checked against whatever key is baked into the Store it is running, so the public key in the app and the private key
 in this Worker must always be the same pair.
 
-Then tell the Installer (`BCS_MGU_Installer_v3.py`) two things, near its other constants:
+Then give the BCS Installer (whatever its current version - `BCS_MGU_Installer_V6` at the time of writing) two things,
+near wherever it keeps its own constants or settings:
 - `ACTIVATION_URL = 'https://bcs-activation.<your-account>.workers.dev/v1/activate'`
 - `INSTALLER_TOKEN = '<the same string you gave wrangler secret put>'`
+
+`apps/bcs_store/tools/inject_token.js` (a manual/field activation tool, for a car the Installer did not provision, or
+whose token needs replacing without reinstalling) reads the same two values from environment variables of the same
+name (`ACTIVATION_URL`, `INSTALLER_TOKEN`), so setting them once in a technician's shell profile covers both tools -
+see that file's own header comment for its three modes (`here`, `request`, `write`).
 
 ## The key pair 3.4.26 ships with
 
@@ -66,15 +78,17 @@ repo besides being first.
 
 Run `node keygen.js` again, `wrangler secret put ACTIVATION_PRIVATE_KEY` with the new private half, and ship a Store
 release with the new public half in `bcs_activation.js`. Every token already written onto a car was signed with the
-old key and will then fail to verify - which is exactly the grandfathering case `bcs_activation.js` already handles
-(a car with no valid token, but data on disk from an earlier version, is treated as already legitimate the first time
-the new version runs), so existing cars keep working and only brand-new installs need a fresh Installer run. Rotate
-only if you believe `ACTIVATION_PRIVATE_KEY` leaked; otherwise there is no reason to.
+old key and will then fail to verify - since 3.4.33 that token no longer locks anything by itself (see above), so a
+car with an un-verifying token keeps running exactly as before; it just means `bcs_activation.js`'s `read()` returns
+null for it from then on, so that car's VIN will not be re-sent (it was already sent once, before the rotation) and
+BCS support will not be able to match a fresh activation record to it until it goes through the Installer, or
+`inject_token.js`, again with the new key. Rotate only if you believe `ACTIVATION_PRIVATE_KEY` leaked; otherwise
+there is no reason to.
 
 ## INSTALLER_TOKEN is a speed bump, not a lock
 
-It lives inside `BCS_MGU_Installer_v3.py`, which anyone with the installer zip can read or decompile, so a
-determined person can find it. What it actually buys you: anonymous traffic on the open internet cannot mint tokens
+It lives inside the BCS Installer (and in a technician's shell environment, for `inject_token.js`), either of which a
+determined person could read or decompile. What it actually buys you: anonymous traffic on the open internet cannot mint tokens
 for free, and every token this Worker signs is logged (`activations` table: hwid, vin, when, a shortened IP, country) so
 you have a record of what was issued and can tell if the token leaked and is being reused to mass-activate cars that
 never went through your installer. The real backstop is `ACTIVATION_PRIVATE_KEY`, which never leaves this Worker -
