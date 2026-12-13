@@ -249,15 +249,14 @@ function undoable(row, busy) {
 }
 
 /* The second column of the start screen's Apps and Head-unit tools rows,
- * for the catalog rows of that kind: the running install, a failure, or
- * how many updates there are. */
+ * for the catalog rows of that kind: the running install, or how many
+ * updates there are. A row's own failure shows on its own tile (rowState)
+ * only - this tab-level line never says "Failed", so one broken tile does
+ * not read as the whole Apps or Head-unit tools list being down. */
 function groupState(rows, busy) {
     const busyRow = busy && rows.find((r) => r.id === busy.id);
     if (busyRow) {
         return rowState(busyRow, busy);
-    }
-    if (rows.some((r) => r.error)) {
-        return tr("Failed");
     }
     const updates = rows.filter((r) => r.status === 'update' && !notForUnit(r) && !r.blocked && !startPending(r)).length;
     return updates ? (updates > 1 ? tr('{0} updates', updates) : tr('{0} update', updates)) : '';

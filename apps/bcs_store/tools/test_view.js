@@ -277,7 +277,8 @@ const cases = [
     [groupState([row({}), row({ id: 'vc', status: 'update' })], null), '2 updates'],
     [groupState([row({}), row({ id: 'vc', status: 'installed' })], null), '1 update'],
     [groupState([row({ status: 'installed' }), row({ id: 'vc', status: 'available' })], null), ''],
-    [groupState([row({}), row({ id: 'vc', error: 'x' })], null), 'Failed'],
+    [groupState([row({}), row({ id: 'vc', error: 'x' })], null), '2 updates'],   // a tile's own error never fails the tab line - see rowState for the tile itself
+    [groupState([row({ status: 'installed', error: 'x' })], null), ''],
     [groupState([row({}), row({ id: 'vc' })], { id: 'vc', phase: 'download', progress: 1, total: 4 }), '25%'],
     [groupState([row({})], { id: 'other', phase: 'install' }), '1 update'],
     [groupState([], null), ''],
