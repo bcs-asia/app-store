@@ -229,7 +229,12 @@ function appGrid(cv, t, b, o) {
         g.all.slice(first, g.end * g.cols).forEach((a, i) => {
             const card = cardBox(b, g, first + i), { x, y, w: cw, h: ch } = card, L = cardLayout(card, a);
             const LK = look.get(), sport = LK.sport, lux = !!LK.lux, AC = LK.accent;
-            if (lux) {           // a carbon card: dark glass over the backdrop, a thin gold frame and a gold line under it
+            if (LK.id === 'xmas' && !a.thumb) {
+                cv.card(x,y,cw,ch,0,[[0,withAlpha('#f5fbff',0.94)],[1,withAlpha('#c5d9e9',0.90)]]);
+                cv.strokeRoundRect(x+1,y+1,cw-2,ch-2,0,2,'#ffffff');
+                cv.fillRect(x+3,y+3,cw-6,3,'#d4b36a');
+                for(let j=0;j<9;j++){const px=x+12+(cw-24)*j/8; cv.circle(px,y+9,4,withAlpha('#fff4cb',0.55)); cv.circle(px,y+9,2,'#fff9e5');}
+            } else if (lux) {           // a carbon card: dark glass over the backdrop, a thin gold frame and a gold line under it
                 cv.card(x, y, cw, ch, 0, [[0, withAlpha('#000000', 0.74)], [1, withAlpha('#000000', 0.82)]]);
                 cv.card(x, y, cw, ch * 0.45, 0, [[0, withAlpha('#ffffff', 0.09)], [1, withAlpha('#ffffff', 0)]]);
                 cv.strokeRoundRect(x + 1, y + 1, cw - 2, ch - 2, 0, 2, withAlpha(AC, 0.85));
@@ -266,10 +271,10 @@ function appGrid(cv, t, b, o) {
             appIcon(cv, t, a, L.iconX, L.iconY, L.iconS, sport ? '#0b0b0c' : '#0b1b31');
             // (the source line is not shown on a card)
             const ns = W.shrink(cv, String(a.title || ''), L.maxW, L.nameSize, 'bold', 0.7);
-            cv.text(W.fit(cv, String(a.title || ''), L.maxW, ns, 'bold'), L.tx, L.nameY, ns, sport ? '#ffffff' : '#f0f8ff', { font: 'bold' });
+            cv.text(W.fit(cv, String(a.title || ''), L.maxW, ns, 'bold'), L.tx, L.nameY, ns, LK.id === 'xmas' ? '#14283b' : sport ? '#ffffff' : '#f0f8ff', { font: 'bold' });
             // a long state (a translation) takes a smaller size before it is cut
             const ss2 = a.sub ? W.shrink(cv, String(a.sub), L.maxW, L.subSize, 'label', 0.8) : 0;
-            if (a.sub) cv.text(W.fit(cv, String(a.sub), L.maxW, ss2), L.tx, L.subY, ss2, C(t, a.subColor, lux ? '#e8d29b' : sport ? '#ff8a96' : '#5de0ff'));
+            if (a.sub) cv.text(W.fit(cv, String(a.sub), L.maxW, ss2), L.tx, L.subY, ss2, LK.id === 'xmas' ? (a.badge === 'installed' ? '#17634d' : '#30465b') : C(t, a.subColor, lux ? '#e8d29b' : sport ? '#ff8a96' : '#5de0ff'));
             // ID7 / ID8 tags (the head units it supports), top right of the card
             if (ch >= 150 && Array.isArray(a.tags) && a.tags.length) {
                 const th = Math.round(Math.min(36, ch * 0.13)); let tx2 = x + cw - 18;
@@ -279,7 +284,7 @@ function appGrid(cv, t, b, o) {
             }
             if (L.btn) {
                 const q = L.btn, bs = Math.round(q.h * 0.44);
-                cv.card(q.x, q.y, q.w, q.h, q.h / 2, lux ? [[0, '#ecd39a'], [1, '#b8914a']] : sport ? [[0, '#ff2a4a'], [1, '#b3001f']] : [[0, '#22b8ff'], [1, '#0b78d4']]);
+                cv.card(q.x, q.y, q.w, q.h, q.h / 2, LK.id === 'xmas' ? [[0,'#fffbea'],[0.5,'#ffe4a0'],[1,'#d6aa58']] : lux ? [[0, '#ecd39a'], [1, '#b8914a']] : sport ? [[0, '#ff2a4a'], [1, '#b3001f']] : [[0, '#22b8ff'], [1, '#0b78d4']]);
                 cv.strokeRoundRect(q.x + 1, q.y + 1, q.w - 2, q.h - 2, q.h / 2, 2, withAlpha('#ffffff', 0.25));
                 cv.text(W.fit(cv, String(a.btn), q.w - 24, bs, 'bold'), q.x + q.w / 2, q.y + q.h / 2 + bs * 0.36, bs, lux ? '#14110a' : '#ffffff', { align: 'center', font: 'bold' });
             }
@@ -383,7 +388,7 @@ function sideNav(cv, t, b, o) {
     const items = navItems(o), n = Math.max(1, items.length), ih = b.h / n, ls = o.labelSize || 34;
     const LK = look.get(), sport = LK.sport, lux = !!LK.lux, AC = LK.accent;
     if (sport) {
-        cv.fillRect(b.x, b.y, b.w, b.h, withAlpha('#050505', 0.92));
+        cv.fillRect(b.x, b.y, b.w, b.h, withAlpha(LK.id === 'xmas' ? '#25465f' : '#050505', 0.92));
         cv.fillRect(b.x + b.w - 1.5, b.y, 1.5, b.h, withAlpha('#ffffff', 0.12));
     } else {
         cv.fillRect(b.x, b.y, b.w, b.h, withAlpha(t.panelBottom, 0.85));
@@ -408,6 +413,7 @@ function sideNav(cv, t, b, o) {
             const y0 = y + 3, y1 = y + ih - 3;
             cv.card(b.x, y0, b.w - 1.5, y1 - y0, 0, [[0, withAlpha('#ffffff', 0.14)], [1, withAlpha('#ffffff', 0)]]);
             cv.fillRect(b.x, y0, 5, y1 - y0, AC);
+            if (LK.id === 'xmas') cv.strokeRoundRect(b.x+3,y0+2,b.w-8,y1-y0-4,0,2,'#dcefff');
         } else if (on) {     // the open tab: a flat red band across the menu, fading out to the right
             const y0 = y + 3, y1 = y + ih - 3;
             cv.card(b.x, y0, b.w - 1.5, y1 - y0, 0, [[0, '#e4002b'], [1, withAlpha('#e4002b', 0.62)]]);
