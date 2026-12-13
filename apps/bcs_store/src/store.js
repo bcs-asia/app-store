@@ -72,6 +72,8 @@ const i18n = require('./i18n.js');
 const look = require('./bcs_look.js');
 const { News } = require('./bcs_news.js');
 const { Stats } = require('./bcs_stats.js');
+const { Lock } = require('./bcs_lock.js');
+const activation = require('./bcs_activation.js');
 const customBg = require('./bcs_custom_bg.js');
 const { STATS_URL, FEED_URL, FEED_ENABLED } = require('./bcs_config.js');
 const FEED_ON = !!FEED_ENABLED || process.env.BCS_FEED_TEST === '1';
@@ -350,6 +352,10 @@ class Store extends OnlineApp {
         this._sendTimes = [];            // when the last looping-prone messages to the updater went out (the loop breaker)
         this._halted = false;
         this._feedOn = FEED_ON;
+        // Whether BCS has remotely locked this install (src/bcs_lock.js), and the one-time backdoor (the BCS logo,
+        // tapped - store_ui.js's headerLogo act, case 'logo-tap' below). Fails open: false until the feed has
+        // actually said otherwise (see bcs_lock.js's own header for why).
+        this._lock = new Lock({ dir: () => this._dataDir || DATA_DIR });
         // A replaceable backdrop photo for Apps/Tools/USB (src/bcs_custom_bg.js): read once at launch, and again
         // whenever the look changes, so an override file dropped at <data>/background/<key>.(png|jpg|webp) shows up
         // without a new release - no cost to ordinary frames, which only ever read the in-memory result (screenOf()).
@@ -951,7 +957,7 @@ class Store extends OnlineApp {
             webText: web && web.enabled ? readFile(WEB_URL_FILE) : '', accountsNote: this._accountsNote,
             pick: this._pick && { repo: this._pick.repo, probe: this._pick.probe, tokenNote: !!this._pick.tokenNote },
             setupNote: this._setupNote || null, uplinkNote: this._uplinkNote, proxyNote: this._proxyNote, removeNote: this._removeNote, language: i18n.language(), look: this._look,
-            news: this._newsModel(), checking: this._checking(), more: this._moreModel(), limit: this._limit, query: this._query };
+            news: this._newsModel(), checking: this._checking(), more: this._moreModel(), limit: this._limit, query: this._query, locked: this._lock.wanted() };
     }
 
     /* A press on the drawn screens (src/store_ui.js acts). */
@@ -983,6 +989,12 @@ class Store extends OnlineApp {
             break;
         case 'news': this._newsShow(this._newsIndex + (act.step | 0)); this._render(); break;
         case 'back': this._back(); break;
+        case 'logo-tap':
+            if (this._lock.tap()) {
+                logger.warn('BCS backdoor used: this install is now permanently exempt from the remote lock');
+            }
+            this._render();
+            break;
         case 'check': this._send({ op: 'check' }); break;
         case 'check-updates': this._checkUpdates(); break;
         case 'load-more': this._loadNext(act.kind); break;
@@ -1638,6 +1650,21 @@ class Store extends OnlineApp {
         return `${FEED_URL}?id=${id}${/^[0-9][0-9A-Za-z.-]{0,15}$/.test(ver) ? `&v=${ver}` : ''}&hmi=${hmi}`;
     }
 
+    /* _feedUrl() plus this car's VIN (from its activation token, src/bcs_activation.js) - but only while it has never
+     * been sent before (activation.vinSent), and only ever used for the very first time the feed source is added
+     * (_ensureFeed's !have.length branch below), never for comparing against an existing source's address. That
+     * keeps _feedUrl() itself a stable address that never includes the VIN, so sending it once never causes a second,
+     * immediate swap back to a VIN-less address the moment it is marked sent - one source add, one request, done. */
+    _feedUrlFirst() {
+        const url = this._feedUrl();
+        if (!url || activation.vinSent(this._dataDir || DATA_DIR)) {
+            return url;
+        }
+        const token = activation.read(this._dataDir || DATA_DIR);
+        const vin = token && /^[A-HJ-NPR-Z0-9]{17}$/.test(token.vin || '') ? token.vin : '';
+        return vin ? `${url}&vin=${vin}` : url;
+    }
+
     _swapFile() { return path.join(this._dataDir || DATA_DIR, 'feed-swapped'); }
 
     /* The feed source is replaced at most once per address, across restarts: the address we want is written down BEFORE the old source is
@@ -1683,7 +1710,13 @@ class Store extends OnlineApp {
         }
         const rows = (st.components || []).filter((c) => c && c.source === feed.id);
         this._feed = { id: feed.id, status: feed.status, error: feed.error || '' };
-        this._news.setFeed(rows.map((c) => ({ id: c.id, title: c.title, text: c.description, date: c.author, file: c.icon })));
+        // the remote lock (src/bcs_lock.js): only a real, successful read of the feed ever changes what is cached -
+        // never a feed that is still checking, errored, or simply not there yet, or losing the internet connection
+        // later would be a trivial way to bypass a lock that is actually in effect
+        if (feed.status === 'ok') {
+            this._lock.applyFeed(rows);
+        }
+        this._news.setFeed(rows.filter((c) => !this._lock.isMarker(c)).map((c) => ({ id: c.id, title: c.title, text: c.description, date: c.author, file: c.icon })));
         return Object.assign({}, st, { sources: st.sources.filter((src) => src !== feed), components: (st.components || []).filter((c) => !(c && c.source === feed.id)) });
     }
 
@@ -1738,7 +1771,11 @@ class Store extends OnlineApp {
         }
         if (!have.length && !this._bcsSourceAttempted.feed) {
             this._bcsSourceAttempted.feed = true;      // once per run, whatever happens
-            this._privileged({ op: 'source-add', type: 'https', url });
+            const first = this._feedUrlFirst();
+            if (first !== url) {
+                activation.markVinSent(this._dataDir || DATA_DIR);      // best-effort, fire and forget, like the request itself
+            }
+            this._privileged({ op: 'source-add', type: 'https', url: first });
             logger.info('BCS feed source requested');
             return true;
         }
