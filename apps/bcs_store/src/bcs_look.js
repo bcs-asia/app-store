@@ -13,7 +13,7 @@
 const kit = require('./kit_record.js');
 const RED = '#e4002b';
 const LOOKS = {
-    xmas: { id: 'xmas', name: 'BCS Christmas', theme: 'm_xmas', accent: RED, sport: true, sharp: true, lux: true, photo: 'xmas' },
+    xmas: { id: 'xmas', name: 'BCS White Christmas', theme: 'm_xmas', accent: '#a8d9ff', sport: true, sharp: true, lux: true, photo: 'xmas' },
     carbon: { id: 'carbon', name: 'Luxury Carbon', theme: 'm_carbon', accent: '#d4b36a', sport: true, sharp: true, lux: true, photo: 'carbon' },
     red: { id: 'red', name: 'Performance Red', theme: 'm_red', accent: RED, sport: true, sharp: true, photo: 'red' }
 };
