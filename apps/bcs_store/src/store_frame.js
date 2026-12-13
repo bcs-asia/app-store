@@ -154,6 +154,10 @@ function itemsOf(st, page) {
                 const key = shown(k, o);
                 items.push({ x: k.x, y: k.y, w: k.w, h: k.h, r: 18, label: key, act: { do: 'key', key } });
             });
+        } else if (c.gpu === 'image' && o.act) {
+            // the only image this is for today is headerLogo (store_ui.js's view(), every screen): the backdoor
+            // tap (bcs_lock.js) needs a surface that is always on screen and never otherwise interactive
+            items.push({ x: b.x, y: b.y, w: b.w, h: b.h, r: 0, label: '', act: o.act });
         }
     });
     return { items: items.filter((it) => it.act), regions };

@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.4.34
+## 3.4.35
 
 - BCS Christmas gets a refresh: swapped its gold accent for BCS's own blue and red (its own brand colours, not a
   borrowed gold), and replaced its backdrop photo with a new snowy village street scene (lit cottages, a Christmas
@@ -9,6 +9,27 @@
   separate follow-up, not part of this release.
 - Admins overriding the Christmas backdrop from the BCS Store Live dashboard's per-car photo upload (3.4.27) keep
   their own photo; this only changes the look's *built-in* picture, used when no override is in place.
+
+## 3.4.34
+
+- Brings back a BCS activation token (removed in 3.4.31), reworked: writing one no longer locks the Store by itself.
+  It is now purely a record of which car an install belongs to, used once to report the car's chassis number (VIN)
+  to BCS (see below) - a missing or invalid token no longer shows "Not activated" or anything else different. The
+  BCS Installer writes it during Install/Update as before; `tools/inject_token.js` is new, for a manual/field
+  activation without reinstalling (see its own header comment for its three modes).
+- New: a remote lock. BCS Automotive Solutions can now lock or unlock any BCS Store install at any time from the BCS
+  Store Live dashboard - no new release needed - identified only by the install's existing anonymous statistics ID,
+  never by VIN. A locked Store shows "Contact BCS Automotive Solutions" and hides Apps, Tools and Sources. A
+  technician can recover a locked car in person, without BCS, by tapping the BCS logo at the top of a locked screen
+  ten times in a row - this works once per install and never again afterward. This release ships with every
+  install unlocked by default; nothing changes until BCS locks one from the dashboard.
+- New: the BCS Store Live dashboard gets a "Locked" count, a "Lock all" / "Unlock all" pair of buttons, a Locked
+  column on the Latest installs table, and a per-row Lock/Unlock button.
+- The Store now reports its car's VIN to BCS once (from the activation token, if there is one) the very first time it
+  ever adds the BCS feed source - never again after that, and never as part of its ordinary check-ins. This is so
+  BCS support can tell which car an install belongs to when its owner asks for help; see `PRIVACY.md` for exactly
+  what this does and does not include, and how it differs from the Store's existing anonymous usage statistics
+  (which still never receive a VIN at all).
 
 ## 3.4.33
 

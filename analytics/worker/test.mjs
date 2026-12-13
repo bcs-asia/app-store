@@ -9,7 +9,7 @@ function d1() {
     const db = new DatabaseSync(':memory:');
     db.exec(readFileSync(new URL('./schema.sql', import.meta.url), 'utf8'));
     return { prepare: (sql) => { const st = db.prepare(sql); let args = [];
-        const o = { bind: (...a) => { args = a; return o; }, run: async () => { st.run(...args); return {}; }, first: async () => st.get(...args) || null,
+        const o = { bind: (...a) => { args = a; return o; }, run: async () => ({ meta: { changes: st.run(...args).changes } }), first: async () => st.get(...args) || null,
             all: async () => ({ results: st.all(...args) }) }; return o; }, raw: db };
 }
 const ID = '0b0e7c52-4c3e-4f1d-9d38-0123456789ab';
@@ -92,6 +92,61 @@ test('feed: check-in by the updater, announcements as a catalog, photos', async 
     assert.equal((await call(env, 'GET', '/v1/img/other.png')).status, 404);
     assert.equal((await call(env, 'GET', '/v1/img/..%2Fnews.json')).status, 404);
     assert.equal((await call(env, 'GET', '/v1/img/x.txt')).status, 404);
+});
+
+test('remote lock: dashboard lock/unlock (by prefix, never the full id), lock-all, the feed marker', async () => {
+    const env = { DB: d1(), DASH_TOKEN: 's3cret' };
+    const ID2 = '11111111-2222-4333-8444-555555555555';
+    const auth = { authorization: 'Bearer s3cret' };
+    await call(env, 'POST', '/v1/ping', { v: 1, id: ID, ev: 'open', ver: '3.4.33', hmi: 'ID7' });
+    await call(env, 'POST', '/v1/ping', { v: 1, id: ID2, ev: 'open', ver: '3.4.33', hmi: 'ID7' });
+    const prefix = ID.slice(0, 8);
+
+    // unauthenticated: every lock endpoint is closed
+    for (const p of ['/api/lock', '/api/unlock', '/api/lock-all', '/api/unlock-all']) {
+        assert.equal((await call(env, 'POST', p, p.endsWith('all') ? undefined : { id: prefix })).status, 401, p);
+    }
+    // a bad id (not an 8-char hex prefix, and never the full UUID either) is rejected
+    assert.equal((await call(env, 'POST', '/api/lock', { id: ID }, auth)).status, 400, 'the full id is not accepted, only its prefix');
+    assert.equal((await call(env, 'POST', '/api/lock', { id: 'zz' }, auth)).status, 400);
+
+    // lock one: by its dashboard-shown prefix only
+    let r = await call(env, 'POST', '/api/lock', { id: prefix }, auth);
+    assert.equal(r.status, 200);
+    assert.equal((await r.json()).changed, 1);
+    assert.equal(env.DB.raw.prepare('SELECT locked FROM installs WHERE id = ?').get(ID).locked, 1);
+    assert.equal(env.DB.raw.prepare('SELECT locked FROM installs WHERE id = ?').get(ID2).locked, 0, 'the other install is untouched');
+
+    // the dashboard numbers: a locked count, a locked flag per row, and the full id still never leaves the server
+    const s = await (await call(env, 'GET', '/api/stats', undefined, auth)).json();
+    assert.equal(s.locked, 1);
+    assert.deepEqual(s.recent.map((x) => [x.id, x.locked]).sort(), [[ID.slice(0, 8), 1], [ID2.slice(0, 8), 0]]);
+    assert.ok(!JSON.stringify(s).includes(ID) && !JSON.stringify(s).includes(ID2), 'the full install id never leaves the server, locked or not');
+
+    // the feed: the locked install's catalog carries the lock marker, first; the other install's does not
+    const lockedCat = await (await call(env, 'GET', `/v1/feed.json?id=${ID}&v=3.4.33&hmi=ID7`)).json();
+    assert.equal(lockedCat.components[0].id, 'bcs-remote-lock');
+    const openCat = await (await call(env, 'GET', `/v1/feed.json?id=${ID2}&v=3.4.33&hmi=ID7`)).json();
+    assert.ok(!openCat.components.some((c) => c.id === 'bcs-remote-lock'));
+
+    // unlock the one install: by prefix again
+    r = await call(env, 'POST', '/api/unlock', { id: prefix }, auth);
+    assert.equal((await r.json()).changed, 1);
+    assert.equal(env.DB.raw.prepare('SELECT locked FROM installs WHERE id = ?').get(ID).locked, 0);
+
+    // lock all, then unlock all
+    assert.equal((await (await call(env, 'POST', '/api/lock-all', undefined, auth)).json()).changed, 2);
+    assert.equal(env.DB.raw.prepare('SELECT COUNT(*) AS n FROM installs WHERE locked = 1').get().n, 2);
+    const lockedCat2 = await (await call(env, 'GET', `/v1/feed.json?id=${ID2}&v=3.4.33&hmi=ID7`)).json();
+    assert.equal(lockedCat2.components[0].id, 'bcs-remote-lock', 'lock-all reaches every install, not just the one touched before');
+    assert.equal((await (await call(env, 'POST', '/api/unlock-all', undefined, auth)).json()).changed, 2);
+    assert.equal(env.DB.raw.prepare('SELECT COUNT(*) AS n FROM installs WHERE locked = 1').get().n, 0);
+
+    // CSV export carries the locked column too
+    await call(env, 'POST', '/api/lock', { id: prefix }, auth);
+    const csv = (await (await call(env, 'GET', '/api/export.csv', undefined, auth)).text()).trim().split('\r\n');
+    assert.match(csv[0], /,locked$/);
+    assert.match(csv.find((l) => l.startsWith(ID)), /,yes$/);
 });
 
 test('export all: every install as CSV, token needed, formulas defused', async () => {

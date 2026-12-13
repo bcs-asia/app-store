@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS installs (
   region     TEXT NOT NULL DEFAULT '',
   city       TEXT NOT NULL DEFAULT '',
   ip         TEXT NOT NULL DEFAULT '',   -- shortened: IPv4 a.b.c.0, IPv6 first three groups
-  pings      INTEGER NOT NULL DEFAULT 1
+  pings      INTEGER NOT NULL DEFAULT 1,
+  locked     INTEGER NOT NULL DEFAULT 0  -- 3.4.33: set from the dashboard (Lock/Lock all); read by /v1/feed.json, never by the Store's own check-in
 );
 CREATE INDEX IF NOT EXISTS installs_last_seen ON installs(last_seen);
