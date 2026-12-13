@@ -297,8 +297,8 @@ two.sources = [{ id: 'idrive7-apps', label: 'cauliflowermossgrape/idrive7-apps' 
 const dooms = (o) => Object.assign({}, two, { components: [Object.assign({}, two.components[0], o), Object.assign({}, two.components[1], { blocked: null })] });
 eq(sub(Object.assign(dooms({}), { busy: { id: 'doom2', op: 'install', phase: 'download', progress: 42, total: 100 } })),
     'Downloading 42 % · DOOM (cauliflowermossgrape)');
-// the component's own raw error never reaches the screen, whatever it says
-eq(sub(dooms({ error: 'the build failed (exit 3)' })), 'DOOM (cauliflowermossgrape): Failed');
+// a component's own error never reaches this line, whatever it says - nor even that it failed; that shows on its own tile only
+eq(sub(dooms({ error: 'the build failed (exit 3)' })), 'Up to date, checked 20:02');
 // Remove? names which of two installed DOOMs; with one DOOM, its title alone
 const confirmOf = (st) => text(frame(fixture.model({ stack: [{ name: 'main' }, { name: 'app', id: 'doom2' }, { name: 'confirm', kind: 'remove', id: 'doom2' }] }, st),
     { textScale: 1, focus: 0, scroll: {} }), 'title');

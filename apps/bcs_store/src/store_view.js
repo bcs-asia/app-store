@@ -262,9 +262,18 @@ function groupState(rows, busy) {
     return updates ? (updates > 1 ? tr('{0} updates', updates) : tr('{0} update', updates)) : '';
 }
 
-/* The start screen's status line. Unreachable, the updater has either run
- * since this Store was installed (it left its secret here: secret true) or
- * not yet, which after the first install over SSH is until the next start. */
+/* The start screen's status line (also reused as the Apps/Tools screen's own
+ * title subtitle - see appView() in store_ui.js). Unreachable, the updater
+ * has either run since this Store was installed (it left its secret here:
+ * secret true) or not yet, which after the first install over SSH is until
+ * the next start.
+ *
+ * This line never says "Failed" or "Checking for updates": a failed
+ * component shows its own "Failed, retry" on its own tile (rowState) only,
+ * and a catalog check in progress or one that errored just keeps showing
+ * whatever was last known (the previous update count, or "not checked yet"
+ * before the first check ever completes) rather than a transient or
+ * alarming word here. */
 function statusLine(st, connected, secret) {
     if (!connected) {
         return secret ? tr("Updater not running") : tr("Restart the head unit to finish setup");
@@ -278,11 +287,6 @@ function statusLine(st, connected, secret) {
     if (st.privacy && st.privacy !== 'patched') {
         return tr("App privacy patch not in effect");
     }
-    // the component's own raw error (the updater's, not ours) never reaches the screen: just which one and that it failed
-    const failed = st.components.find((c) => c.error && listed(c));
-    if (failed && !st.busy) {
-        return `${failed.title}: ${tr("Failed")}`;
-    }
     if (st.rebootError && !st.busy) {
         return tr("Restart failed: {0}", st.rebootError);
     }
@@ -293,18 +297,9 @@ function statusLine(st, connected, secret) {
     if (hidden) {
         return tr("Restart head unit to show {0}", hidden.title);
     }
-    if (st.catalog.checking) {
-        return tr("Checking for updates");
-    }
     const checked = st.catalog.checkedAt ? tr("checked {0}", clock(st.catalog.checkedAt)) : tr("not checked yet");
     if (!st.online) {
         return tr("Offline, {0}", checked);
-    }
-    if (st.catalog.error) {
-        // the catalog check's own raw error never reaches the screen - just that it failed (sourceView/appView show the
-        // same per-item, also without the raw text: see src/store_ui.js). tr("Failed") is already a translated word
-        // (tileState's own failed tiles use it), so no new translation key is needed here.
-        return tr("Failed");
     }
     const updates = st.components.filter((c) => c.status === 'update' && !notForUnit(c) && !c.blocked && !startPending(c)).length;
     return `${updates ? (updates > 1 ? tr('{0} updates', updates) : tr('{0} update', updates)) : tr("Up to date")}, ${checked}`;
