@@ -26,11 +26,11 @@ const THEMES = {
     },
     m_xmas: {
         name: 'BCS Christmas',
-        bg: '#050b1c', panelTop: '#15294d', panelBottom: '#0a1630', panelEdge: '#5a4a28',
-        tab: '#e8c56a', track: '#1a2744', tick: '#56627f', text: '#f8f1dc', dim: '#a9b7d0',
-        accent: '#e8c56a', accent2: '#f6dd9a', ok: '#e8c56a', warn: '#ffb31a', crit: '#ff4a5a', cold: '#8fd3ff',
-        glow: '#e8c56a40', stripes: ['#e8c56a'], oil: '#e8c56a', bar: '#e8c56a', sel: '#e8c56a', marker: '#ffffff', ramp: ['#7a6330', '#e8c56a', '#fbeab8'],
-        hotRamp: ['#7a6330', '#b8914a', '#e8c56a', '#ff9d4a', '#ff4a5a'],
+        bg: '#050b1c', panelTop: '#15294d', panelBottom: '#0a1630', panelEdge: '#24386b',
+        tab: '#e4002b', track: '#1a2744', tick: '#56627f', text: '#eef3fb', dim: '#a9b7d0',
+        accent: '#e4002b', accent2: '#4fc3e8', ok: '#e4002b', warn: '#ffb31a', crit: '#ff4a5a', cold: '#8fd3ff',
+        glow: '#e4002b40', stripes: ['#4fc3e8', '#1a3fae', '#e4002b'], oil: '#e4002b', bar: '#1a3fae', sel: '#e4002b', marker: '#ffffff', ramp: ['#153a8a', '#1a3fae', '#4fc3e8'],
+        hotRamp: ['#153a8a', '#1a3fae', '#4fc3e8', '#ff9d4a', '#ff4a5a'],
     },
     m_tricolour: {
         name: 'M Tricolour',
