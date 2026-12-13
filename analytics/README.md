@@ -38,6 +38,18 @@ Open that address for the dashboard. Then tell the Store where it is: in `apps/b
 empty. To deploy a newer Worker, run `npx wrangler deploy` again in this folder (the database and the password stay). A custom
 domain (Workers > your Worker > Settings > Domains) keeps the address stable if you ever move the Worker.
 
+### Upgrading an existing deployment when the database schema changes
+
+`schema.sql`'s `CREATE TABLE IF NOT EXISTS` only does something on a brand-new database - once `installs` already exists (true for
+every deployment after the first), it is a silent no-op, so re-running `wrangler d1 execute --file=schema.sql` on an upgrade does
+**not** add a new column and will not error either - the dashboard just starts failing quietly instead (a missing column makes
+`/api/stats` throw, which leaves the page showing only its empty shell). A code change that adds a column ships its own
+`migrations/000N_*.sql` file with the one `ALTER TABLE` statement needed, and its own line here:
+
+- **3.4.34, the `locked` column** (remote lock): `npx wrangler d1 execute bcs-stats --remote --file=migrations/0001_add_locked.sql`
+
+Run the matching migration once, after `wrangler deploy`, whenever the Worker's own CHANGELOG entry says a release needs one.
+
 ## Tests
 
 `npm test` in `analytics/worker` runs the Worker against a real SQLite database (Node 22).
