@@ -2,34 +2,50 @@
 export const DASHBOARD = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>BCS Store Live</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <style>
-:root{--bg:#07080a;--panel:#12151a;--edge:#232830;--text:#f2f4f7;--dim:#8f98a6;--red:#e4002b;--ok:#2ecc71;--amber:#ffb020}
-@media (prefers-color-scheme: light){:root{--bg:#f4f5f7;--panel:#fff;--edge:#dfe2e8;--text:#14171c;--dim:#5d6675;--amber:#b8720a}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-header{display:flex;align-items:center;gap:12px;padding:18px 20px;border-bottom:1px solid var(--edge)}
-header b{font-size:20px;letter-spacing:.02em}header i{display:inline-block;width:34px;height:12px;background:linear-gradient(100deg,#1c69d4 0 33%,#0a3d8f 33% 66%,var(--red) 66%);transform:skew(-20deg)}
-header span{color:var(--dim);margin-left:auto;font-size:13px}
-main{max-width:1100px;margin:0 auto;padding:20px}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
-.card{background:var(--panel);border:1px solid var(--edge);border-radius:6px;padding:16px;border-left:3px solid var(--red)}
-.card small{color:var(--dim);display:block;text-transform:uppercase;font-size:12px;letter-spacing:.06em}
-.card strong{font-size:38px;font-weight:650;display:block;line-height:1.15}
+:root{--bg:#07080a;--panel:#12151a;--panel2:#171b22;--edge:#232830;--text:#f2f4f7;--dim:#8f98a6;--red:#e4002b;--ok:#2ecc71;--amber:#ffb020;--hover:#1a1e25;--shadow:0 1px 2px rgba(0,0,0,.4),0 10px 28px -14px rgba(0,0,0,.6)}
+@media (prefers-color-scheme: light){:root{--bg:#f4f5f7;--panel:#fff;--panel2:#fafbfc;--edge:#e1e4ea;--text:#14171c;--dim:#5d6675;--amber:#b8720a;--hover:#f5f6f8;--shadow:0 1px 2px rgba(20,23,28,.06),0 10px 28px -14px rgba(20,23,28,.14)}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+header{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:12px;padding:16px 24px;border-bottom:1px solid var(--edge);background:var(--bg)}
+header b{font-size:19px;font-weight:700;letter-spacing:-.01em}header i{display:inline-block;width:34px;height:13px;border-radius:2px;background:linear-gradient(100deg,#1c69d4 0 33%,#0a3d8f 33% 66%,var(--red) 66%);transform:skew(-20deg)}
+header span{color:var(--dim);margin-left:auto;font-size:12.5px;font-variant-numeric:tabular-nums}
+main{max-width:1180px;margin:0 auto;padding:28px 24px 60px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
+.card{position:relative;overflow:hidden;background:var(--panel);border:1px solid var(--edge);border-radius:10px;padding:18px 20px;box-shadow:var(--shadow)}
+.card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--red)}
+.card small{color:var(--dim);display:block;text-transform:uppercase;font-size:11px;font-weight:600;letter-spacing:.06em;margin-bottom:6px}
+.card strong{font-size:32px;font-weight:700;display:block;line-height:1.15;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
 .live strong{color:var(--ok)}
-.card.locked strong{color:var(--amber)}
-h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);margin:28px 0 8px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
-table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--edge);border-radius:6px;overflow:hidden}
-th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--edge);white-space:nowrap}th{color:var(--dim);font-weight:500;font-size:12px}
-td.n{text-align:right;font-variant-numeric:tabular-nums}.wrap{overflow-x:auto}
+.card.locked strong{color:var(--amber)}.card.locked::before{background:var(--amber)}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--dim);font-weight:700;margin:32px 0 10px;display:flex;align-items:center;gap:10px}
+.lockbox{background:var(--panel);border:1px solid var(--edge);border-radius:10px;padding:18px 20px;box-shadow:var(--shadow)}
+.lockbox h2{margin:0}
+.lockbox p{margin:10px 0 0;color:var(--dim);font-size:13.5px;line-height:1.55;max-width:62ch}
+.lockbox .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.wrap{overflow-x:auto;border:1px solid var(--edge);border-radius:10px;box-shadow:var(--shadow)}
+table{width:100%;border-collapse:separate;border-spacing:0;background:var(--panel)}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--edge);white-space:nowrap;font-size:13.5px}
+th{color:var(--dim);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.05em;background:var(--panel2)}
+tbody tr:last-child td{border-bottom:none}tbody tr:hover td{background:var(--hover)}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+td.id{max-width:170px;overflow:hidden;text-overflow:ellipsis}
+#tr td:last-child,#tr th:last-child{position:sticky;right:0}
+#tr td:last-child{background:var(--panel);box-shadow:-10px 0 14px -10px rgba(0,0,0,.35)}
+#tr th:last-child{background:var(--panel2)}
+#tr tbody tr:hover td:last-child{background:var(--hover)}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--dim);margin-right:8px}.dot.on{background:var(--ok);box-shadow:0 0 6px var(--ok)}
-.lock{display:inline-block;padding:2px 8px;border-radius:10px;font-size:12px;font-weight:600}.lock.yes{background:rgba(228,0,43,.15);color:var(--red)}.lock.no{background:rgba(143,152,166,.15);color:var(--dim)}
-button.act{font-size:12px;padding:5px 10px;border-radius:5px;border:1px solid var(--edge);background:var(--panel);color:var(--text);cursor:pointer}
+.lock{display:inline-block;padding:3px 9px;border-radius:10px;font-size:12px;font-weight:600}.lock.yes{background:rgba(228,0,43,.15);color:var(--red)}.lock.no{background:rgba(143,152,166,.15);color:var(--dim)}
+button.act{font-size:12.5px;padding:6px 12px;border-radius:6px;border:1px solid var(--edge);background:var(--panel2);color:var(--text);font-weight:600;cursor:pointer;transition:border-color .15s,background .15s}
 button.act:hover{border-color:var(--red)}button.act:disabled{opacity:.5;cursor:default}
-.topbtn{font-size:13px;padding:6px 12px;border-radius:5px;border:1px solid var(--edge);background:var(--panel);color:var(--text);cursor:pointer;margin-left:8px}
-.topbtn.danger{background:var(--red);border-color:var(--red);color:#fff}.topbtn:disabled{opacity:.5;cursor:default}
-#login{max-width:360px;margin:15vh auto;text-align:center}#login input,#login button{width:100%;padding:11px;margin-top:10px;font-size:15px;border-radius:5px;border:1px solid var(--edge);background:var(--panel);color:var(--text)}
-#login button{background:var(--red);border-color:var(--red);color:#fff;cursor:pointer}
-.err{color:var(--red);min-height:1.4em;margin-top:8px}.empty{color:var(--dim);padding:14px}
+.topbtn{font-size:13px;padding:7px 14px;border-radius:6px;border:1px solid var(--edge);background:var(--panel2);color:var(--text);font-weight:600;cursor:pointer;transition:filter .15s}
+.topbtn:hover{filter:brightness(1.07)}.topbtn.danger{background:var(--red);border-color:var(--red);color:#fff}.topbtn:disabled{opacity:.5;cursor:default}
+#login{max-width:380px;margin:16vh auto;text-align:center;background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:32px 28px;box-shadow:var(--shadow)}
+#login h2{margin:0 0 4px;justify-content:center}
+#login input,#login button{width:100%;padding:12px;margin-top:10px;font-size:15px;border-radius:7px;border:1px solid var(--edge);background:var(--panel2);color:var(--text)}
+#login button{background:var(--red);border-color:var(--red);color:#fff;cursor:pointer;font-weight:600}#login button:hover{filter:brightness(1.07)}
+.err{color:var(--red);min-height:1.4em;margin-top:8px;font-size:13.5px}.empty{color:var(--dim);padding:14px;font-size:13.5px}
 </style></head><body>
 <header><i></i><b>BCS Store Live</b><span id="stamp"></span></header>
 <div id="login" hidden><h2>Dashboard token</h2><input id="tok" type="password" placeholder="Token" autocomplete="off"><button id="go">Open</button><div class="err" id="err"></div></div>
@@ -41,13 +57,16 @@ button.act:hover{border-color:var(--red)}button.act:disabled{opacity:.5;cursor:d
 <div class="card"><small>Active 7 days</small><strong id="d7">-</strong></div>
 <div class="card locked"><small>Locked</small><strong id="lockedCount">-</strong></div>
 </div>
-<h2>Remote lock <button id="lockAll" class="topbtn danger">Lock all</button><button id="unlockAll" class="topbtn">Unlock all</button></h2>
-<p class="empty">Locking an install shows "Contact BCS Automotive Solutions" on its Store and hides Apps, Tools and Sources. Tap the BCS logo 10 times on a locked Store to unlock it in person, once.</p>
+<h2>Remote lock</h2>
+<div class="lockbox">
+<p>Locking an install shows "Contact BCS Automotive Solutions" on its Store and hides Apps, Tools and Sources. Tap the BCS logo 10 times on a locked Store to unlock it in person, once.</p>
+<div class="btns"><button id="lockAll" class="topbtn danger">Lock all</button><button id="unlockAll" class="topbtn">Unlock all</button></div>
+</div>
 <div class="grid">
 <div><h2>Countries</h2><div class="wrap"><table id="tc"></table></div></div>
 <div><h2>Store versions</h2><div class="wrap"><table id="tv"></table></div><h2>iDrive</h2><div class="wrap"><table id="th"></table></div></div>
 </div>
-<h2>Latest installs <button id="exp" style="float:right;font-size:13px">Export all (CSV)</button></h2><div class="wrap"><table id="tr"></table></div>
+<h2>Latest installs<button id="exp" class="topbtn" style="margin-left:auto">Export all (CSV)</button></h2><div class="wrap"><table id="tr"></table></div>
 <p class="empty">Every Store 3.3.0 or later that reaches the internet is counted once. Online = heard from in the last 10 minutes. Addresses are shortened.</p>
 </main>
 <script>
@@ -64,7 +83,7 @@ function draw(d){
  rows($('th'),[['Head unit'],['Installs',1]],d.byHmi,function(r){return '<tr><td>'+esc(r.k||'Unknown')+'</td><td class="n">'+r.n+'</td></tr>'});
  rows($('tr'),[['Status'],['Install'],['Location'],['Address'],['Store'],['iDrive'],['Locked'],['Last seen'],['First seen'],['']],d.recent,function(r){
   var on=d.now-r.lastSeen<=d.onlineWindow;
-  return '<tr><td><span class="dot'+(on?' on':'')+'"></span>'+(on?'Online':'Offline')+'</td><td>'+esc(r.id)+'</td><td>'+flag(r.country)+esc([r.city,r.region,r.country].filter(Boolean).join(', ')||'Unknown')+'</td><td>'+esc(r.ip)+'</td><td>'+esc(r.ver)+'</td><td>'+esc(r.hmi)+'</td><td><span class="lock '+(r.locked?'yes':'no')+'">'+(r.locked?'Locked':'Unlocked')+'</span></td><td>'+ago(r.lastSeen,d.now)+'</td><td>'+ago(r.firstSeen,d.now)+'</td><td><button class="act" data-id="'+esc(r.id)+'" data-locked="'+(r.locked?1:0)+'">'+(r.locked?'Unlock':'Lock')+'</button></td></tr>'});
+  return '<tr><td><span class="dot'+(on?' on':'')+'"></span>'+(on?'Online':'Offline')+'</td><td class="id" title="'+esc(r.id)+'">'+esc(r.id)+'</td><td>'+flag(r.country)+esc([r.city,r.region,r.country].filter(Boolean).join(', ')||'Unknown')+'</td><td>'+esc(r.ip)+'</td><td>'+esc(r.ver)+'</td><td>'+esc(r.hmi)+'</td><td><span class="lock '+(r.locked?'yes':'no')+'">'+(r.locked?'Locked':'Unlocked')+'</span></td><td>'+ago(r.lastSeen,d.now)+'</td><td>'+ago(r.firstSeen,d.now)+'</td><td><button class="act" data-id="'+esc(r.id)+'" data-locked="'+(r.locked?1:0)+'">'+(r.locked?'Unlock':'Lock')+'</button></td></tr>'});
  $('stamp').textContent='Updated '+new Date().toLocaleTimeString();
 }
 function load(){
