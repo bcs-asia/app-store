@@ -1,7 +1,7 @@
-# BCS Store 3.4.37
+# BCS Store 3.4.38
 
-- BCS Christmas's backdrop is now BCS's own key art (approved by BMW Autobavaria) in place of the generic snowy
-  street photo from 3.4.35: a BCS-liveried BMW M4 outside a lit cabin at dusk, with a snowman, string lights and
-  the "Merry Christmas" wordmark.
-- Admins overriding the Christmas backdrop from the BCS Store Live dashboard's per-car photo upload (3.4.27) keep
-  their own photo; this only changes the look's *built-in* picture, used when no override is in place.
+- The Apps/Head-unit tools screens, and the start screen's own status line, no longer say "Failed" or "Checking for
+  updates". A component that failed to install or update still shows "Failed, retry" on its own tile, exactly as
+  before - it just never turns that status line into an alarming word for the whole screen. A catalog check in
+  progress, or one that could not reach GitHub, now just keeps showing whatever was last known (the update count, or
+  "not checked yet" before the very first check) instead of a transient or alarming message.
