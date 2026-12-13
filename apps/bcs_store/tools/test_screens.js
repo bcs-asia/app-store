@@ -204,6 +204,18 @@ eq(text(f, 'author'), 'by robertn · from cauliflower/idrive7-apps');
 eq(f.items[1].act, { do: 'open', page: { name: 'confirm', kind: 'remove', id: 'gauges' } });
 ok(/^Speed, revs/.test(text(f, 'desc')), 'the description');
 eq(f.values.facts.items.map((c) => c.text), ['Version 1.2.0', 'Commit a1b2c3d', 'App', 'iDrive 7 and iDrive 8']);
+// a BCS app's own page never says where it comes from - the "from bcs-asia/..." text stays off this screen
+// too, same as the Sources tab and search (store_ui.js's isBcsSource)
+eq(text(frame(fixture.model({ stack: [{ name: 'main' }, { name: 'app', id: 'bcs_store' }] }), { textScale: 1, focus: 0, scroll: {} }), 'author'), '', 'BCS Store\'s own page names no source');
+{
+    const stYt = Object.assign(fixture.state(), {});
+    stYt.sources.push({ id: 'bcs-apps', type: 'github', label: 'bcs-asia/bcs-apps', builtin: false, usb: false, channel: 'releases',
+        status: 'ok', error: null, auth: null, checkedAt: 1, components: 1 });
+    stYt.components.push(Object.assign({}, stYt.components.find((c) => c.id === 'bcs_store'),
+        { id: 'bcs_youtube', title: 'YouTube', version: '1.0.3', installed: null, status: 'available', source: 'bcs-apps' }));
+    eq(text(frame(fixture.model({ stack: [{ name: 'main' }, { name: 'app', id: 'bcs_youtube' }] }, stYt), { textScale: 1, focus: 0, scroll: {} }), 'author'),
+        '', 'BCS YouTube\'s own page names no source either');
+}
 // Undo update: on the page of a component the updater offers it for, then its confirm step
 f = screen('tool-undo');
 eq(own(f), ['Undo update', 'Remove', 'Back'], 'Undo update beside Remove');
@@ -519,7 +531,7 @@ eq(screen('settings').values.accessRight.items.concat(screen('settings').values.
     const stOf = (lk) => require('../src/store_frame.js').layoutOf(fixture.model({ tab: 'settings', stack: [{ name: 'main' }], look: lk }), { layout: ID7.layout, textScale: ID7.scale }).st;
     eq([stOf('xmas').theme, stOf('red').theme, stOf('carbon').theme], ['m_xmas', 'm_red', 'm_carbon'], 'each look has its screen theme');
     eq(stOf('carbon').components.length, stOf('red').components.length, 'the backdrop is on in both photo looks'); look.use('carbon'); eq(look.accent('#e4002b'), '#d4b36a'); look.use('red');
-    look.use('xmas'); eq(look.accent('#e4002b'), '#e4002b', 'BCS Christmas is BCS\'s own red now, so the universal red swaps to itself'); look.use('blue'); eq(look.get().id, 'xmas', 'BCS Blue is gone: a car that chose it gets BCS Christmas'); look.use('red'); eq(look.accent('#e4002b'), '#e4002b');
+    look.use('xmas'); eq(look.accent('#e4002b'), '#1f8a4c', 'BCS Christmas has its own holly-green accent now, distinct from Performance Red'); look.use('blue'); eq(look.get().id, 'xmas', 'BCS Blue is gone: a car that chose it gets BCS Christmas'); look.use('red'); eq(look.accent('#e4002b'), '#e4002b');
 }
 // Announcements: one at a time, NEW on the first showing, arrows only with more than one; Settings and its tab say what is new
 f = screen('news');

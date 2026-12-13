@@ -528,11 +528,15 @@ function appView(m, page) {
     const s = tileState(c, busy);
     const mine = busy && busy.id === c.id;
     const src = find(sources(m), c.source);
+    // a BCS source's own GitHub link stays off this screen too, same as the Sources tab and search (store_ui.js's
+    // isBcsSource); when the updater's state does not even carry the source any more (src null), the raw c.source
+    // id or URL is checked the same way, so a stale/renamed state can not leak it through the fallback below either
+    const bcsSrc = isBcsSource(src) || isBcsSource({ label: c.source });
     const avail = (c.status === 'update' || c.status === 'available') && !(c.blocked && c.installed);
     const v = {
         icon: Object.assign(iconOf(c), { badge: mine ? '' : s.badge, progress: s.progress }),
         name: { text: named(m, c) },
-        author: { text: [c.author && tr("by {0}", c.author), c.source && tr("from {0}", src ? sourceLabel(src) : c.source)].filter(Boolean).join(' · ') },
+        author: { text: [c.author && tr("by {0}", c.author), c.source && !bcsSrc && tr("from {0}", src ? sourceLabel(src) : c.source)].filter(Boolean).join(' · ') },
         facts: { items: [{ text: tr("Version {0}", c.version) }, c.revision && { text: tr("Commit {0}", c.revision) }, c.size && { text: size(c.size) },
             // installed under another id than its source's
             c.listedId && !c.blocked && (c.installAs || c.id) !== c.listedId && { text: `Id ${c.installAs || c.id}` },
