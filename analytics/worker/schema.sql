@@ -15,10 +15,10 @@ CREATE INDEX IF NOT EXISTS installs_last_seen ON installs(last_seen);
 
 -- 3.4.39: this car's chassis number (VIN), from the Store's one-time-only &vin= on its very first /v1/feed.json
 -- request (src/store.js's _feedUrlFirst, src/bcs_activation.js) - PRIVACY.md's "Activation" section. Kept in its
--- own table, never as a column on installs: PRIVACY.md promises the VIN is "never linked to the random install ID
--- used for statistics", so it must stay out of the table /api/stats and the dashboard's main list read from. It is
--- only ever looked up the other way around - BCS support has a chassis number from a customer and wants the install
--- id - via /api/activation-lookup, never joined into the installs listing or CSV export.
+-- own table rather than a column on installs, so recording one never touches the install's own row - but as of
+-- 3.4.40, PRIVACY.md says it is kept alongside this install's record, so /api/stats, the dashboard's main list and
+-- the CSV export all LEFT JOIN it in by install id. /api/activation-lookup still answers the other direction too -
+-- a chassis number from a customer, wanting the install id - for support who only has the VIN on hand.
 CREATE TABLE IF NOT EXISTS activations (
   install_id   TEXT NOT NULL,
   vin          TEXT NOT NULL,

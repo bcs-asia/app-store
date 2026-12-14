@@ -64,7 +64,7 @@ button.act:hover{border-color:var(--red)}button.act:disabled{opacity:.5;cursor:d
 </div>
 <h2>Find by chassis number</h2>
 <div class="lockbox">
-<p>The VIN is never kept alongside the install list above or the export - it is only ever logged once, at activation, for this lookup. Find a customer's car by its chassis number, then lock or unlock it right here.</p>
+<p>The chassis number is also shown in the Latest installs table below. Use this box when you only have the VIN on hand (a customer calls in) - find the car and lock or unlock it right here.</p>
 <div class="btns"><input id="vinIn" maxlength="17" placeholder="17-character VIN" style="flex:1;min-width:220px;padding:10px 12px;border-radius:6px;border:1px solid var(--edge);background:var(--panel2);color:var(--text);font:inherit;text-transform:uppercase"><button id="vinGo" class="topbtn">Find</button></div>
 <p id="vinRes"></p>
 </div>
@@ -87,9 +87,9 @@ function draw(d){
  rows($('tc'),[['Country'],['Installs',1],['Online',1]],d.byCountry,function(r){return '<tr><td>'+flag(r.k)+esc(r.k||'Unknown')+'</td><td class="n">'+r.n+'</td><td class="n">'+(r.online||0)+'</td></tr>'});
  rows($('tv'),[['Version'],['Installs',1]],d.byVersion,function(r){return '<tr><td>'+esc(r.k||'Unknown')+'</td><td class="n">'+r.n+'</td></tr>'});
  rows($('th'),[['Head unit'],['Installs',1]],d.byHmi,function(r){return '<tr><td>'+esc(r.k||'Unknown')+'</td><td class="n">'+r.n+'</td></tr>'});
- rows($('tr'),[['Status'],['Install'],['Location'],['Address'],['Store'],['iDrive'],['Locked'],['Last seen'],['First seen'],['']],d.recent,function(r){
+ rows($('tr'),[['Status'],['Install'],['Chassis (VIN)'],['Location'],['Address'],['Store'],['iDrive'],['Locked'],['Last seen'],['First seen'],['']],d.recent,function(r){
   var on=d.now-r.lastSeen<=d.onlineWindow;
-  return '<tr><td><span class="dot'+(on?' on':'')+'"></span>'+(on?'Online':'Offline')+'</td><td class="id" title="'+esc(r.id)+'">'+esc(r.id)+'</td><td>'+flag(r.country)+esc([r.city,r.region,r.country].filter(Boolean).join(', ')||'Unknown')+'</td><td>'+esc(r.ip)+'</td><td>'+esc(r.ver)+'</td><td>'+esc(r.hmi)+'</td><td><span class="lock '+(r.locked?'yes':'no')+'">'+(r.locked?'Locked':'Unlocked')+'</span></td><td>'+ago(r.lastSeen,d.now)+'</td><td>'+ago(r.firstSeen,d.now)+'</td><td><button class="act" data-id="'+esc(r.id)+'" data-locked="'+(r.locked?1:0)+'">'+(r.locked?'Unlock':'Lock')+'</button></td></tr>'});
+  return '<tr><td><span class="dot'+(on?' on':'')+'"></span>'+(on?'Online':'Offline')+'</td><td class="id" title="'+esc(r.id)+'">'+esc(r.id)+'</td><td>'+(r.vin?esc(r.vin):'<span class="empty">not activated</span>')+'</td><td>'+flag(r.country)+esc([r.city,r.region,r.country].filter(Boolean).join(', ')||'Unknown')+'</td><td>'+esc(r.ip)+'</td><td>'+esc(r.ver)+'</td><td>'+esc(r.hmi)+'</td><td><span class="lock '+(r.locked?'yes':'no')+'">'+(r.locked?'Locked':'Unlocked')+'</span></td><td>'+ago(r.lastSeen,d.now)+'</td><td>'+ago(r.firstSeen,d.now)+'</td><td><button class="act" data-id="'+esc(r.id)+'" data-locked="'+(r.locked?1:0)+'">'+(r.locked?'Unlock':'Lock')+'</button></td></tr>'});
  $('stamp').textContent='Updated '+new Date().toLocaleTimeString();
 }
 function load(){

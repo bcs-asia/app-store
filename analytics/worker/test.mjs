@@ -145,8 +145,8 @@ test('remote lock: dashboard lock/unlock (by prefix, never the full id), lock-al
     // CSV export carries the locked column too
     await call(env, 'POST', '/api/lock', { id: prefix }, auth);
     const csv = (await (await call(env, 'GET', '/api/export.csv', undefined, auth)).text()).trim().split('\r\n');
-    assert.match(csv[0], /,locked$/);
-    assert.match(csv.find((l) => l.startsWith(ID)), /,yes$/);
+    assert.match(csv[0], /,locked,chassis_vin$/);
+    assert.match(csv.find((l) => l.startsWith(ID)), /,yes,$/);
 });
 
 test('feed.json never blanks a known version/hmi it does not carry', async () => {
@@ -163,7 +163,7 @@ test('feed.json never blanks a known version/hmi it does not carry', async () =>
     assert.deepEqual([env.DB.raw.prepare('SELECT ver FROM installs').get().ver, env.DB.raw.prepare('SELECT hmi FROM installs').get().hmi], ['3.4.39', 'ID8'], 'a real value still updates normally');
 });
 
-test('activation: the one-time VIN on feed.json, kept apart from the stats installs, looked up the other way round', async () => {
+test('activation: the one-time VIN on feed.json, kept alongside the install record, looked up either way', async () => {
     const env = { DB: d1(), DASH_TOKEN: 's3cret' };
     const ID2 = '11111111-2222-4333-8444-555555555555';
     const auth = { authorization: 'Bearer s3cret' };
@@ -197,11 +197,20 @@ test('activation: the one-time VIN on feed.json, kept apart from the stats insta
     // not found: a well-formed VIN nobody activated with
     assert.deepEqual(await (await call(env, 'GET', `/api/activation-lookup?vin=ZZZ99999999999999`, undefined, auth)).json(), { found: false });
 
-    // the activations table never shows up in the main stats listing or the CSV export
+    // the chassis number is joined into both the main stats listing and the CSV export (PRIVACY.md: kept alongside
+    // this install's record), an install with none shows no vin rather than erroring, and the full install id is
+    // still never sent out by /api/stats even with a vin attached
     const s = await (await call(env, 'GET', '/api/stats', undefined, auth)).json();
-    assert.ok(!JSON.stringify(s).toLowerCase().includes(vin.toLowerCase()), 'no VIN in /api/stats');
-    const csv = await (await call(env, 'GET', '/api/export.csv', undefined, auth)).text();
-    assert.ok(!csv.toLowerCase().includes(vin.toLowerCase()), 'no VIN in the CSV export');
+    const r1 = s.recent.find((x) => x.id === ID.slice(0, 8));
+    const r2 = s.recent.find((x) => x.id === ID2.slice(0, 8));
+    assert.equal(r1.vin, vin);
+    assert.ok(!r2.vin, 'the bad-shaped vin was never recorded, so this install has none');
+    assert.ok(!JSON.stringify(s).includes(ID), 'the full install id still never leaves the server');
+
+    const csv = (await (await call(env, 'GET', '/api/export.csv', undefined, auth)).text()).trim().split('\r\n');
+    assert.match(csv[0], /,chassis_vin$/);
+    assert.match(csv.find((l) => l.startsWith(ID)), new RegExp(`,${vin}$`), 'the full id and its vin are on the same CSV row');
+    assert.match(csv.find((l) => l.startsWith(ID2)), /,$/, 'an install with no activation ends the row with an empty chassis_vin');
 });
 
 test('export all: every install as CSV, token needed, formulas defused', async () => {

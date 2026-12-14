@@ -66,9 +66,10 @@ async function body(request) {
 const csvCell = (v) => { let t = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(t)) { t = `'${t}`; } return /[",\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
 const iso = (t) => new Date(t * 1000).toISOString().replace('T', ' ').slice(0, 19);
 export async function exportCsv(db) {
-    const { results } = await db.prepare('SELECT id, first_seen, last_seen, ver, hmi, country, region, city, ip, pings, locked FROM installs ORDER BY first_seen ASC').all();
-    const lines = [['install_id', 'first_seen_utc', 'last_seen_utc', 'store_version', 'idrive', 'country', 'region', 'city', 'address', 'check_ins', 'locked'].join(',')];
-    (results || []).forEach((r) => lines.push([r.id, iso(r.first_seen), iso(r.last_seen), r.ver, r.hmi, r.country, r.region, r.city, r.ip, r.pings, r.locked ? 'yes' : 'no'].map(csvCell).join(',')));
+    const { results } = await db.prepare(`SELECT i.id, i.first_seen, i.last_seen, i.ver, i.hmi, i.country, i.region, i.city, i.ip, i.pings, i.locked, a.vin
+        FROM installs i LEFT JOIN activations a ON a.install_id = i.id ORDER BY i.first_seen ASC`).all();
+    const lines = [['install_id', 'first_seen_utc', 'last_seen_utc', 'store_version', 'idrive', 'country', 'region', 'city', 'address', 'check_ins', 'locked', 'chassis_vin'].join(',')];
+    (results || []).forEach((r) => lines.push([r.id, iso(r.first_seen), iso(r.last_seen), r.ver, r.hmi, r.country, r.region, r.city, r.ip, r.pings, r.locked ? 'yes' : 'no', r.vin || ''].map(csvCell).join(',')));
     return `${lines.join('\r\n')}\r\n`;
 }
 
@@ -92,10 +93,11 @@ async function record(env, request, id, ver, hmi, now) {
 }
 
 /* The Store's one-time-only &vin= on its very first feed.json request (PRIVACY.md's "Activation" section). Kept in
- * its own table, never on the install's own row in `installs` - that table is what /api/stats and the dashboard's
- * list read from, and PRIVACY.md promises the VIN is never linked to the random install id used for statistics
- * there. INSERT OR IGNORE: the Store only ever sends this once per install (activation.vinSent), but a retried
- * request should not count as a second activation or move the recorded time. */
+ * its own table rather than a column on `installs`, so recording an activation never touches the install's own
+ * row - but /api/stats, the dashboard's list and the CSV export all join it in by install id (PRIVACY.md: "kept
+ * alongside this install's record, so BCS staff can identify which car an install belongs to"). INSERT OR IGNORE:
+ * the Store only ever sends this once per install (activation.vinSent), but a retried request should not count as
+ * a second activation or move the recorded time. */
 async function recordActivation(env, id, vin, now) {
     if (!VIN.test(vin)) { return; }
     try {
@@ -142,8 +144,12 @@ export async function stats(db, now) {
         byVersion: await all('SELECT ver AS k, COUNT(*) AS n FROM installs GROUP BY ver ORDER BY n DESC, k LIMIT 20'),
         byHmi: await all('SELECT hmi AS k, COUNT(*) AS n FROM installs GROUP BY hmi ORDER BY n DESC, k'),
         // 3.4.33: `id` here is only ever the 8-char prefix - the full install id never leaves the server (see test.mjs);
-        // the dashboard's Lock/Unlock buttons send that same prefix back and the server matches it with LIKE
-        recent: await all('SELECT substr(id, 1, 8) AS id, first_seen AS firstSeen, last_seen AS lastSeen, ver, hmi, country, region, city, ip, pings, locked FROM installs ORDER BY last_seen DESC LIMIT 100')
+        // the dashboard's Lock/Unlock buttons send that same prefix back and the server matches it with LIKE.
+        // 3.4.40: PRIVACY.md now says the chassis number (VIN) is kept alongside this install's record, so it's
+        // joined in here too, same as the CSV export.
+        recent: await all(`SELECT substr(i.id, 1, 8) AS id, i.first_seen AS firstSeen, i.last_seen AS lastSeen, i.ver, i.hmi,
+            i.country, i.region, i.city, i.ip, i.pings, i.locked, a.vin AS vin
+            FROM installs i LEFT JOIN activations a ON a.install_id = i.id ORDER BY i.last_seen DESC LIMIT 100`)
     };
 }
 
