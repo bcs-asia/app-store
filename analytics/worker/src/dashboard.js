@@ -64,7 +64,7 @@ button.act:hover{border-color:var(--red)}button.act:disabled{opacity:.5;cursor:d
 </div>
 <h2>Find by chassis number</h2>
 <div class="lockbox">
-<p>The VIN is never kept alongside the install list above - it is only ever logged once, at activation, for this one lookup. Use it to find which install a customer's car is when they call in.</p>
+<p>The VIN is never kept alongside the install list above or the export - it is only ever logged once, at activation, for this lookup. Find a customer's car by its chassis number, then lock or unlock it right here.</p>
 <div class="btns"><input id="vinIn" maxlength="17" placeholder="17-character VIN" style="flex:1;min-width:220px;padding:10px 12px;border-radius:6px;border:1px solid var(--edge);background:var(--panel2);color:var(--text);font:inherit;text-transform:uppercase"><button id="vinGo" class="topbtn">Find</button></div>
 <p id="vinRes"></p>
 </div>
@@ -113,6 +113,26 @@ $('lockAll').onclick=function(){
 $('unlockAll').onclick=function(){
  $('unlockAll').disabled=true;
  post('/api/unlock-all').then(function(r){if(!r.ok){throw 0}return load()}).catch(function(){$('stamp').textContent='Action failed'}).then(function(){$('unlockAll').disabled=false})};
+function vinLookup(){
+ var v=$('vinIn').value.trim().toUpperCase();
+ if(v.length!==17){$('vinRes').textContent='A VIN is 17 characters.';return}
+ $('vinGo').disabled=true;$('vinRes').textContent='Looking up...';
+ fetch('/api/activation-lookup?vin='+encodeURIComponent(v),{headers:{authorization:'Bearer '+tok},cache:'no-store'}).then(function(r){
+  if(r.status===401){$('vinRes').textContent='Wrong token';return null}
+  if(r.status===400){$('vinRes').textContent='Not a valid VIN.';return null}
+  return r.json()}).then(function(d){
+  if(!d){return}
+  if(!d.found){$('vinRes').innerHTML='No install has activated with that VIN yet.';return}
+  $('vinRes').innerHTML='Install <span class="id">'+esc(d.id)+'</span>, activated '+esc(new Date(d.activatedAt).toLocaleString())+
+   ' - <button id="vinLock" class="act" data-id="'+esc(d.id)+'">Lock</button> <button id="vinUnlock" class="act" data-id="'+esc(d.id)+'">Unlock</button>'
+ }).catch(function(){$('vinRes').textContent='Lookup failed'}).then(function(){$('vinGo').disabled=false})}
+$('vinGo').onclick=vinLookup;
+$('vinIn').onkeydown=function(e){if(e.key==='Enter'){vinLookup()}};
+$('vinRes').addEventListener('click',function(e){
+ var b=e.target.closest('button.act');if(!b){return}
+ var locking=b.id==='vinLock';
+ b.disabled=true;
+ post(locking?'/api/lock':'/api/unlock',{id:b.getAttribute('data-id')}).then(function(r){if(!r.ok){throw 0}$('vinRes').textContent=locking?'Locked.':'Unlocked.';return load()}).catch(function(){$('vinRes').textContent='Action failed'}).then(function(){b.disabled=false})});
 $('go').onclick=function(){tok=$('tok').value.trim();sessionStorage.setItem('bcs-token',tok);load()};
 $('tok').onkeydown=function(e){if(e.key==='Enter'){$('go').onclick()}};
 if(tok){load()}else{$('login').hidden=false}
