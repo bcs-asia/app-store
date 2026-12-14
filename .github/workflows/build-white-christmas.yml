@@ -1,0 +1,28 @@
+name: Build White Christmas candidate
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/build-white-christmas.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Prepare candidate version
+        run: |
+          node -e 'const fs=require("fs"); for(const p of ["apps/bcs_store/mgu-app.json","apps/bcs_store/package/package.json"]){const j=JSON.parse(fs.readFileSync(p));j.version="3.4.38";fs.writeFileSync(p,JSON.stringify(j,null,2)+"\n")}'
+      - name: Build and test source package
+        working-directory: apps/bcs_store
+        run: |
+          node -e 'require("child_process").execSync(require("./release.json").build,{stdio:"inherit"})'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bcs-store-3.4.38-candidate
+          path: apps/bcs_store/bcs_store@3.4.38.src.tgz
+          if-no-files-found: error
