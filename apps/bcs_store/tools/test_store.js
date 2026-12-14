@@ -266,6 +266,18 @@ function run() {
         // each source with the account that reads it, or what it needs
         eq([last(/storeSourceList\.0\.Text2ndCol/), last(/storeSourceList\.1\.Text2ndCol/)],
             ['storeSourceList.0.Text2ndCol=rn', 'storeSourceList.1.Text2ndCol=Sign in']);
+        // this list-style Sources screen never shows a BCS source either, same as the touch grid's Sources tab -
+        // it stays off the list entirely (row count unchanged, not just blanked), and its link never appears in any
+        // write at all
+        app._client.emit('state', Object.assign({}, ST, { sources: ST.sources.concat([{ id: 'bcs', type: 'github',
+            label: 'bcs-asia/app-store', builtin: false, usb: false, status: 'ok', auth: null, components: 9 }]) }));
+        return tick();
+    }).then(() => {
+        eq(last(/storeSourceList\.rows/), 'storeSourceList.rows=2', 'the BCS source adds no row');
+        eq(writes.some((w) => /bcs-asia/i.test(w)), false, 'its link never appears in any write');
+        app._client.emit('state', ST);
+        return tick();
+    }).then(() => {
         // Accounts: one row per token, with the sources it reads
         eq(last(/storeSourceAccounts\.Visible/), 'storeSourceAccounts.Visible=1');
         eq(last(/storeSourceAccounts\.0\.Text2ndCol/), 'storeSourceAccounts.0.Text2ndCol=2 accounts');
@@ -327,13 +339,14 @@ function run() {
     }).then(() => {
         eq(last(/storeSafeModeOff\.Visible/), 'storeSafeModeOff.Visible=0', 'Leave safe mode hidden out of safe mode');
         eq(last(/storeStatus\.\d*\.?Text/).split('=')[1] !== 'Safe mode', true, 'no safe mode in the status line');
-        // the component's and the source's own raw error, however long, never reaches the screen - just that it failed
+        // the component's and the source's own raw error, however long, never reaches the screen - just that it failed;
+        // a component's own error does not even reach the status line at all any more - only its own tile shows it
         app._sourceId = 'idrive7-apps';
         app._client.emit('state', Object.assign({}, ST, { components: [comp({ error: LONG })],
             sources: ST.sources.map((s) => (s.id === 'idrive7-apps' ? Object.assign({}, s, { status: 'error', error: LONG }) : s)) }));
         return tick();
     }).then(() => {
-        eq(last(/storeStatus\.\d*\.?Text/).split('=').slice(1).join('='), `DOOM: Failed`);
+        eq(last(/storeStatus\.\d*\.?Text/).split('=').slice(1).join('='), `Up to date, checked 07:30`);
         eq(last(/storeSrcError\.\d*\.?Text/).split('=').slice(1).join('='), 'Failed');
         app._sourceId = null;
         app._client.emit('state', ST);

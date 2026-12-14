@@ -202,6 +202,18 @@ f = screen('app-update');
 eq(own(f), ['Update to a1b2c3d', 'Remove', 'Back'], 'a page: its buttons, Back, the side menu');
 eq(text(f, 'author'), 'by robertn · from cauliflower/idrive7-apps');
 eq(f.items[1].act, { do: 'open', page: { name: 'confirm', kind: 'remove', id: 'gauges' } });
+// a BCS app's own page never says where it comes from - the "from bcs-asia/..." text stays off this screen too,
+// same as the Sources tab and search (store_ui.js's isBcsSource)
+eq(text(frame(fixture.model({ stack: [{ name: 'main' }, { name: 'app', id: 'bcs_store' }] }), { textScale: 1, focus: 0, scroll: {} }), 'author'), '', 'BCS Store\'s own page names no source');
+{
+    const stYt = Object.assign(fixture.state(), {});
+    stYt.sources.push({ id: 'bcs-apps', type: 'github', label: 'bcs-asia/bcs-apps', builtin: false, usb: false, channel: 'releases',
+        status: 'ok', error: null, auth: null, checkedAt: 1, components: 1 });
+    stYt.components.push(Object.assign({}, stYt.components.find((c) => c.id === 'bcs_store'),
+        { id: 'bcs_youtube', title: 'YouTube', version: '1.0.3', installed: null, status: 'available', source: 'bcs-apps' }));
+    eq(text(frame(fixture.model({ stack: [{ name: 'main' }, { name: 'app', id: 'bcs_youtube' }] }, stYt), { textScale: 1, focus: 0, scroll: {} }), 'author'),
+        '', 'BCS YouTube\'s own page names no source either');
+}
 ok(/^Speed, revs/.test(text(f, 'desc')), 'the description');
 eq(f.values.facts.items.map((c) => c.text), ['Version 1.2.0', 'Commit a1b2c3d', 'App', 'iDrive 7 and iDrive 8']);
 // Undo update: on the page of a component the updater offers it for, then its confirm step
@@ -297,8 +309,8 @@ two.sources = [{ id: 'idrive7-apps', label: 'cauliflowermossgrape/idrive7-apps' 
 const dooms = (o) => Object.assign({}, two, { components: [Object.assign({}, two.components[0], o), Object.assign({}, two.components[1], { blocked: null })] });
 eq(sub(Object.assign(dooms({}), { busy: { id: 'doom2', op: 'install', phase: 'download', progress: 42, total: 100 } })),
     'Downloading 42 % · DOOM (cauliflowermossgrape)');
-// the component's own raw error never reaches the screen, whatever it says
-eq(sub(dooms({ error: 'the build failed (exit 3)' })), 'DOOM (cauliflowermossgrape): Failed');
+// a component's own error never reaches this line, whatever it says - nor even that it failed; that shows on its own tile only
+eq(sub(dooms({ error: 'the build failed (exit 3)' })), 'Up to date, checked 20:02');
 // Remove? names which of two installed DOOMs; with one DOOM, its title alone
 const confirmOf = (st) => text(frame(fixture.model({ stack: [{ name: 'main' }, { name: 'app', id: 'doom2' }, { name: 'confirm', kind: 'remove', id: 'doom2' }] }, st),
     { textScale: 1, focus: 0, scroll: {} }), 'title');
