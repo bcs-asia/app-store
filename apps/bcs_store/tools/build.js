@@ -40,6 +40,10 @@ function donorArg(argv) {
 function sync(fromRel, toRel) {
     const from = path.join(REPO, fromRel);
     const to = path.join(HERE, toRel);
+    if (!fs.existsSync(from) && fs.existsSync(to) && fs.statSync(to).size > 0) {
+        console.error(`Using committed ${toRel} (standalone repository)`);
+        return;
+    }
     const data = fs.readFileSync(from);
     if (!fs.existsSync(to) || !fs.readFileSync(to).equals(data)) {
         fs.writeFileSync(to, data);
