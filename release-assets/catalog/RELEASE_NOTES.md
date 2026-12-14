@@ -1,15 +1,7 @@
-# BCS Store 3.4.39
+# BCS Store 3.4.40
 
-- BCS Christmas has its own accent colour now: a holly green, instead of sharing Performance Red's exact red. Every
-  card frame, highlight line, tag and badge the Christmas look draws used that same red before, which made it hard
-  to tell at a glance from the Performance Red theme; it now reads as its own look.
-- A BCS app's own page (tap into BCS Store, BCS YouTube, or any other BCS-published app) no longer names where it
-  comes from. Every other screen already kept our GitHub links off a customer's screen - the Sources tab, search,
-  the app list - but this one page had been showing "from bcs-asia/app-store" (or "bcs-asia/bcs-apps") regardless.
-  It now stays silent about the source for our own apps, exactly like everywhere else; a community app's own page is
-  unaffected and still names its source.
-- The Apps/Head-unit tools screens, and the start screen's own status line, no longer say "Failed" or "Checking for
-  updates". A component that failed to install or update still shows "Failed, retry" on its own tile, exactly as
-  before - it just never turns that status line into an alarming word for the whole screen. A catalog check in
-  progress, or one that could not reach GitHub, now just keeps showing whatever was last known (the update count, or
-  "not checked yet" before the very first check) instead of a transient or alarming message.
+- BCS Christmas's backdrop photo is refreshed with new key art: the same BCS-liveried BMW M4, cabin and snowman
+  scene, redrawn. The rotated postcards, glowing buttons and script-font treatment from the original mockup aren't
+  possible here - the Store's rendering only draws straight rectangles and one built-in font, no rotation or
+  arbitrary fonts - so this backdrop photo is the part of that design the engine can actually show. A car's own
+  custom backdrop can still be dropped in over SSH without a new release (`<data>/background/xmas.jpg`).
