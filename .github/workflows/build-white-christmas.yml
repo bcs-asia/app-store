@@ -5,7 +5,7 @@ on:
     paths: ['.github/workflows/build-white-christmas.yml', 'apps/bcs_store/tools/build.js', 'apps/bcs_store/tools/test_screens.js']
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -26,3 +26,19 @@ jobs:
           name: bcs-store-3.4.38-candidate
           path: apps/bcs_store/bcs_store@3.4.38.src.tgz
           if-no-files-found: error
+      - name: Publish tested OTA package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          V=3.4.38
+          D=$(mktemp -d)
+          cp "apps/bcs_store/bcs_store@$V.src.tgz" "$D/bcs_store@$V.tgz"
+          cp release-assets/catalog/bcs_store.png "$D/"
+          node -e 'const fs=require("fs"),crypto=require("crypto"),d=process.argv[1],v="3.4.38",c=JSON.parse(fs.readFileSync("release-assets/catalog/catalog.json"));const a=c.components.find(x=>x.id==="bcs_store"),n="bcs_store@"+v+".tgz",b=fs.readFileSync(d+"/"+n);a.version=v;a.artifact={name:n,size:b.length,sha256:crypto.createHash("sha256").update(b).digest("hex"),url:"https://github.com/bcs-asia/app-store/releases/download/catalog/"+n};fs.writeFileSync(d+"/catalog.json",JSON.stringify(c,null,4)+"\n")' "$D"
+          printf '%s\n' 'White Christmas theme: frosted cards, ice-blue accents and illuminated controls. Existing background retained.' > "$D/RELEASE_NOTES.md"
+          (cd "$D" && sha256sum "bcs_store@$V.tgz" bcs_store.png catalog.json > SHA256SUMS.txt)
+          gh release view "v$V" >/dev/null 2>&1 || gh release create "v$V" "$D"/* --target "$GITHUB_SHA" --title "BCS Store $V" --notes-file "$D/RELEASE_NOTES.md" --latest
+          gh release upload catalog "$D/bcs_store@$V.tgz" --clobber
+          gh release upload catalog "$D/SHA256SUMS.txt" "$D/RELEASE_NOTES.md" --clobber
+          gh release upload catalog "$D/catalog.json" --clobber
