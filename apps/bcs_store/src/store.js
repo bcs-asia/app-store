@@ -85,7 +85,7 @@ const LOOP_MS = 10000;
 const CHECK_LOCK_MS = 8000;       // Check for updates stays greyed at least this long after a press (the updater may take a moment to say it is checking)
 const { spell } = require('./speller.js');
 const { Drawn, DEPTHS } = require('./store_drawn.js');
-const { typeKey, wifiOf, proxyOf, PAGE, listLength } = require('./store_ui.js');
+const { typeKey, wifiOf, proxyOf, PAGE, listLength, isBcsSource } = require('./store_ui.js');
 const { PHASE, percent, rowState, rowAction, groupState, statusLine, sourceLabel, sourceState,
     sourcesState, sourceActions, sourceChannel, sourceAccount, tokenLabel, tokenState, tokenSources, accountsState,
     loginStatus, loginCode, phoneState, phoneAddress, parseSource, pickOptions, probeStatus, neededBy, sourcesMessage, tokenMessage,
@@ -1305,9 +1305,13 @@ class Store extends OnlineApp {
         return row ? requiredAlone(this._st.components, row) : [];
     }
 
+    /* Never resolves a BCS source (isBcsSource), whatever the id - so selecting, opening or removing one through
+     * this list-style Sources screen is refused the same way the touch grid's Sources tab already refuses it,
+     * even from a stale or otherwise-reached id rather than only from the filtered list above. */
     _source(id) {
         const sources = this._connected && this._st && this._st.sources;
-        return (Array.isArray(sources) && id && sources.find((s) => s.id === id)) || null;
+        const s = (Array.isArray(sources) && id && sources.find((x) => x.id === id)) || null;
+        return s && !isBcsSource(s) ? s : null;
     }
 
     _token(id) {
@@ -2275,8 +2279,11 @@ class Store extends OnlineApp {
         this._text(C.removeTools, removeTools.length ? tr("Tools only it uses: {0}", removeTools.map((t) => `${t.title} ${t.installed}`).join(', ')) : '');
         this._show(C.removeAll, removeTools.length > 0);
 
-        // an updater that reports no sources or web hides Sources and Phone access
-        const sources = connected && Array.isArray(st.sources) ? st.sources : null;
+        // an updater that reports no sources or web hides Sources and Phone access. A BCS source (bcs-asia/app-store,
+        // bcs-asia/bcs-apps) is dropped here too, same as the touch grid's Sources tab (store_ui.js's isBcsSource) -
+        // this list-style Sources screen had been the one place still showing it, unfiltered, straight from the
+        // updater's own state.
+        const sources = connected && Array.isArray(st.sources) ? st.sources.filter((s) => !isBcsSource(s)) : null;
         const web = connected && st.web && typeof st.web === 'object' ? st.web : null;
         if (sources) {
             this._set(C.navSources, 'Text2ndCol', sourcesState(sources), 'Text');

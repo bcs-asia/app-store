@@ -202,6 +202,18 @@ f = screen('app-update');
 eq(own(f), ['Update to a1b2c3d', 'Remove', 'Back'], 'a page: its buttons, Back, the side menu');
 eq(text(f, 'author'), 'by robertn · from cauliflower/idrive7-apps');
 eq(f.items[1].act, { do: 'open', page: { name: 'confirm', kind: 'remove', id: 'gauges' } });
+// a BCS app's own page never says where it comes from - the "from bcs-asia/..." text stays off this screen too,
+// same as the Sources tab and search (store_ui.js's isBcsSource)
+eq(text(frame(fixture.model({ stack: [{ name: 'main' }, { name: 'app', id: 'bcs_store' }] }), { textScale: 1, focus: 0, scroll: {} }), 'author'), '', 'BCS Store\'s own page names no source');
+{
+    const stYt = Object.assign(fixture.state(), {});
+    stYt.sources.push({ id: 'bcs-apps', type: 'github', label: 'bcs-asia/bcs-apps', builtin: false, usb: false, channel: 'releases',
+        status: 'ok', error: null, auth: null, checkedAt: 1, components: 1 });
+    stYt.components.push(Object.assign({}, stYt.components.find((c) => c.id === 'bcs_store'),
+        { id: 'bcs_youtube', title: 'YouTube', version: '1.0.3', installed: null, status: 'available', source: 'bcs-apps' }));
+    eq(text(frame(fixture.model({ stack: [{ name: 'main' }, { name: 'app', id: 'bcs_youtube' }] }, stYt), { textScale: 1, focus: 0, scroll: {} }), 'author'),
+        '', 'BCS YouTube\'s own page names no source either');
+}
 ok(/^Speed, revs/.test(text(f, 'desc')), 'the description');
 eq(f.values.facts.items.map((c) => c.text), ['Version 1.2.0', 'Commit a1b2c3d', 'App', 'iDrive 7 and iDrive 8']);
 // Undo update: on the page of a component the updater offers it for, then its confirm step
