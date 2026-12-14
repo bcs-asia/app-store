@@ -62,6 +62,12 @@ button.act:hover{border-color:var(--red)}button.act:disabled{opacity:.5;cursor:d
 <p>Locking an install shows "Contact BCS Automotive Solutions" on its Store and hides Apps, Tools and Sources. Tap the BCS logo 10 times on a locked Store to unlock it in person, once.</p>
 <div class="btns"><button id="lockAll" class="topbtn danger">Lock all</button><button id="unlockAll" class="topbtn">Unlock all</button></div>
 </div>
+<h2>Find by chassis number</h2>
+<div class="lockbox">
+<p>The VIN is never kept alongside the install list above - it is only ever logged once, at activation, for this one lookup. Use it to find which install a customer's car is when they call in.</p>
+<div class="btns"><input id="vinIn" maxlength="17" placeholder="17-character VIN" style="flex:1;min-width:220px;padding:10px 12px;border-radius:6px;border:1px solid var(--edge);background:var(--panel2);color:var(--text);font:inherit;text-transform:uppercase"><button id="vinGo" class="topbtn">Find</button></div>
+<p id="vinRes"></p>
+</div>
 <div class="grid">
 <div><h2>Countries</h2><div class="wrap"><table id="tc"></table></div></div>
 <div><h2>Store versions</h2><div class="wrap"><table id="tv"></table></div><h2>iDrive</h2><div class="wrap"><table id="th"></table></div></div>
