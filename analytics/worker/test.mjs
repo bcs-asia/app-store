@@ -145,8 +145,72 @@ test('remote lock: dashboard lock/unlock (by prefix, never the full id), lock-al
     // CSV export carries the locked column too
     await call(env, 'POST', '/api/lock', { id: prefix }, auth);
     const csv = (await (await call(env, 'GET', '/api/export.csv', undefined, auth)).text()).trim().split('\r\n');
-    assert.match(csv[0], /,locked$/);
-    assert.match(csv.find((l) => l.startsWith(ID)), /,yes$/);
+    assert.match(csv[0], /,locked,chassis_vin$/);
+    assert.match(csv.find((l) => l.startsWith(ID)), /,yes,$/);
+});
+
+test('feed.json never blanks a known version/hmi it does not carry', async () => {
+    const env = { DB: d1(), DASH_TOKEN: 's3cret' };
+    await call(env, 'POST', '/v1/ping', { v: 1, id: ID, ev: 'open', ver: '3.4.38', hmi: 'ID7' }, { 'cf-connecting-ip': '203.0.113.9' });
+    assert.deepEqual([env.DB.raw.prepare('SELECT ver, hmi FROM installs').get().ver, env.DB.raw.prepare('SELECT hmi FROM installs').get().hmi], ['3.4.38', 'ID7']);
+    env.DB.raw.exec('UPDATE installs SET last_seen = last_seen - 600');
+    // a feed.json check-in with no &v=/&hmi= at all (stats-sharing off, or an old client): the last known values stay
+    await call(env, 'GET', `/v1/feed.json?id=${ID}`);
+    assert.deepEqual([env.DB.raw.prepare('SELECT ver FROM installs').get().ver, env.DB.raw.prepare('SELECT hmi FROM installs').get().hmi], ['3.4.38', 'ID7'], 'version/hmi not blanked by a check-in that carried none');
+    env.DB.raw.exec('UPDATE installs SET last_seen = last_seen - 600');
+    // a later check-in with a real, different version does still update it
+    await call(env, 'GET', `/v1/feed.json?id=${ID}&v=3.4.39&hmi=ID8`);
+    assert.deepEqual([env.DB.raw.prepare('SELECT ver FROM installs').get().ver, env.DB.raw.prepare('SELECT hmi FROM installs').get().hmi], ['3.4.39', 'ID8'], 'a real value still updates normally');
+});
+
+test('activation: the one-time VIN on feed.json, kept alongside the install record, looked up either way', async () => {
+    const env = { DB: d1(), DASH_TOKEN: 's3cret' };
+    const ID2 = '11111111-2222-4333-8444-555555555555';
+    const auth = { authorization: 'Bearer s3cret' };
+    const vin = 'WBA12345678901234';
+    assert.equal(vin.length, 17);
+
+    await call(env, 'GET', `/v1/feed.json?id=${ID}&v=3.4.39&hmi=ID8&vin=${vin.toLowerCase()}`);
+    const row = env.DB.raw.prepare('SELECT * FROM activations').get();
+    assert.deepEqual([row.install_id, row.vin], [ID, vin], 'stored upper-case, under the install id');
+    assert.equal(env.DB.raw.prepare('SELECT COUNT(*) AS n FROM installs').get().n, 1, 'installs row exists too, with no vin of its own');
+    assert.ok(!('vin' in env.DB.raw.prepare('SELECT * FROM installs').get()), 'the installs table itself never gets a vin column');
+
+    // a retried/duplicate &vin= on the same install does not add a second row or move the time
+    env.DB.raw.exec('UPDATE installs SET last_seen = last_seen - 600');
+    await call(env, 'GET', `/v1/feed.json?id=${ID}&v=3.4.39&hmi=ID8&vin=${vin}`);
+    assert.equal(env.DB.raw.prepare('SELECT COUNT(*) AS n FROM activations').get().n, 1, 'one activation only, ever');
+
+    // a bad (non-VIN-shaped) value is ignored rather than stored
+    await call(env, 'GET', `/v1/feed.json?id=${ID2}&v=3.4.39&hmi=ID8&vin=not-a-vin`);
+    assert.equal(env.DB.raw.prepare('SELECT COUNT(*) AS n FROM activations').get().n, 1);
+
+    // lookup: closed without the dash token
+    assert.equal((await call(env, 'GET', `/api/activation-lookup?vin=${vin}`)).status, 401);
+    assert.equal((await call(env, 'GET', `/api/activation-lookup?vin=${vin}`, undefined, { authorization: 'Bearer wrong' })).status, 401);
+    // bad vin shape: 400, never queried
+    assert.equal((await call(env, 'GET', '/api/activation-lookup?vin=short', undefined, auth)).status, 400);
+    // found: only the 8-char prefix and the time come back, lower-case input matches too
+    const found = await (await call(env, 'GET', `/api/activation-lookup?vin=${vin.toLowerCase()}`, undefined, auth)).json();
+    assert.deepEqual(found, { found: true, id: ID.slice(0, 8), activatedAt: found.activatedAt });
+    assert.ok(!JSON.stringify(found).includes(ID), 'the full install id never comes back either');
+    // not found: a well-formed VIN nobody activated with
+    assert.deepEqual(await (await call(env, 'GET', `/api/activation-lookup?vin=ZZZ99999999999999`, undefined, auth)).json(), { found: false });
+
+    // the chassis number is joined into both the main stats listing and the CSV export (PRIVACY.md: kept alongside
+    // this install's record), an install with none shows no vin rather than erroring, and the full install id is
+    // still never sent out by /api/stats even with a vin attached
+    const s = await (await call(env, 'GET', '/api/stats', undefined, auth)).json();
+    const r1 = s.recent.find((x) => x.id === ID.slice(0, 8));
+    const r2 = s.recent.find((x) => x.id === ID2.slice(0, 8));
+    assert.equal(r1.vin, vin);
+    assert.ok(!r2.vin, 'the bad-shaped vin was never recorded, so this install has none');
+    assert.ok(!JSON.stringify(s).includes(ID), 'the full install id still never leaves the server');
+
+    const csv = (await (await call(env, 'GET', '/api/export.csv', undefined, auth)).text()).trim().split('\r\n');
+    assert.match(csv[0], /,chassis_vin$/);
+    assert.match(csv.find((l) => l.startsWith(ID)), new RegExp(`,${vin}$`), 'the full id and its vin are on the same CSV row');
+    assert.match(csv.find((l) => l.startsWith(ID2)), /,$/, 'an install with no activation ends the row with an empty chassis_vin');
 });
 
 test('export all: every install as CSV, token needed, formulas defused', async () => {

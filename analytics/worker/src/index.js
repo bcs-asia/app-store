@@ -2,10 +2,13 @@
  * owner switched sharing on), keeps one row per install and shows totals on a dashboard behind a token.
  *   POST /v1/ping    { v:1, id, ev:'open'|'ping', ver, hmi }   the Store, every five minutes while on
  *   POST /v1/optout  { v:1, id }                               the Store, when sharing is switched off: the row is deleted
- *   GET  /v1/feed.json?id=&v=&hmi=                            the BCS feed: the updater of a car reads it as a catalog (the Store adds it as a
+ *   GET  /v1/feed.json?id=&v=&hmi=[&vin=]                      the BCS feed: the updater of a car reads it as a catalog (the Store adds it as a
  *                                                               hidden source: only the updater reaches the internet on a head unit). The request is
  *                                                               the check-in; the answer lists the announcements as components, plus the remote-lock
- *                                                               marker component (LOCK_ID below) when this install's `locked` column is set.
+ *                                                               marker component (LOCK_ID below) when this install's `locked` column is set. 3.4.39:
+ *                                                               the Store adds &vin= to this same request exactly once, the very first time, per
+ *                                                               PRIVACY.md's "Activation" section - recorded into the separate activations table
+ *                                                               below, never onto the install's own row.
  *   GET  /v1/img/<file>.png                                    an announcement's photo (from the GitHub announcements/ folder)
  *   GET  /api/stats  Authorization: Bearer <DASH_TOKEN>        the numbers
  *   GET  /api/export.csv  Authorization: Bearer <DASH_TOKEN>   every install, one row each (the dashboard's Export all button)
@@ -13,6 +16,9 @@
  *   POST /api/unlock  Authorization: Bearer <DASH_TOKEN>  { id }   3.4.33: unlock one install, same way
  *   POST /api/lock-all    Authorization: Bearer <DASH_TOKEN>       3.4.33: lock every install (the dashboard's Lock all button)
  *   POST /api/unlock-all  Authorization: Bearer <DASH_TOKEN>       3.4.33: unlock every install
+ *   GET  /api/activation-lookup?vin=  Authorization: Bearer <DASH_TOKEN>   3.4.39: this car's install id prefix (and
+ *                                                               when it activated), for support when a customer gives their chassis number - the
+ *                                                               only place a VIN and an install id ever meet, and only on this one deliberate lookup
  *   GET  /           the dashboard (asks for the token)
  * The address is shortened before it is kept (IPv4 a.b.c.0, IPv6 its first three groups); location is Cloudflare's
  * country, region and city for the connection. The lock/unlock actions above take only the 8-char id prefix the
@@ -25,6 +31,7 @@ const RAW = 'https://raw.githubusercontent.com/bcs-asia/app-store/main/announcem
 const IMG = /^[A-Za-z0-9._-]{1,100}\.png$/;
 const NO_SHA = '0'.repeat(64);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const VIN = /^[A-HJ-NPR-Z0-9]{17}$/;   // same shape src/store.js and src/bcs_activation.js already validate against
 const ID_PREFIX = /^[0-9a-f]{8}$/;
 // 3.4.33: the remote lock, as a component on the feed catalog - must match apps/bcs_store/src/bcs_lock.js's own
 // LOCK_COMPONENT_ID exactly, since that is all the Store looks for to decide it has been remotely locked.
@@ -59,9 +66,10 @@ async function body(request) {
 const csvCell = (v) => { let t = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(t)) { t = `'${t}`; } return /[",\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
 const iso = (t) => new Date(t * 1000).toISOString().replace('T', ' ').slice(0, 19);
 export async function exportCsv(db) {
-    const { results } = await db.prepare('SELECT id, first_seen, last_seen, ver, hmi, country, region, city, ip, pings, locked FROM installs ORDER BY first_seen ASC').all();
-    const lines = [['install_id', 'first_seen_utc', 'last_seen_utc', 'store_version', 'idrive', 'country', 'region', 'city', 'address', 'check_ins', 'locked'].join(',')];
-    (results || []).forEach((r) => lines.push([r.id, iso(r.first_seen), iso(r.last_seen), r.ver, r.hmi, r.country, r.region, r.city, r.ip, r.pings, r.locked ? 'yes' : 'no'].map(csvCell).join(',')));
+    const { results } = await db.prepare(`SELECT i.id, i.first_seen, i.last_seen, i.ver, i.hmi, i.country, i.region, i.city, i.ip, i.pings, i.locked, a.vin
+        FROM installs i LEFT JOIN activations a ON a.install_id = i.id ORDER BY i.first_seen ASC`).all();
+    const lines = [['install_id', 'first_seen_utc', 'last_seen_utc', 'store_version', 'idrive', 'country', 'region', 'city', 'address', 'check_ins', 'locked', 'chassis_vin'].join(',')];
+    (results || []).forEach((r) => lines.push([r.id, iso(r.first_seen), iso(r.last_seen), r.ver, r.hmi, r.country, r.region, r.city, r.ip, r.pings, r.locked ? 'yes' : 'no', r.vin || ''].map(csvCell).join(',')));
     return `${lines.join('\r\n')}\r\n`;
 }
 
@@ -71,11 +79,30 @@ async function record(env, request, id, ver, hmi, now) {
     const v = /^\d{1,3}(\.\d{1,3}){0,3}$/.test(ver) ? ver : '';
     const h = hmi === 'ID7' || hmi === 'ID8' ? hmi : '';
     const ip = shorten(request.headers.get('cf-connecting-ip'));
+    // ver/hmi: keep the install's last known value rather than blanking it out, on any check-in that did not carry
+    // a usable one (an old client on a feed.json poll that predates the &v= param, or one whose id, unusually, isn't
+    // a valid semver). /v1/ping always carries a real ver, so this only ever matters for /v1/feed.json's check-ins -
+    // without it, a car that is otherwise reporting fine could show no version every six hours when the feed (not
+    // the stats ping) happens to be the thing recording it.
     await env.DB.prepare(`INSERT INTO installs (id, first_seen, last_seen, ver, hmi, country, region, city, ip, pings)
         VALUES (?1, ?2, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 1)
-        ON CONFLICT(id) DO UPDATE SET last_seen = ?2, ver = ?3, hmi = ?4, country = ?5, region = ?6, city = ?7, ip = ?8, pings = pings + 1
+        ON CONFLICT(id) DO UPDATE SET last_seen = ?2, ver = CASE WHEN ?3 != '' THEN ?3 ELSE installs.ver END,
+            hmi = CASE WHEN ?4 != '' THEN ?4 ELSE installs.hmi END, country = ?5, region = ?6, city = ?7, ip = ?8, pings = pings + 1
         WHERE installs.last_seen <= ?2 - ?9`)
         .bind(id, now, v, h, clean(cf.country, 2), clean(cf.region, 60), clean(cf.city, 60), ip, THROTTLE_S).run();
+}
+
+/* The Store's one-time-only &vin= on its very first feed.json request (PRIVACY.md's "Activation" section). Kept in
+ * its own table rather than a column on `installs`, so recording an activation never touches the install's own
+ * row - but /api/stats, the dashboard's list and the CSV export all join it in by install id (PRIVACY.md: "kept
+ * alongside this install's record, so BCS staff can identify which car an install belongs to"). INSERT OR IGNORE:
+ * the Store only ever sends this once per install (activation.vinSent), but a retried request should not count as
+ * a second activation or move the recorded time. */
+async function recordActivation(env, id, vin, now) {
+    if (!VIN.test(vin)) { return; }
+    try {
+        await env.DB.prepare('INSERT OR IGNORE INTO activations (install_id, vin, activated_at) VALUES (?1, ?2, ?3)').bind(id, vin, now).run();
+    } catch (e) { /* best-effort, like the feed answers anyway on a record() failure above */ }
 }
 
 /* The announcements (announcements/news.json on GitHub) as the components of a catalog the updater reads (README.md of the updater:
@@ -117,8 +144,12 @@ export async function stats(db, now) {
         byVersion: await all('SELECT ver AS k, COUNT(*) AS n FROM installs GROUP BY ver ORDER BY n DESC, k LIMIT 20'),
         byHmi: await all('SELECT hmi AS k, COUNT(*) AS n FROM installs GROUP BY hmi ORDER BY n DESC, k'),
         // 3.4.33: `id` here is only ever the 8-char prefix - the full install id never leaves the server (see test.mjs);
-        // the dashboard's Lock/Unlock buttons send that same prefix back and the server matches it with LIKE
-        recent: await all('SELECT substr(id, 1, 8) AS id, first_seen AS firstSeen, last_seen AS lastSeen, ver, hmi, country, region, city, ip, pings, locked FROM installs ORDER BY last_seen DESC LIMIT 100')
+        // the dashboard's Lock/Unlock buttons send that same prefix back and the server matches it with LIKE.
+        // 3.4.40: PRIVACY.md now says the chassis number (VIN) is kept alongside this install's record, so it's
+        // joined in here too, same as the CSV export.
+        recent: await all(`SELECT substr(i.id, 1, 8) AS id, i.first_seen AS firstSeen, i.last_seen AS lastSeen, i.ver, i.hmi,
+            i.country, i.region, i.city, i.ip, i.pings, i.locked, a.vin AS vin
+            FROM installs i LEFT JOIN activations a ON a.install_id = i.id ORDER BY i.last_seen DESC LIMIT 100`)
     };
 }
 
@@ -160,6 +191,17 @@ export default {
             const r = await env.DB.prepare('UPDATE installs SET locked = ?').bind(want).run();
             return json({ ok: true, changed: (r.meta && r.meta.changes) || 0 });
         }
+        // 3.4.39: support looking up an install by the chassis number a customer gives them, without ever listing
+        // VINs alongside the anonymous stats - see schema.sql and recordActivation() above. Only the 8-char prefix
+        // comes back, the same amount /api/stats itself ever reveals of an install id.
+        if (request.method === 'GET' && url.pathname === '/api/activation-lookup') {
+            const auth = request.headers.get('authorization') || '';
+            if (!env.DASH_TOKEN || !same(auth, `Bearer ${env.DASH_TOKEN}`)) { return json({ error: 'unauthorized' }, 401); }
+            const vin = (url.searchParams.get('vin') || '').toUpperCase();
+            if (!VIN.test(vin)) { return json({ error: 'bad request' }, 400); }
+            const row = await env.DB.prepare('SELECT install_id, activated_at FROM activations WHERE vin = ?').bind(vin).first();
+            return json(row ? { found: true, id: row.install_id.slice(0, 8), activatedAt: iso(row.activated_at) } : { found: false });
+        }
         if (request.method === 'POST' && url.pathname === '/v1/ping') {
             const b = await body(request);
             if (!b || b.v !== 1 || !UUID.test(b.id) || (b.ev !== 'open' && b.ev !== 'ping')) { return json({ error: 'bad request' }, 400); }
@@ -172,6 +214,8 @@ export default {
             let locked = false;
             if (UUID.test(id)) {
                 try { await record(env, request, id, url.searchParams.get('v'), url.searchParams.get('hmi'), now); } catch (e) { /* the feed answers anyway */ }
+                const vin = url.searchParams.get('vin');
+                if (vin) { await recordActivation(env, id, vin.toUpperCase(), now); }
                 try {
                     const row = await env.DB.prepare('SELECT locked FROM installs WHERE id = ?').bind(id).first();
                     locked = !!(row && row.locked);

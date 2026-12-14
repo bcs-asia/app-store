@@ -62,6 +62,12 @@ button.act:hover{border-color:var(--red)}button.act:disabled{opacity:.5;cursor:d
 <p>Locking an install shows "Contact BCS Automotive Solutions" on its Store and hides Apps, Tools and Sources. Tap the BCS logo 10 times on a locked Store to unlock it in person, once.</p>
 <div class="btns"><button id="lockAll" class="topbtn danger">Lock all</button><button id="unlockAll" class="topbtn">Unlock all</button></div>
 </div>
+<h2>Find by chassis number</h2>
+<div class="lockbox">
+<p>The chassis number is also shown in the Latest installs table below. Use this box when you only have the VIN on hand (a customer calls in) - find the car and lock or unlock it right here.</p>
+<div class="btns"><input id="vinIn" maxlength="17" placeholder="17-character VIN" style="flex:1;min-width:220px;padding:10px 12px;border-radius:6px;border:1px solid var(--edge);background:var(--panel2);color:var(--text);font:inherit;text-transform:uppercase"><button id="vinGo" class="topbtn">Find</button></div>
+<p id="vinRes"></p>
+</div>
 <div class="grid">
 <div><h2>Countries</h2><div class="wrap"><table id="tc"></table></div></div>
 <div><h2>Store versions</h2><div class="wrap"><table id="tv"></table></div><h2>iDrive</h2><div class="wrap"><table id="th"></table></div></div>
@@ -81,9 +87,9 @@ function draw(d){
  rows($('tc'),[['Country'],['Installs',1],['Online',1]],d.byCountry,function(r){return '<tr><td>'+flag(r.k)+esc(r.k||'Unknown')+'</td><td class="n">'+r.n+'</td><td class="n">'+(r.online||0)+'</td></tr>'});
  rows($('tv'),[['Version'],['Installs',1]],d.byVersion,function(r){return '<tr><td>'+esc(r.k||'Unknown')+'</td><td class="n">'+r.n+'</td></tr>'});
  rows($('th'),[['Head unit'],['Installs',1]],d.byHmi,function(r){return '<tr><td>'+esc(r.k||'Unknown')+'</td><td class="n">'+r.n+'</td></tr>'});
- rows($('tr'),[['Status'],['Install'],['Location'],['Address'],['Store'],['iDrive'],['Locked'],['Last seen'],['First seen'],['']],d.recent,function(r){
+ rows($('tr'),[['Status'],['Install'],['Chassis (VIN)'],['Location'],['Address'],['Store'],['iDrive'],['Locked'],['Last seen'],['First seen'],['']],d.recent,function(r){
   var on=d.now-r.lastSeen<=d.onlineWindow;
-  return '<tr><td><span class="dot'+(on?' on':'')+'"></span>'+(on?'Online':'Offline')+'</td><td class="id" title="'+esc(r.id)+'">'+esc(r.id)+'</td><td>'+flag(r.country)+esc([r.city,r.region,r.country].filter(Boolean).join(', ')||'Unknown')+'</td><td>'+esc(r.ip)+'</td><td>'+esc(r.ver)+'</td><td>'+esc(r.hmi)+'</td><td><span class="lock '+(r.locked?'yes':'no')+'">'+(r.locked?'Locked':'Unlocked')+'</span></td><td>'+ago(r.lastSeen,d.now)+'</td><td>'+ago(r.firstSeen,d.now)+'</td><td><button class="act" data-id="'+esc(r.id)+'" data-locked="'+(r.locked?1:0)+'">'+(r.locked?'Unlock':'Lock')+'</button></td></tr>'});
+  return '<tr><td><span class="dot'+(on?' on':'')+'"></span>'+(on?'Online':'Offline')+'</td><td class="id" title="'+esc(r.id)+'">'+esc(r.id)+'</td><td>'+(r.vin?esc(r.vin):'<span class="empty">not activated</span>')+'</td><td>'+flag(r.country)+esc([r.city,r.region,r.country].filter(Boolean).join(', ')||'Unknown')+'</td><td>'+esc(r.ip)+'</td><td>'+esc(r.ver)+'</td><td>'+esc(r.hmi)+'</td><td><span class="lock '+(r.locked?'yes':'no')+'">'+(r.locked?'Locked':'Unlocked')+'</span></td><td>'+ago(r.lastSeen,d.now)+'</td><td>'+ago(r.firstSeen,d.now)+'</td><td><button class="act" data-id="'+esc(r.id)+'" data-locked="'+(r.locked?1:0)+'">'+(r.locked?'Unlock':'Lock')+'</button></td></tr>'});
  $('stamp').textContent='Updated '+new Date().toLocaleTimeString();
 }
 function load(){
@@ -107,6 +113,26 @@ $('lockAll').onclick=function(){
 $('unlockAll').onclick=function(){
  $('unlockAll').disabled=true;
  post('/api/unlock-all').then(function(r){if(!r.ok){throw 0}return load()}).catch(function(){$('stamp').textContent='Action failed'}).then(function(){$('unlockAll').disabled=false})};
+function vinLookup(){
+ var v=$('vinIn').value.trim().toUpperCase();
+ if(v.length!==17){$('vinRes').textContent='A VIN is 17 characters.';return}
+ $('vinGo').disabled=true;$('vinRes').textContent='Looking up...';
+ fetch('/api/activation-lookup?vin='+encodeURIComponent(v),{headers:{authorization:'Bearer '+tok},cache:'no-store'}).then(function(r){
+  if(r.status===401){$('vinRes').textContent='Wrong token';return null}
+  if(r.status===400){$('vinRes').textContent='Not a valid VIN.';return null}
+  return r.json()}).then(function(d){
+  if(!d){return}
+  if(!d.found){$('vinRes').innerHTML='No install has activated with that VIN yet.';return}
+  $('vinRes').innerHTML='Install <span class="id">'+esc(d.id)+'</span>, activated '+esc(new Date(d.activatedAt).toLocaleString())+
+   ' - <button id="vinLock" class="act" data-id="'+esc(d.id)+'">Lock</button> <button id="vinUnlock" class="act" data-id="'+esc(d.id)+'">Unlock</button>'
+ }).catch(function(){$('vinRes').textContent='Lookup failed'}).then(function(){$('vinGo').disabled=false})}
+$('vinGo').onclick=vinLookup;
+$('vinIn').onkeydown=function(e){if(e.key==='Enter'){vinLookup()}};
+$('vinRes').addEventListener('click',function(e){
+ var b=e.target.closest('button.act');if(!b){return}
+ var locking=b.id==='vinLock';
+ b.disabled=true;
+ post(locking?'/api/lock':'/api/unlock',{id:b.getAttribute('data-id')}).then(function(r){if(!r.ok){throw 0}$('vinRes').textContent=locking?'Locked.':'Unlocked.';return load()}).catch(function(){$('vinRes').textContent='Action failed'}).then(function(){b.disabled=false})});
 $('go').onclick=function(){tok=$('tok').value.trim();sessionStorage.setItem('bcs-token',tok);load()};
 $('tok').onkeydown=function(e){if(e.key==='Enter'){$('go').onclick()}};
 if(tok){load()}else{$('login').hidden=false}
