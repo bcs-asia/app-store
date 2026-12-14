@@ -2,7 +2,7 @@ name: Build White Christmas candidate
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/build-white-christmas.yml', 'apps/bcs_store/tools/build.js']
+    paths: ['.github/workflows/build-white-christmas.yml', 'apps/bcs_store/tools/build.js', 'apps/bcs_store/tools/test_screens.js']
   workflow_dispatch:
 permissions:
   contents: read
