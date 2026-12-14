@@ -287,10 +287,13 @@ const cases = [
     [statusLine(st({ components: [row({})] }), true), '1 update, checked 14:02'],
     [statusLine(st({ components: [row({ status: 'installed' })] }), true), 'Up to date, checked 14:02'],
     [statusLine(st({ online: false }), true), 'Offline, checked 14:02'],
-    [statusLine(st({ catalog: { checking: true } }), true), 'Checking for updates'],
-    // the component's own raw error never reaches the status line, whatever it says
+    // a check in progress (or one that just errored) keeps showing whatever was last known, never "Checking"/"Failed"
+    [statusLine(st({ catalog: { checking: true } }), true), 'Up to date, not checked yet'],
+    [statusLine(st({ catalog: { checking: false, error: 'network', checkedAt: new Date(2026, 9, 21, 14, 2).getTime() } }), true),
+        'Up to date, checked 14:02'],
+    // a component's own error never reaches the status line, whatever it says - it shows on the component's own tile only
     [statusLine(st({ components: [row({ error: 'download does not match the catalog (size or sha256)' })] }), true),
-        'DOOM: Failed'],
+        '1 update, checked 14:02'],
     [statusLine(st({ busy: { id: 'doom', phase: 'install' }, components: [row({})] }), true), '1 update, checked 14:02'],
     [statusLine(st({ privacy: 'mismatch', components: [row({})] }), true), 'App privacy patch not in effect'],
     [statusLine(st({ privacy: 'restart-needed', components: [row({})] }), true), 'App privacy patch not in effect'],
@@ -306,8 +309,8 @@ const cases = [
     // an app of ours whose tile an install that restarted the app manager left hidden
     [statusLine(st({ components: [row({ status: 'installed', tileHidden: true }), row({ id: 'vc' })] }), true), 'Restart head unit to show DOOM'],
     [statusLine(st({ components: [row({ status: 'available', installed: null, tileHidden: true })] }), true), 'Up to date, checked 14:02'],
-    // an install error comes before both - never the component's own raw error text
-    [statusLine(st({ mainappGuard: 'x', components: [row({ tileHidden: true, error: 'install failed' })] }), true), 'DOOM: Failed'],
+    // the MainApp guard still wins over a failed, hidden tile - and that tile's error still never reaches this line
+    [statusLine(st({ mainappGuard: 'x', components: [row({ tileHidden: true, error: 'install failed' })] }), true), 'Restart head unit to install apps'],
     [statusLine(st({ rebooting: true, components: [row({ error: 'x' })] }), true), 'Restarting'],
     [statusLine(st({ rebootError: 'the head unit did not restart', components: [row({})] }), true),
         'Restart failed: the head unit did not restart'],

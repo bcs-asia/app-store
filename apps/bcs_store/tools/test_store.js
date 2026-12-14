@@ -327,13 +327,14 @@ function run() {
     }).then(() => {
         eq(last(/storeSafeModeOff\.Visible/), 'storeSafeModeOff.Visible=0', 'Leave safe mode hidden out of safe mode');
         eq(last(/storeStatus\.\d*\.?Text/).split('=')[1] !== 'Safe mode', true, 'no safe mode in the status line');
-        // the component's and the source's own raw error, however long, never reaches the screen - just that it failed
+        // the component's and the source's own raw error, however long, never reaches the screen - just that it failed;
+        // a component's own error does not even reach the status line at all any more - only its own tile shows it
         app._sourceId = 'idrive7-apps';
         app._client.emit('state', Object.assign({}, ST, { components: [comp({ error: LONG })],
             sources: ST.sources.map((s) => (s.id === 'idrive7-apps' ? Object.assign({}, s, { status: 'error', error: LONG }) : s)) }));
         return tick();
     }).then(() => {
-        eq(last(/storeStatus\.\d*\.?Text/).split('=').slice(1).join('='), `DOOM: Failed`);
+        eq(last(/storeStatus\.\d*\.?Text/).split('=').slice(1).join('='), `Up to date, checked 07:30`);
         eq(last(/storeSrcError\.\d*\.?Text/).split('=').slice(1).join('='), 'Failed');
         app._sourceId = null;
         app._client.emit('state', ST);
