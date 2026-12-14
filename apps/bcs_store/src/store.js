@@ -73,6 +73,7 @@ const look = require('./bcs_look.js');
 const { News } = require('./bcs_news.js');
 const { Stats } = require('./bcs_stats.js');
 const { Lock } = require('./bcs_lock.js');
+const takeover = require('./bcs_takeover.js');
 const activation = require('./bcs_activation.js');
 const customBg = require('./bcs_custom_bg.js');
 const { STATS_URL, FEED_URL, FEED_ENABLED } = require('./bcs_config.js');
@@ -1338,6 +1339,11 @@ class Store extends OnlineApp {
     _install(id) {
         const row = this._component(id);
         if (row && rowAction(row, this._st.busy) === 'install') {
+            // BCS takeover (src/bcs_takeover.js): what this app replaces goes first, in the same press
+            takeover.plan(this._st.components, row.id).forEach((req) => {
+                logger.info(`takeover for ${row.id}: uninstall ${req.id}${req.tools ? ` with ${req.tools.join(', ')}` : ''}`);
+                this._privileged(req);
+            });
             logger.info(`install ${row.id} ${row.version}`);
             this._send({ op: 'install', id: row.id });
         }
