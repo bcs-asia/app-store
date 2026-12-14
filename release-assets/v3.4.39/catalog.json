@@ -1,0 +1,31 @@
+{
+  "schema": 2,
+  "components": [
+    {
+      "id": "bcs_store",
+      "kind": "app",
+      "title": "Store",
+      "description": "BCS Automotive Solutions: apps and head-unit tools for the BMW MGU, from BCS and community sources",
+      "version": "3.4.39",
+      "artifact": {
+        "name": "bcs_store@3.4.39.tgz",
+        "size": 4687974,
+        "sha256": "8151624dc377e94f2a6f37ec37934c888d38d32ad13ca1552cfb4cec5166f3fe",
+        "url": "https://github.com/bcs-asia/app-store/releases/download/v3.4.39/bcs_store@3.4.39.tgz"
+      },
+      "build": "unit",
+      "requires": {
+        "mgu-deploy": "0.8.12",
+        "mgu-updater": "0.8.28",
+        "mgu-render": "0.3.1"
+      },
+      "uninstallable": false,
+      "mguHmi": [
+        "ID7",
+        "ID8"
+      ],
+      "icon": "bcs_store.png",
+      "iconSha256": "fde27bf6c3ccc15aaa779fa3726ab981bd50b781a9cc0f0d00cf2f5fabca611a"
+    }
+  ]
+}
