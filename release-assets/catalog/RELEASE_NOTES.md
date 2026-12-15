@@ -1,6 +1,6 @@
-# BCS Store 3.4.42
+# BCS Store 3.4.43
 
+BCS White Christmas's accent is warm gold again, not ice blue: it now matches its own frosted cards (string
+lights, gold "Install now" button) and the approved mockup, instead of clashing with them.
 
-- BCS NAV's source is no longer added to every car while BCS NAV is in testing: the Store removes it from any car
-  that does not have BCS NAV installed, and keeps it where BCS NAV is installed (or being installed), so those cars
-  keep getting its updates.
+See CHANGELOG.md in the repository for the full history.
