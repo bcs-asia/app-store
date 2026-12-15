@@ -171,7 +171,14 @@ const BCS_SOURCES = [
     ['cruzen991/Cluster', 'branch:main', 'ID7'],
     ['sl0w-apps/gs-apps', 'releases', 'ID7'],                 // G's Dash / Music / TV: PolyForm Strict, installed unchanged from their own releases (never copied)
     ['giuseppesalatino-boop/mgu-apps-id8', 'branch:main', 'ID8'],
-    ['vecyoroleg-lgtm/turnkey-e-blend-id8', 'releases', 'ID8']
+    ['vecyoroleg-lgtm/turnkey-e-blend-id8', 'releases', 'ID8'],
+    // 3.4.40: ANIMOTION (animated cluster/HUD/screen themes, iDrive 7; needs cluster-render, above, and a paid
+    // per-car activation code from animotionapp.co.uk) and Queensland Motorsport (dash, exhaust/tune, datalogger,
+    // fault codes, cluster/HUD and lights; iDrive 7 and 8). Neither publishes a GitHub release; both are checked out
+    // from the branch their own README names (ANIMOTION's default branch is "own-pack", not "main" - its built
+    // app, kept separate from its "main" dev branch).
+    ['animotion-app/animotion', 'branch:own-pack', 'ID7'],
+    ['schnimo/qm-apps', 'branch:main']
 ];
 // The first CORE_SOURCES are added at once; the rest wait until the list is scrolled to its end (a spinner), MORE_BATCH at a time: every source
 // is one more the updater reads at each check, and a car that adds a dozen at once is slow
