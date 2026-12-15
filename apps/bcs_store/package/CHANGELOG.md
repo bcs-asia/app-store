@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.4.40
+
+- Two more community sources the Store offers to add: ANIMOTION (animated instrument-cluster themes, HUD layouts and
+  centre-screen designs, iDrive 7 - needs cluster-render, and a paid per-car activation code from the maker) and
+  Queensland Motorsport (race dash, exhaust/tune, datalogger, fault codes, cluster/HUD widgets and lights, iDrive 7
+  and 8).
+
 ## 3.4.39
 
 - Installing BCS NAV (or its tools) now removes every other map-on-cluster app and its tools first, in the same
