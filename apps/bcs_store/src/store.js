@@ -113,6 +113,8 @@ const BCS_SOURCES = [
     // 3.4.31: BCS YouTube - one release-asset URL per head unit (each release carries its own catalog.json, so there is no
     // single "releases" channel that is right for both id7 and id8); add the id8 URL here once BCS YouTube ships one
     ['https://github.com/bcs-asia/bcs-apps/releases/download/id7/catalog.json', 'https', 'ID7'],
+    // 3.4.41: BCS NAV (phone map, turn card and ETA on the cluster / HUD; iDrive 7) - its own release-asset catalog
+    ['https://github.com/bcs-asia/bcs-apps/releases/download/nav/catalog.json', 'https', 'ID7'],
     ['bimmer-lab/apps', 'branch:main'],
     ['JustAnotherPU/ridetube', 'releases'],
     ['JustAnotherPU/mgu-apps', 'releases'],
@@ -1805,13 +1807,21 @@ class Store extends OnlineApp {
         return BCS_SOURCES.filter((e) => !e[2] || !this._hmi || e[2] === this._hmi);
     }
 
+    /* 3.4.41: how many of the wanted list are added at once: the first CORE_SOURCES entries as before, plus each BCS
+     * release-asset catalog after the first (BCS NAV after BCS TUBE's), so adding a BCS catalog never pushes a
+     * community source out of the first batch */
+    _coreCount() {
+        const https = this._wantedSources().filter((e) => e[1] === 'https').length;
+        return CORE_SOURCES + Math.max(0, https - 1);
+    }
+
     _morePending(st) {
         const sources = st && Array.isArray(st.sources) ? st.sources : null;
         if (!sources || !this._connected) {
             return 0;
         }
         const have = (repo) => sources.some((src) => String(src.label || src.repo || '').toLowerCase() === repo.toLowerCase());
-        return this._wantedSources().slice(CORE_SOURCES).filter(([repo]) => !have(repo) && !this._bcsSourceAttempted[repo.toLowerCase()]).length;
+        return this._wantedSources().slice(this._coreCount()).filter(([repo]) => !have(repo) && !this._bcsSourceAttempted[repo.toLowerCase()]).length;
     }
 
     _moreLoading() {
@@ -1967,14 +1977,15 @@ class Store extends OnlineApp {
         // the wanted list's own position decides core vs waits (not BCS_SOURCES' raw index): a head unit that skips an
         // ID7-only or ID8-only entry sees everyone after it one slot earlier, so the two must agree on the same position
         let foundAt = -1;
+        const core = this._coreCount();
         const next = this._wantedSources().find(([repo], i) => {
-            if (have(repo) || this._bcsSourceAttempted[repo.toLowerCase()] || !(i < CORE_SOURCES || this._moreBudget > 0)) {
+            if (have(repo) || this._bcsSourceAttempted[repo.toLowerCase()] || !(i < core || this._moreBudget > 0)) {
                 return false;
             }
             foundAt = i;
             return true;
         });
-        if (next && foundAt >= CORE_SOURCES) {
+        if (next && foundAt >= core) {
             this._moreBudget -= 1;
             this._moreUntil = Date.now() + MORE_SHOW_MS;
         }
