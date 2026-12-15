@@ -113,8 +113,6 @@ const BCS_SOURCES = [
     // 3.4.31: BCS YouTube - one release-asset URL per head unit (each release carries its own catalog.json, so there is no
     // single "releases" channel that is right for both id7 and id8); add the id8 URL here once BCS YouTube ships one
     ['https://github.com/bcs-asia/bcs-apps/releases/download/id7/catalog.json', 'https', 'ID7'],
-    // 3.4.41: BCS NAV (phone map, turn card and ETA on the cluster / HUD; iDrive 7) - its own release-asset catalog
-    ['https://github.com/bcs-asia/bcs-apps/releases/download/nav/catalog.json', 'https', 'ID7'],
     ['bimmer-lab/apps', 'branch:main'],
     ['JustAnotherPU/ridetube', 'releases'],
     ['JustAnotherPU/mgu-apps', 'releases'],
@@ -185,6 +183,9 @@ const BCS_SOURCES = [
 // The first CORE_SOURCES are added at once; the rest wait until the list is scrolled to its end (a spinner), MORE_BATCH at a time: every source
 // is one more the updater reads at each check, and a car that adds a dozen at once is slow
 const CORE_SOURCES = 15;
+// 3.4.42: BCS NAV's catalog, kept only on cars that have BCS NAV installed (_gateNavSource)
+const NAV_URL = 'https://github.com/bcs-asia/bcs-apps/releases/download/nav/catalog.json';
+const NAV_IDS = ['bcs_nav', 'bcs-nav-d', 'bcs-nav-map', 'bcs-nav-render'];
 const MORE_BATCH = 3;
 const PAGE_MS = process.env.BCS_PAGE_MS !== undefined ? Number(process.env.BCS_PAGE_MS) || 0 : 650;      // the ring turns this long before the next tiles show (the env is for tests only)
 const OPEN_CHECK_MS = process.env.BCS_OPEN_CHECK_MS !== undefined ? Number(process.env.BCS_OPEN_CHECK_MS) : 1500;   // the look at the sources waits for the first drawn page
@@ -1636,6 +1637,27 @@ class Store extends OnlineApp {
      * source records, so a tool update does not touch them. A refused one is
      * not tried again this run: Sources has Add source. */
     /* The retired bcs-develop feeds: removed from the updater when found, once each per run. */
+    /* 3.4.42: BCS NAV is not offered to new cars while it is being fixed. 3.4.41 added its catalog to every iDrive 7
+     * car; now a car keeps that source only while BCS NAV (the app or one of its tools) is installed on it, so cars
+     * that installed it still get its updates over the air, and every other car loses the source and never sees the
+     * app. The Store adds it to no car. */
+    _gateNavSource(st) {
+        const src = st.sources.find((x) => String(x.label || x.url || '').toLowerCase() === NAV_URL && !this._bcsSourceAttempted[`drop:${x.id}`]);
+        if (!src) {
+            return false;
+        }
+        const comps = Array.isArray(st.components) ? st.components : [];
+        const has = comps.some((c) => c && NAV_IDS.indexOf(c.id) >= 0 && (c.installed || c.nextStart === 'install'));
+        if (has) {
+            return false;
+        }
+        this._bcsSourceAttempted[`drop:${src.id}`] = true;
+        if (this._privileged({ op: 'source-remove', id: src.id })) {
+            logger.info('BCS NAV source removed: BCS NAV is not installed on this car');
+        }
+        return true;
+    }
+
     _dropRetiredSources(st) {
         const old = st.sources.find((src) => RETIRED_SOURCE.test(String(src.label || src.repo || '')) && !this._bcsSourceAttempted[`drop:${src.id}`]);
         if (!old) {
@@ -1970,7 +1992,7 @@ class Store extends OnlineApp {
         if (!st || !Array.isArray(st.sources) || !this._connected || st.busy || !readSecret()) {
             return;
         }
-        if (this._dropRetiredSources(st)) {
+        if (this._dropRetiredSources(st) || this._gateNavSource(st)) {
             return;
         }
         const have = (repo) => st.sources.some((src) => String(src.label || src.repo || '').toLowerCase() === repo.toLowerCase());
