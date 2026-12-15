@@ -781,9 +781,11 @@ function run() {
         const youtubeAdds = addedAll.filter((x) => x.type === 'https' && /bcs-asia\/bcs-apps/.test(x.url || ''));
         const feedAdds = addedAll.filter((x) => x.type === 'https' && !/bcs-asia\/bcs-apps/.test(x.url || ''));
         const added = addedAll.filter((x) => x.type !== 'https');
-        eq(youtubeAdds.length, HMI === 'ID8' ? 0 : 1, 'BCS YouTube\'s id7 catalog URL is added once, only for an ID7 car');
+        // 3.4.41: and BCS NAV's (iDrive 7 only too)
+        eq(youtubeAdds.length, HMI === 'ID8' ? 0 : 2, 'BCS YouTube\'s and BCS NAV\'s id7 catalog URLs are added once each, only for an ID7 car');
         if (HMI !== 'ID8') {
             eq(youtubeAdds[0].url, 'https://github.com/bcs-asia/bcs-apps/releases/download/id7/catalog.json', 'the id7 release asset, not a generic releases channel');
+            eq(youtubeAdds[1].url, 'https://github.com/bcs-asia/bcs-apps/releases/download/nav/catalog.json', 'BCS NAV\'s release asset');
         }
         // the BCS feed: one https source, its address carrying the install id and the versions, added once
         eq(feedAdds.length, 1, 'the BCS feed is added once');
