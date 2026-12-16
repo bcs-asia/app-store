@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.4.47
+
+- Fixed: 3.4.46 failed to install on real cars. The new src/bcs_fs.js (added for the theme-persistence fix) was
+  never added to mgu-app.json's module list, so the packaged app shipped without it and crashed loading - every
+  file that depends on it (store.js, bcs_lock.js, bcs_activation.js, bcs_stats.js) would fail. Added
+  tools/test_modules.js to the build chain, which checks that every local require() in a packaged file is itself
+  in the module list, so a file missing from packaging like this fails the build instead of reaching a car.
+
 ## 3.4.46
 
 - Fixed: a car's chosen theme (Settings > Theme) could silently revert to BCS White Christmas after the car was
