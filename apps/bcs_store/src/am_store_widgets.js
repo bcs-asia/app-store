@@ -22,23 +22,23 @@ const mid = (cv, s, x, cy, size, c, opts) => cv.text(String(s), x, cy + size * 0
 const lines = (s) => String(s || '').split('\n').map((l) => l.split(',').map((x) => x.trim())).filter((l) => l[0]);
 const pair = (s, d) => { const p = String(s || '').split(',').map((x) => x.trim()).filter(Boolean); return p.length >= 2 ? p : d; };
 const tapped = (o, id, part) => { o.tapN = (o.tapN || 0) + 1; o.tap = { id, part, n: o.tapN }; };
-/** A tiny pine sprig (a fan of needle leaves around a red berry), base at (bx, by), s px tall. No canvas rotate() is
- *  needed: each needle is a thin leaf quad whose own two long edges are tilted by hand, picking its own direction. */
+/** A small snow-dusted pine sprig: 3 uneven needles (not a symmetric fan, so it doesn't read as a pineapple crown)
+ *  plus a dab of snow at the foot instead of a berry. Base at (bx, by), s px tall. No canvas rotate() is needed:
+ *  each needle is a thin leaf quad whose own two long edges are tilted by hand, picking its own direction. */
 const pineSprig = (cv, bx, by, s, color) => {
-    [[-0.15, -1], [0.3, -0.95], [-0.6, -0.72], [0.62, -0.68], [0.05, -0.52]].forEach(([dx, dy], i) => {
-        const len = s * (0.72 + 0.05 * i), wid = s * 0.1, tx = bx + dx * len, ty = by + dy * len, nx = -dy * wid, ny = dx * wid;
+    [[-0.3, -1], [0.1, -0.95], [0.5, -0.78]].forEach(([dx, dy], i) => {
+        const len = s * (0.85 - 0.1 * i), wid = s * 0.1, tx = bx + dx * len, ty = by + dy * len, nx = -dy * wid, ny = dx * wid;
         cv.quad([[bx - nx, by - ny], [tx, ty], [bx + nx, by + ny], [bx, by]], color);
     });
-    cv.circle(bx, by, s * 0.16, '#9b3030');
+    cv.circle(bx, by - s * 0.04, s * 0.22, '#ffffff');
 };
-/** A tiny gift box (a cross-ribbon over a filled box, a small bow on top), top-left corner at (x, y), w x h px. */
+/** A small gift box (a cross-ribbon over a filled box, a round bow on top), top-left corner at (x, y), w x h px. */
 const giftBox = (cv, x, y, w, h, boxColor, ribbonColor) => {
     cv.roundRect(x, y, w, h, Math.min(2, h * 0.15), boxColor);
     cv.fillRect(x + w * 0.42, y, w * 0.16, h, ribbonColor);
     cv.fillRect(x, y + h * 0.42, w, h * 0.16, ribbonColor);
-    const bw = w * 0.3;
-    cv.quad([[x + w / 2, y], [x + w / 2 - bw, y - bw * 0.6], [x + w / 2 - bw * 0.25, y], [x + w / 2, y]], ribbonColor);
-    cv.quad([[x + w / 2, y], [x + w / 2 + bw, y - bw * 0.6], [x + w / 2 + bw * 0.25, y], [x + w / 2, y]], ribbonColor);
+    cv.circle(x + w * 0.38, y - h * 0.08, w * 0.14, ribbonColor);
+    cv.circle(x + w * 0.62, y - h * 0.08, w * 0.14, ribbonColor);
 };
 const BADGE = { installed: () => [GREEN, 'check'], update: () => [look.get().accent, 'arrowDown'], queued: () => [AMBER, 'clock'] };
 
@@ -248,12 +248,13 @@ function appGrid(cv, t, b, o) {
             const card = cardBox(b, g, first + i), { x, y, w: cw, h: ch } = card, L = cardLayout(card, a);
             const LK = look.get(), sport = LK.sport, lux = !!LK.lux, AC = LK.accent;
             if (LK.id === 'xmas' && !a.thumb) {
-                cv.card(x,y,cw,ch,0,[[0,withAlpha('#f5fbff',0.94)],[1,withAlpha('#c5d9e9',0.90)]]);
+                // a frosted card that fades out toward the bottom (like the sport card's), so the snowy backdrop shows through
+                cv.card(x,y,cw,ch,0,[[0,withAlpha('#f6fbff',0.82)],[0.55,withAlpha('#eef5fb',0.5)],[1,withAlpha('#e3edf7',0.16)]]);
                 cv.strokeRoundRect(x+1,y+1,cw-2,ch-2,0,2,'#ffffff');
                 cv.fillRect(x+3,y+3,cw-6,3,'#d4b36a');
                 for(let j=0;j<9;j++){const px=x+12+(cw-24)*j/8; cv.circle(px,y+9,4,withAlpha('#fff4cb',0.55)); cv.circle(px,y+9,2,'#fff9e5');}
                 pineSprig(cv, x+16, y+34, Math.min(16, ch*0.08), '#2f6b4a');
-                giftBox(cv, x+6, y+ch-20, 15, 14, '#c43b3b', '#e8c25a');
+                giftBox(cv, x+cw-22, y+ch-20, 16, 14, '#f0d9a0', '#c43b3b');
             } else if (lux) {           // a carbon card: dark glass over the backdrop, a thin gold frame and a gold line under it
                 cv.card(x, y, cw, ch, 0, [[0, withAlpha('#000000', 0.74)], [1, withAlpha('#000000', 0.82)]]);
                 cv.card(x, y, cw, ch * 0.45, 0, [[0, withAlpha('#ffffff', 0.09)], [1, withAlpha('#ffffff', 0)]]);
