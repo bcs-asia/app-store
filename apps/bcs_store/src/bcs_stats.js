@@ -8,6 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const net = require('./bcs_net.js');
+const { writeFileDurable } = require('./bcs_fs.js');
 
 const PING_MS = 5 * 60 * 1000;
 
@@ -31,7 +32,9 @@ class Stats {
     _write(n, v) {
         try {
             fs.mkdirSync(this.dir, { recursive: true });
-            fs.writeFileSync(this._file(n), v);
+            // fsync'd: a lost install-id (not written through to flash before an abrupt power-off) regenerates a
+            // fresh one next boot, which would double-count that car in BCS's analytics every time it happens
+            writeFileDurable(this._file(n), v);
         } catch (e) { /* not kept */ }
     }
 

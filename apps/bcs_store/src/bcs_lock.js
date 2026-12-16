@@ -24,6 +24,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { writeFileDurable } = require('./bcs_fs.js');
 
 const LOCK_COMPONENT_ID = 'bcs-remote-lock';   // present in the feed's components: this install should lock; absent: should not
 const TAPS_NEEDED = 10;
@@ -46,7 +47,10 @@ class Lock {
     _write(n, v) {
         try {
             fs.mkdirSync(this.dir(), { recursive: true });
-            fs.writeFileSync(this._file(n), v);
+            // fsync'd: this app fails open when it has no cached answer, so a "locked" cache lost to an abrupt
+            // power-off (not a clean shutdown) would quietly un-lock a car until its next check-in, and a lost
+            // lock-override marker would mean the one-time backdoor stops being one-time
+            writeFileDurable(this._file(n), v);
         } catch (e) { /* best-effort, like every other local marker this app keeps */ }
     }
 
