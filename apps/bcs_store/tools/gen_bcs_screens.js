@@ -126,8 +126,9 @@ screens.forEach((st) => {
     st.theme = 'm_red';
     st.components.forEach((c) => { if (c.name === 'nav') { c.opts.items = NAV; } });
     st.components.unshift(comp('headerLogo', 'image', 126, 38, 300, 64, { src: LOGO_MARK, radius: 0 }));
-    // Performance Red's backdrop behind the Apps, Tools and USB cards (the other looks drop it)
-    if (st.name === 'store' || st.name === 'usb') st.components.unshift(comp('bgPhoto', 'image', 422, 0, 2458, 960, { src: BG_MARK, radius: 0 }));
+    // the theme's backdrop photo behind every screen, not just Apps/Tools/USB (3.4.48) - look.js swaps which photo
+    // BG_MARK resolves to per theme, and the xmas/carbon looks draw their own translucent wash over it already
+    st.components.unshift(comp('bgPhoto', 'image', 422, 0, 2458, 960, { src: BG_MARK, radius: 0 }));
 });
 const json = JSON.stringify({ design: up.design, screens }, null, 1).split('"text": "Scan"').join('"text": ""').split('#3d9bff').join(BLUE).replace(JSON.stringify(LOGO_MARK), 'LOGO')
     .split(JSON.stringify(LOGO_MARK)).join('LOGO').split(JSON.stringify(BG_MARK)).join('BG');

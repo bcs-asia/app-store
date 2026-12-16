@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.4.48
+
+- Changed: the White Christmas card's corner decorations (pine sprig, gift box) now draw BCS's own cropped
+  artwork from the official theme asset sheet, instead of the hand-drawn vector shapes used before.
+- Changed: the theme's backdrop photo now shows behind every screen (Settings, Updates, Sources, Accounts, Wi-Fi,
+  etc.), not only Apps/Tools/USB as before.
+
 ## 3.4.47
 
 - Fixed: 3.4.46 failed to install on real cars. The new src/bcs_fs.js (added for the theme-persistence fix) was

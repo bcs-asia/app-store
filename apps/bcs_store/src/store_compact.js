@@ -39,10 +39,11 @@ function compact(W, H) {
     const CW = R - X;
     const nav = (sel) => el('nav', 'sideNav', M, M + LOGO_H + 8, RAIL, H - 2 * M - LOGO_H - 8, { items: NAV_ITEMS, sel, labelSize: 24 });
     const logo = () => el('headerLogo', 'image', M, M, RAIL, LOGO_H, { src: LOGO, radius: 0 });
-    // Performance Red's backdrop (the M4 GT3 photo) sits behind the Apps, Tools and USB cards; the other looks drop it (store_frame.js)
+    // the theme's backdrop photo sits behind every screen (3.4.48); store_frame.js swaps in the right photo per
+    // theme at render time and drops it only for a look with none
     const photo = () => el('bgPhoto', 'image', M + RAIL, 0, W - M - RAIL, H, { src: BG, radius: 0 });
     const screen = (name, sel, components) => ({ kind: 'gpu', name, theme: 'm_red', bg: 'theme',
-        components: (name === 'store' || name === 'usb' ? [photo()] : []).concat([logo(), nav(sel)], components) });
+        components: [photo(), logo(), nav(sel)].concat(components) });
     // the header row: the title, then the status on its baseline (one right after the title moved right of a longer title)
     const HEAD = M + 64;
     const title = (t, x) => text('title', x === undefined ? X : x, M + 2, 640, 60, t, 50, 'bold');

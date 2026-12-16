@@ -238,6 +238,19 @@ module.exports = {
    "bgArea": "app",
    "components": [
     {
+     "name": "bgPhoto",
+     "rtype": "gpu",
+     "gpu": "image",
+     "x": 422,
+     "y": 0,
+     "w": 2458,
+     "h": 960,
+     "opts": {
+      "src": BG,
+      "radius": 0
+     }
+    },
+    {
      "name": "headerLogo",
      "rtype": "gpu",
      "gpu": "image",
@@ -554,6 +567,19 @@ module.exports = {
    "bgArea": "app",
    "components": [
     {
+     "name": "bgPhoto",
+     "rtype": "gpu",
+     "gpu": "image",
+     "x": 422,
+     "y": 0,
+     "w": 2458,
+     "h": 960,
+     "opts": {
+      "src": BG,
+      "radius": 0
+     }
+    },
+    {
      "name": "headerLogo",
      "rtype": "gpu",
      "gpu": "image",
@@ -709,6 +735,19 @@ module.exports = {
    "bg": "theme",
    "bgArea": "app",
    "components": [
+    {
+     "name": "bgPhoto",
+     "rtype": "gpu",
+     "gpu": "image",
+     "x": 422,
+     "y": 0,
+     "w": 2458,
+     "h": 960,
+     "opts": {
+      "src": BG,
+      "radius": 0
+     }
+    },
     {
      "name": "headerLogo",
      "rtype": "gpu",
@@ -997,6 +1036,19 @@ module.exports = {
    "bgArea": "app",
    "components": [
     {
+     "name": "bgPhoto",
+     "rtype": "gpu",
+     "gpu": "image",
+     "x": 422,
+     "y": 0,
+     "w": 2458,
+     "h": 960,
+     "opts": {
+      "src": BG,
+      "radius": 0
+     }
+    },
+    {
      "name": "headerLogo",
      "rtype": "gpu",
      "gpu": "image",
@@ -1108,6 +1160,19 @@ module.exports = {
    "bg": "theme",
    "bgArea": "app",
    "components": [
+    {
+     "name": "bgPhoto",
+     "rtype": "gpu",
+     "gpu": "image",
+     "x": 422,
+     "y": 0,
+     "w": 2458,
+     "h": 960,
+     "opts": {
+      "src": BG,
+      "radius": 0
+     }
+    },
     {
      "name": "headerLogo",
      "rtype": "gpu",
@@ -1251,6 +1316,19 @@ module.exports = {
    "theme": "m_red",
    "bg": "theme",
    "components": [
+    {
+     "name": "bgPhoto",
+     "rtype": "gpu",
+     "gpu": "image",
+     "x": 422,
+     "y": 0,
+     "w": 2458,
+     "h": 960,
+     "opts": {
+      "src": BG,
+      "radius": 0
+     }
+    },
     {
      "name": "headerLogo",
      "rtype": "gpu",
@@ -1412,6 +1490,19 @@ module.exports = {
    "bg": "theme",
    "components": [
     {
+     "name": "bgPhoto",
+     "rtype": "gpu",
+     "gpu": "image",
+     "x": 422,
+     "y": 0,
+     "w": 2458,
+     "h": 960,
+     "opts": {
+      "src": BG,
+      "radius": 0
+     }
+    },
+    {
      "name": "headerLogo",
      "rtype": "gpu",
      "gpu": "image",
@@ -1509,6 +1600,19 @@ module.exports = {
    "theme": "m_red",
    "bg": "theme",
    "components": [
+    {
+     "name": "bgPhoto",
+     "rtype": "gpu",
+     "gpu": "image",
+     "x": 422,
+     "y": 0,
+     "w": 2458,
+     "h": 960,
+     "opts": {
+      "src": BG,
+      "radius": 0
+     }
+    },
     {
      "name": "headerLogo",
      "rtype": "gpu",
@@ -1686,6 +1790,19 @@ module.exports = {
    "theme": "m_red",
    "bg": "theme",
    "components": [
+    {
+     "name": "bgPhoto",
+     "rtype": "gpu",
+     "gpu": "image",
+     "x": 422,
+     "y": 0,
+     "w": 2458,
+     "h": 960,
+     "opts": {
+      "src": BG,
+      "radius": 0
+     }
+    },
     {
      "name": "headerLogo",
      "rtype": "gpu",
@@ -1884,6 +2001,19 @@ module.exports = {
    "bg": "theme",
    "components": [
     {
+     "name": "bgPhoto",
+     "rtype": "gpu",
+     "gpu": "image",
+     "x": 422,
+     "y": 0,
+     "w": 2458,
+     "h": 960,
+     "opts": {
+      "src": BG,
+      "radius": 0
+     }
+    },
+    {
      "name": "headerLogo",
      "rtype": "gpu",
      "gpu": "image",
@@ -2010,6 +2140,19 @@ module.exports = {
    "theme": "m_red",
    "bg": "theme",
    "components": [
+    {
+     "name": "bgPhoto",
+     "rtype": "gpu",
+     "gpu": "image",
+     "x": 422,
+     "y": 0,
+     "w": 2458,
+     "h": 960,
+     "opts": {
+      "src": BG,
+      "radius": 0
+     }
+    },
     {
      "name": "headerLogo",
      "rtype": "gpu",
@@ -2153,6 +2296,19 @@ module.exports = {
    "bg": "theme",
    "components": [
     {
+     "name": "bgPhoto",
+     "rtype": "gpu",
+     "gpu": "image",
+     "x": 422,
+     "y": 0,
+     "w": 2458,
+     "h": 960,
+     "opts": {
+      "src": BG,
+      "radius": 0
+     }
+    },
+    {
      "name": "headerLogo",
      "rtype": "gpu",
      "gpu": "image",
@@ -2293,6 +2449,19 @@ module.exports = {
    "bg": "theme",
    "components": [
     {
+     "name": "bgPhoto",
+     "rtype": "gpu",
+     "gpu": "image",
+     "x": 422,
+     "y": 0,
+     "w": 2458,
+     "h": 960,
+     "opts": {
+      "src": BG,
+      "radius": 0
+     }
+    },
+    {
      "name": "headerLogo",
      "rtype": "gpu",
      "gpu": "image",
@@ -2418,6 +2587,19 @@ module.exports = {
    "bg": "theme",
    "components": [
     {
+     "name": "bgPhoto",
+     "rtype": "gpu",
+     "gpu": "image",
+     "x": 422,
+     "y": 0,
+     "w": 2458,
+     "h": 960,
+     "opts": {
+      "src": BG,
+      "radius": 0
+     }
+    },
+    {
      "name": "headerLogo",
      "rtype": "gpu",
      "gpu": "image",
@@ -2510,6 +2692,19 @@ module.exports = {
    "theme": "m_red",
    "bg": "theme",
    "components": [
+    {
+     "name": "bgPhoto",
+     "rtype": "gpu",
+     "gpu": "image",
+     "x": 422,
+     "y": 0,
+     "w": 2458,
+     "h": 960,
+     "opts": {
+      "src": BG,
+      "radius": 0
+     }
+    },
     {
      "name": "headerLogo",
      "rtype": "gpu",
@@ -2726,6 +2921,19 @@ module.exports = {
    "bg": "theme",
    "components": [
     {
+     "name": "bgPhoto",
+     "rtype": "gpu",
+     "gpu": "image",
+     "x": 422,
+     "y": 0,
+     "w": 2458,
+     "h": 960,
+     "opts": {
+      "src": BG,
+      "radius": 0
+     }
+    },
+    {
      "name": "headerLogo",
      "rtype": "gpu",
      "gpu": "image",
@@ -2835,6 +3043,19 @@ module.exports = {
    "theme": "m_red",
    "bg": "theme",
    "components": [
+    {
+     "name": "bgPhoto",
+     "rtype": "gpu",
+     "gpu": "image",
+     "x": 422,
+     "y": 0,
+     "w": 2458,
+     "h": 960,
+     "opts": {
+      "src": BG,
+      "radius": 0
+     }
+    },
     {
      "name": "headerLogo",
      "rtype": "gpu",
