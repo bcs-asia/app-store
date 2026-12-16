@@ -1,11 +1,12 @@
-# BCS Store 3.4.46
+# BCS Store 3.4.47
 
-Fixed: a car's chosen theme (Settings > Theme) could silently revert to BCS White Christmas after the car was
-switched off and on again. The setting was written to disk but never flushed to flash, so an abrupt power-off
-(the head unit going off, not a clean shutdown) could lose it and fall back to the old value.
+Fixes a packaging mistake in 3.4.46, which failed to install on real cars: the new src/bcs_fs.js (added for
+3.4.46's theme-persistence fix) was left off the app's module list, so the shipped package didn't actually
+contain it and crashed on load.
 
-The same fix (write, then flush to flash before returning) now covers every small state file the Store keeps
-that matters if lost: the theme choice, the activation record, the remote-lock cache and its one-time override
-marker, and the per-install analytics id.
+3.4.46's actual fix still applies here: a car's chosen theme no longer reverts to BCS White Christmas after the
+car is switched off and on again, along with the same durability fix for the activation record, the remote-lock
+cache and its one-time override marker, and the per-install analytics id.
 
-No visual changes in this release.
+Added a build-time check (tools/test_modules.js) that fails the build if a file like this is ever left out of
+packaging again.
