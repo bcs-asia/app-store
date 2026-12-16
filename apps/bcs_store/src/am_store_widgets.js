@@ -23,16 +23,16 @@ const mid = (cv, s, x, cy, size, c, opts) => cv.text(String(s), x, cy + size * 0
 const lines = (s) => String(s || '').split('\n').map((l) => l.split(',').map((x) => x.trim())).filter((l) => l[0]);
 const pair = (s, d) => { const p = String(s || '').split(',').map((x) => x.trim()).filter(Boolean); return p.length >= 2 ? p : d; };
 const tapped = (o, id, part) => { o.tapN = (o.tapN || 0) + 1; o.tap = { id, part, n: o.tapN }; };
-/** The xmas card's corner pine sprig and gift box: BCS's own artwork (bcs_xmas_assets.js, cropped from their
- *  asset-sheet mockup), drawn as pictures rather than hand-drawn vector shapes. h: the drawn height in px; w is
- *  worked out from the picture's own aspect ratio so it isn't stretched. */
-const pineSprig = (cv, x, y, h) => {
-    const img = W.picture(XMAS_ASSET.PINE);
-    if (img) cv.image(img, x, y, h * (img.w / img.h), h, 0);
-};
-const giftBox = (cv, x, y, h) => {
-    const img = W.picture(XMAS_ASSET.GIFT);
-    if (img) cv.image(img, x, y, h * (img.w / img.h), h, 0);
+/** The xmas card's corner/edge decorations (pine sprig, gift box, string lights, icicles): BCS's own artwork
+ *  (bcs_xmas_assets.js, cropped from their asset-sheet mockup), drawn as pictures rather than hand-drawn vector
+ *  shapes. h: the drawn height in px; w is worked out from the picture's own aspect ratio so it isn't stretched.
+ *  Returns the drawn width (0 if the picture isn't ready yet), so a caller can position something next to it. */
+const xmasImage = (cv, key, x, y, h) => {
+    const img = W.picture(XMAS_ASSET[key]);
+    if (!img) return 0;
+    const w = h * (img.w / img.h);
+    cv.image(img, x, y, w, h, 0);
+    return w;
 };
 const BADGE = { installed: () => [GREEN, 'check'], update: () => [look.get().accent, 'arrowDown'], queued: () => [AMBER, 'clock'] };
 
@@ -242,15 +242,23 @@ function appGrid(cv, t, b, o) {
             const card = cardBox(b, g, first + i), { x, y, w: cw, h: ch } = card, L = cardLayout(card, a);
             const LK = look.get(), sport = LK.sport, lux = !!LK.lux, AC = LK.accent;
             if (LK.id === 'xmas' && !a.thumb) {
-                // a frosted card that fades out toward the bottom (like the sport card's), so the snowy backdrop shows through
-                cv.card(x,y,cw,ch,0,[[0,withAlpha('#f6fbff',0.82)],[0.55,withAlpha('#eef5fb',0.5)],[1,withAlpha('#e3edf7',0.16)]]);
+                // a frosted card that fades out toward the bottom (like the sport card's), see-through enough that
+                // the snowy backdrop (now that it actually decodes, 3.4.49) reads clearly through it
+                cv.card(x,y,cw,ch,0,[[0,withAlpha('#f6fbff',0.58)],[0.55,withAlpha('#eef5fb',0.32)],[1,withAlpha('#e3edf7',0.08)]]);
                 cv.strokeRoundRect(x+1,y+1,cw-2,ch-2,0,2,'#ffffff');
-                cv.fillRect(x+3,y+3,cw-6,3,'#d4b36a');
-                for(let j=0;j<9;j++){const px=x+12+(cw-24)*j/8; cv.circle(px,y+9,4,withAlpha('#fff4cb',0.55)); cv.circle(px,y+9,2,'#fff9e5');}
-                const pineH = Math.min(42, ch*0.22), giftH = Math.min(46, ch*0.22);
-                pineSprig(cv, x+2, y+4, pineH);
+                // the sheet's own string-lights strand repeated along the whole top edge (not stretched - it would
+                // distort - and not a single copy, which the corner's pine sprig would just cover), not hand-drawn
+                // bulbs. Drawn before the pine, so the pine sits over the strand like a branch it drapes behind.
+                const lightsH = Math.min(22, ch*0.1), lightsImg = W.picture(XMAS_ASSET.LIGHTS);
+                if (lightsImg) {
+                    const lightsW = lightsH * (lightsImg.w/lightsImg.h);
+                    for (let lx = x+4; lx < x+cw-4; lx += lightsW - 6) xmasImage(cv, 'LIGHTS', lx, y+3, lightsH);
+                }
+                const pineH = Math.min(42, ch*0.22), giftH = Math.min(46, ch*0.22), iceH = Math.min(30, ch*0.16);
+                xmasImage(cv, 'PINE', x+2, y+4, pineH);
+                xmasImage(cv, 'ICICLES', x+2, y+ch-iceH, iceH);               // bottom-left: no corner was bare before
                 const giftImg = W.picture(XMAS_ASSET.GIFT), giftW = giftImg ? giftH*(giftImg.w/giftImg.h) : giftH;
-                giftBox(cv, x+cw-giftW-10, y+ch-giftH-8, giftH);
+                xmasImage(cv, 'GIFT', x+cw-giftW-10, y+ch-giftH-8, giftH);
             } else if (lux) {           // a carbon card: dark glass over the backdrop, a thin gold frame and a gold line under it
                 cv.card(x, y, cw, ch, 0, [[0, withAlpha('#000000', 0.74)], [1, withAlpha('#000000', 0.82)]]);
                 cv.card(x, y, cw, ch * 0.45, 0, [[0, withAlpha('#ffffff', 0.09)], [1, withAlpha('#ffffff', 0)]]);

@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.4.50
+
+- Fixed: the Christmas card's gift box decoration showed a cropped-looking sliver of the neighbouring blue gift
+  box on its sheet - re-cropped tightly, no bleed.
+- Fixed: the string lights across the card's top edge were hand-drawn dots, not BCS's own artwork - replaced with
+  the asset sheet's actual string-lights strand, repeated across the whole top edge instead of a single small copy
+  (which the corner's pine sprig was fully covering before).
+- Changed: the bottom-left corner, which had no winter decoration at all, now has the sheet's own icicles.
+- Changed: the card is noticeably more see-through, so the backdrop (now actually rendering since 3.4.49) reads
+  clearly behind it instead of mostly covering it.
+
 ## 3.4.49
 
 - Fixed: the White Christmas backdrop photo (the BMW M4 in the snow) never actually appeared behind the cards or
