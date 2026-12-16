@@ -1,9 +1,11 @@
-# BCS Store 3.4.49
+# BCS Store 3.4.50
 
-Fixes the White Christmas backdrop photo (the BMW M4 in the snow): it never actually appeared behind the app
-cards or in the Settings > Theme preview, on any version so far including 3.4.48. It was stored as a JPEG, and
-this app's only image decoder only reads PNG - every other embedded picture in the app was already PNG, this one
-was missed. Re-encoded it as a PNG (the same format already used for the other two backdrops), so it now actually
-renders, on every screen, as intended in 3.4.48.
+Four fixes to the White Christmas card decorations, straight from real-car feedback:
 
-No other change - the real artwork decorations and the every-screen backdrop from 3.4.48 are otherwise unchanged.
+- The gift box decoration showed a cropped-looking sliver of the neighbouring blue gift box from the sheet -
+  re-cropped tightly, no bleed.
+- The string lights along the card's top edge were hand-drawn dots, not BCS's own artwork - replaced with the
+  asset sheet's actual string-lights strand, repeated across the whole top edge (a single copy was fully covered
+  by the corner's pine sprig before).
+- The bottom-left corner had no winter decoration at all - added the sheet's own icicles there.
+- The card is noticeably more see-through, so the snowy backdrop (fixed in 3.4.49) actually reads behind it.
