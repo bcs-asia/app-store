@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "bcs_store",
-  "version": "3.4.47",
+  "version": "3.4.48",
   "tree": "package",
   "modules": [
     "src/store.js",
@@ -32,6 +32,7 @@
     "src/am_elements.js",
     "src/am_widgets.js",
     "src/am_store_widgets.js",
+    "src/bcs_xmas_assets.js",
     "src/kit_record.js",
     "src/kit_canvas.js",
     "src/i18n.js",

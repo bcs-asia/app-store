@@ -1,12 +1,11 @@
-# BCS Store 3.4.47
+# BCS Store 3.4.48
 
-Fixes a packaging mistake in 3.4.46, which failed to install on real cars: the new src/bcs_fs.js (added for
-3.4.46's theme-persistence fix) was left off the app's module list, so the shipped package didn't actually
-contain it and crashed on load.
+White Christmas theme, two requested changes:
 
-3.4.46's actual fix still applies here: a car's chosen theme no longer reverts to BCS White Christmas after the
-car is switched off and on again, along with the same durability fix for the activation record, the remote-lock
-cache and its one-time override marker, and the per-install analytics id.
+- The theme card's corner decorations (pine sprig, gift box) now draw BCS's own cropped artwork from the official
+  theme asset sheet, in place of the hand-drawn shapes used before.
+- The theme's backdrop photo now shows behind every screen (Settings, Updates, Sources, Accounts, Wi-Fi, and the
+  rest), not only Apps/Tools/USB as before.
 
-Added a build-time check (tools/test_modules.js) that fails the build if a file like this is ever left out of
-packaging again.
+No change to the theme-persistence fix shipped in 3.4.46/3.4.47 - a car's chosen theme still survives a power
+cycle correctly.
