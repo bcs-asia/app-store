@@ -781,28 +781,11 @@ function run() {
         const youtubeAdds = addedAll.filter((x) => x.type === 'https' && /bcs-asia\/bcs-apps/.test(x.url || ''));
         const feedAdds = addedAll.filter((x) => x.type === 'https' && !/bcs-asia\/bcs-apps/.test(x.url || ''));
         const added = addedAll.filter((x) => x.type !== 'https');
-        // 3.4.42: BCS NAV's catalog is no longer added to any car (_gateNavSource)
-        eq(youtubeAdds.length, HMI === 'ID8' ? 0 : 1, 'BCS YouTube\'s id7 catalog URL is added once, only for an ID7 car');
+        // 3.4.45: BCS NAV's catalog is public again (same https add as BCS YouTube's, ID7 only)
+        eq(youtubeAdds.length, HMI === 'ID8' ? 0 : 2, 'BCS YouTube\'s and BCS NAV\'s id7 catalog URLs are each added once, only for an ID7 car');
         if (HMI !== 'ID8') {
-            eq(youtubeAdds[0].url, 'https://github.com/bcs-asia/bcs-apps/releases/download/id7/catalog.json', 'the id7 release asset, not a generic releases channel');
-        }
-        eq(addedAll.some((x) => /releases\/download\/nav\//.test(x.url || '')), false, 'BCS NAV\'s catalog is never added');
-        {
-            // 3.4.42: BCS NAV's catalog stays only where BCS NAV is installed; elsewhere it is removed, once
-            const navUrl = 'https://github.com/bcs-asia/bcs-apps/releases/download/nav/catalog.json';
-            const n0 = sent.length, attemptedWas = app._bcsSourceAttempted;
-            app._bcsSourceAttempted = Object.create(null);
-            const kept = { busy: false, unit: { hmi: 'ID7' }, sources: [{ id: 'nav1', type: 'https', label: navUrl }], components: [{ id: 'bcs_nav', source: 'nav1', installed: '1.0.0' }] };
-            eq(app._gateNavSource(kept), false, 'BCS NAV installed: its source kept (updates keep coming)');
-            const fresh = { busy: false, unit: { hmi: 'ID7' }, sources: [{ id: 'nav1', type: 'https', label: navUrl }], components: [{ id: 'bcs_nav', source: 'nav1' }] };
-            eq(app._gateNavSource(fresh), true, 'not installed: removed');
-            eq(app._gateNavSource(fresh), false, 'once');
-            eq(sent.slice(n0).map(secretless), [{ op: 'source-remove', id: 'nav1' }], 'one source-remove');
-            app._bcsSourceAttempted = Object.create(null);
-            const going = { busy: false, sources: [{ id: 'nav2', type: 'https', label: navUrl }], components: [{ id: 'bcs-nav-map', source: 'nav2', nextStart: 'install' }] };
-            eq(app._gateNavSource(going), false, 'being installed: kept');
-            sent.splice(n0);
-            app._bcsSourceAttempted = attemptedWas;
+            eq(youtubeAdds.map((x) => x.url).sort(), ['https://github.com/bcs-asia/bcs-apps/releases/download/id7/catalog.json',
+                'https://github.com/bcs-asia/bcs-apps/releases/download/nav/catalog.json'].sort(), 'the id7 and nav release assets, not a generic releases channel');
         }
         // the BCS feed: one https source, its address carrying the install id and the versions, added once
         eq(feedAdds.length, 1, 'the BCS feed is added once');
