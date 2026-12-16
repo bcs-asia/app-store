@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.4.49
+
+- Fixed: the White Christmas backdrop photo (the BMW M4 in the snow) never actually appeared behind the cards or
+  in the Settings > Theme preview, on any version, including 3.4.48 - it was stored as a JPEG, and this app's only
+  image decoder only reads PNG (every other embedded picture in the app already was). Re-encoded it as a PNG (same
+  format already used for the other two backdrops), so it now actually renders. No code changes needed elsewhere.
+
 ## 3.4.48
 
 - Changed: the White Christmas card's corner decorations (pine sprig, gift box) now draw BCS's own cropped
