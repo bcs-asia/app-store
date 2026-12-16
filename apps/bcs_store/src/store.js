@@ -76,6 +76,7 @@ const { Lock } = require('./bcs_lock.js');
 const takeover = require('./bcs_takeover.js');
 const activation = require('./bcs_activation.js');
 const customBg = require('./bcs_custom_bg.js');
+const { writeFileDurable } = require('./bcs_fs.js');
 const { STATS_URL, FEED_URL, FEED_ENABLED } = require('./bcs_config.js');
 const FEED_ON = !!FEED_ENABLED || process.env.BCS_FEED_TEST === '1';
 /* The loop breaker: more than LOOP_MAX of the same one of these messages (same operation, same target) to the updater within LOOP_MS stops
@@ -990,7 +991,9 @@ class Store extends OnlineApp {
                 this._look = act.id;
                 try {
                     fs.mkdirSync(DATA_DIR, { recursive: true });
-                    fs.writeFileSync(LOOK_FILE, act.id);
+                    // fsync'd, not a plain write: without it this can look saved for the rest of the drive and
+                    // then revert to the old look the next time the car starts, if the write never reached flash
+                    writeFileDurable(LOOK_FILE, act.id);
                 } catch (e) {
                     logger.warn(`look not kept: ${e.message}`);
                 }
@@ -1698,7 +1701,7 @@ class Store extends OnlineApp {
         } catch (e) { /* none yet */ }
         try {
             fs.mkdirSync(this._dataDir || DATA_DIR, { recursive: true });
-            fs.writeFileSync(this._swapFile(), url);
+            writeFileDurable(this._swapFile(), url);
             return fs.readFileSync(this._swapFile(), 'utf8').trim() === url;
         } catch (e) { return false; }
     }
