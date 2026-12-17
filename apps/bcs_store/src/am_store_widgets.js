@@ -241,11 +241,14 @@ function appGrid(cv, t, b, o) {
         g.all.slice(first, g.end * g.cols).forEach((a, i) => {
             const card = cardBox(b, g, first + i), { x, y, w: cw, h: ch } = card, L = cardLayout(card, a);
             const LK = look.get(), sport = LK.sport, lux = !!LK.lux, AC = LK.accent;
+            // 3.4.51: every card gets a rounded corner now, not just the "soft"/lux ones - a flat sharp corner on
+            // every other look was reported hard to tell apart from a plain rectangle at a glance
+            const CR = Math.round(Math.min(24, ch * 0.1));
             if (LK.id === 'xmas' && !a.thumb) {
                 // a frosted card that fades out toward the bottom (like the sport card's), see-through enough that
                 // the snowy backdrop (now that it actually decodes, 3.4.49) reads clearly through it
-                cv.card(x,y,cw,ch,0,[[0,withAlpha('#f6fbff',0.58)],[0.55,withAlpha('#eef5fb',0.32)],[1,withAlpha('#e3edf7',0.08)]]);
-                cv.strokeRoundRect(x+1,y+1,cw-2,ch-2,0,2,'#ffffff');
+                cv.card(x,y,cw,ch,CR,[[0,withAlpha('#f6fbff',0.58)],[0.55,withAlpha('#eef5fb',0.32)],[1,withAlpha('#e3edf7',0.08)]]);
+                cv.strokeRoundRect(x+1,y+1,cw-2,ch-2,CR,2,'#ffffff');
                 // the sheet's own string-lights strand repeated along the whole top edge (not stretched - it would
                 // distort - and not a single copy, which the corner's pine sprig would just cover), not hand-drawn
                 // bulbs. Drawn before the pine, so the pine sits over the strand like a branch it drapes behind.
@@ -260,13 +263,13 @@ function appGrid(cv, t, b, o) {
                 const giftImg = W.picture(XMAS_ASSET.GIFT), giftW = giftImg ? giftH*(giftImg.w/giftImg.h) : giftH;
                 xmasImage(cv, 'GIFT', x+cw-giftW-10, y+ch-giftH-8, giftH);
             } else if (lux) {           // a carbon card: dark glass over the backdrop, a thin gold frame and a gold line under it
-                cv.card(x, y, cw, ch, 0, [[0, withAlpha('#000000', 0.74)], [1, withAlpha('#000000', 0.82)]]);
-                cv.card(x, y, cw, ch * 0.45, 0, [[0, withAlpha('#ffffff', 0.09)], [1, withAlpha('#ffffff', 0)]]);
-                cv.strokeRoundRect(x + 1, y + 1, cw - 2, ch - 2, 0, 2, withAlpha(AC, 0.85));
+                cv.card(x, y, cw, ch, CR, [[0, withAlpha('#000000', 0.74)], [1, withAlpha('#000000', 0.82)]]);
+                cv.card(x, y, cw, ch * 0.45, CR, [[0, withAlpha('#ffffff', 0.09)], [1, withAlpha('#ffffff', 0)]]);
+                cv.strokeRoundRect(x + 1, y + 1, cw - 2, ch - 2, CR, 2, withAlpha(AC, 0.85));
                 cv.fillRect(x + cw * 0.04, y + ch - 3, cw * 0.62, 2, withAlpha(AC, 0.9));
-            } else if (sport) {  // a sport card: square, see-through and fading to the bottom, a red flag in the corner and a red line under it
-                cv.card(x, y, cw, ch, 0, [[0, withAlpha('#141414', 0.82)], [0.55, withAlpha('#0c0c0c', 0.62)], [1, withAlpha('#0a0a0a', 0.3)]]);
-                cv.strokeRoundRect(x + 1, y + 1, cw - 2, ch - 2, 0, 2, withAlpha('#ffffff', 0.13));
+            } else if (sport) {  // a sport card: see-through and fading to the bottom, a red flag in the corner and a red line under it
+                cv.card(x, y, cw, ch, CR, [[0, withAlpha('#141414', 0.82)], [0.55, withAlpha('#0c0c0c', 0.62)], [1, withAlpha('#0a0a0a', 0.3)]]);
+                cv.strokeRoundRect(x + 1, y + 1, cw - 2, ch - 2, CR, 2, withAlpha('#ffffff', 0.13));
                 const fl = Math.round(Math.min(40, ch * 0.16));
                 cv.quad([[x, y], [x + fl, y], [x, y + fl], [x, y]], '#e4002b');
                 [[0, 0.95], [0.22, 0.75], [0.44, 0.5], [0.66, 0.28], [0.84, 0.12]].forEach(([k0_, al], j, arr) => {
@@ -274,22 +277,22 @@ function appGrid(cv, t, b, o) {
                     cv.fillRect(x + cw * k0_, y + ch - 4, cw * (x1 - k0_), 4, withAlpha('#e4002b', al));
                 });
             } else {             // a soft card: no side bar, a light top edge and a thin border
-                cv.card(x, y, cw, ch, 24, [[0, '#14405f'], [1, '#07192b']]);
-                cv.card(x, y, cw, ch * 0.5, 24, [[0, withAlpha('#ffffff', 0.08)], [1, withAlpha('#ffffff', 0)]]);
-                cv.strokeRoundRect(x + 1, y + 1, cw - 2, ch - 2, 24, 2, withAlpha('#5fb8ee', 0.4));
+                cv.card(x, y, cw, ch, CR, [[0, '#14405f'], [1, '#07192b']]);
+                cv.card(x, y, cw, ch * 0.5, CR, [[0, withAlpha('#ffffff', 0.08)], [1, withAlpha('#ffffff', 0)]]);
+                cv.strokeRoundRect(x + 1, y + 1, cw - 2, ch - 2, CR, 2, withAlpha('#5fb8ee', 0.4));
             }
             if (a.thumb) {       // Settings > Theme: the look's miniature, its name and what a tap does
                 const pad = Math.round(Math.min(18, cw * 0.02)), th = Math.round(ch * 0.64), acc = look.LOOKS[a.thumb] ? look.LOOKS[a.thumb].accent : '#00bfff';
                 themeThumb(cv, a.thumb, x + pad, y + pad, cw - 2 * pad, th);
                 cv.strokeRoundRect(x + pad, y + pad, cw - 2 * pad, th, 0, 1, withAlpha('#ffffff', 0.25));
-                if (a.selected) cv.strokeRoundRect(x, y, cw, ch, sport ? 0 : 24, 4, acc);
+                if (a.selected) cv.strokeRoundRect(x, y, cw, ch, CR, 4, acc);
                 const ns2 = Math.round(Math.max(20, Math.min(40, ch * 0.075))), ss3 = Math.round(Math.max(15, ns2 * 0.62)), by = y + pad + th + ns2 * 1.35;
                 cv.text(String(a.title || ''), x + pad + 6, by, ns2, '#ffffff', { font: 'bold' });
                 cv.text(W.fit(cv, String(a.sub || ''), cw - 2 * pad - 12, ss3), x + pad + 6, by + ss3 * 1.5, ss3, withAlpha('#ffffff', 0.62));
                 const cs = Math.round(ss3 * 1.05), label = String(a.state || ''), cw2 = cv.textWidth(label, cs, { font: 'bold' }) + cs * 1.8, ch2 = cs * 2.1;
                 const cx0 = x + cw - pad - cw2, cy0 = y + ch - pad - ch2;
-                if (a.selected) cv.roundRect(cx0, cy0, cw2, ch2, sport ? 0 : ch2 / 2, acc);
-                else cv.strokeRoundRect(cx0, cy0, cw2, ch2, sport ? 0 : ch2 / 2, 2, acc);
+                if (a.selected) cv.roundRect(cx0, cy0, cw2, ch2, ch2 / 2, acc);
+                else cv.strokeRoundRect(cx0, cy0, cw2, ch2, ch2 / 2, 2, acc);
                 cv.text(label, cx0 + cw2 / 2, cy0 + ch2 / 2 + cs * 0.36, cs, a.selected ? '#ffffff' : acc, { align: 'center', font: 'bold' });
                 return;
             }
@@ -434,20 +437,30 @@ function sideNav(cv, t, b, o) {
             } else {
                 cv.circle(cx, cy, d / 2, withAlpha('#ffffff', 0.10));
             }
+        } else if (on && LK.id === 'xmas') {   // 3.4.51: the open tab was reusing Luxury Carbon's gold bar + light
+            // band (xmas is `lux` too) - plain and indistinguishable from Carbon next to the snowy backdrop. Its own
+            // treatment instead: a blue base, a soft white glow around the icon, and a snowflake accent
+            const y0 = y + 3, y1 = y + ih - 3;
+            cv.circle(cx, cy, d / 2 + 10, withAlpha('#ffffff', 0.28));
+            cv.card(b.x, y0, b.w - 1.5, y1 - y0, 0, [[0, withAlpha('#2f6fb8', 0.55)], [1, withAlpha('#1c4a82', 0.28)]]);
+            cv.fillRect(b.x, y0, 5, y1 - y0, '#dcefff');
+            const sImg = W.picture(XMAS_ASSET.SNOWFLAKE);
+            if (sImg) { const sh = Math.min(26, ih * 0.22), sw = sh * (sImg.w / sImg.h); cv.image(sImg, b.x + b.w - sw - 10, y0 + 6, sw, sh, 0); }
         } else if (on && lux) {   // the open tab: a gold bar on the left and a soft light band
             const y0 = y + 3, y1 = y + ih - 3;
             cv.card(b.x, y0, b.w - 1.5, y1 - y0, 0, [[0, withAlpha('#ffffff', 0.14)], [1, withAlpha('#ffffff', 0)]]);
             cv.fillRect(b.x, y0, 5, y1 - y0, AC);
-            if (LK.id === 'xmas') cv.strokeRoundRect(b.x+3,y0+2,b.w-8,y1-y0-4,0,2,'#dcefff');
         } else if (on) {     // the open tab: a flat red band across the menu, fading out to the right
             const y0 = y + 3, y1 = y + ih - 3;
             cv.card(b.x, y0, b.w - 1.5, y1 - y0, 0, [[0, '#e4002b'], [1, withAlpha('#e4002b', 0.62)]]);
             cv.fillRect(b.x, y0, 5, y1 - y0, '#ffffff');
         }
         const g = Math.round(d * (sport ? 0.62 : 0.54)), mx = cx;
-        vicon(cv, it.vicon, mx - g / 2, cy - g / 2, g, sport ? (on ? (lux ? AC : '#ffffff') : '#c9c9c9') : (on ? '#06121c' : t.text));
+        // xmas's selected tab is its own blue-and-white treatment (3.4.51), not the gold of lux/carbon
+        const xmasOn = on && LK.id === 'xmas';
+        vicon(cv, it.vicon, mx - g / 2, cy - g / 2, g, sport ? (on ? (xmasOn ? '#ffffff' : lux ? AC : '#ffffff') : '#c9c9c9') : (on ? '#06121c' : t.text));
         const room = b.w - (sport ? 24 : 16), ts = W.shrink(cv, String(it.label), room, ls, 'bold', 0.6);
-        cv.text(W.fit(cv, String(it.label), room, ts, 'bold'), mx, sport ? base : top + d + ts * 1.05, ts, on ? (lux ? AC : '#ffffff') : sport ? '#9a9a9a' : t.dim, { align: 'center', font: 'bold' });
+        cv.text(W.fit(cv, String(it.label), room, ts, 'bold'), mx, sport ? base : top + d + ts * 1.05, ts, on ? (xmasOn ? '#ffffff' : lux ? AC : '#ffffff') : sport ? '#9a9a9a' : t.dim, { align: 'center', font: 'bold' });
         if (it.badge && String(it.badge) !== '0') {
             const rr = Math.max(14, Math.round(d * 0.26)), bx = mx + d * 0.42, by = cy - d * 0.42;
             if (sport) {
@@ -462,12 +475,16 @@ function sideNav(cv, t, b, o) {
 
 // ---- button with a vector icon -------------------------------------------------------------------------------
 function vbutton(cv, t, b, o) {
-    const c = C(t, o.color, look.get().accent), s = o.size || Math.round(b.h * 0.34), is = Math.round(b.h * 0.4), r = Math.min(18, b.h / 2);
+    // 3.4.51: a bigger corner radius everywhere (was capped at 18px, barely rounded at this button's usual size and
+    // reported as looking square) - Search, All apps/Installed and the round icon buttons alike. Capped at 28, not a
+    // full pill (b.h/2), because a full pill ate too much of the text's room and started truncating longer-language
+    // button labels (caught by tools/test_fit.js)
+    const c = C(t, o.color, look.get().accent), s = o.size || Math.round(b.h * 0.34), is = Math.round(b.h * 0.4), r = Math.min(28, b.h / 2);
     const off = o.disabled;
-    if (o.style === 'round' && look.get().sport) {   // Performance Red: an icon in a square frame
+    if (o.style === 'round' && look.get().sport) {   // Performance Red: an icon button, now pill-shaped like the rest
         const g = Math.min(b.w, b.h) * 0.5;
-        cv.roundRect(b.x, b.y, b.w, b.h, 0, withAlpha('#000000', 0.35));
-        cv.strokeRoundRect(b.x, b.y, b.w, b.h, 0, 2, withAlpha('#ffffff', 0.45));
+        cv.roundRect(b.x, b.y, b.w, b.h, r, withAlpha('#000000', 0.35));
+        cv.strokeRoundRect(b.x, b.y, b.w, b.h, r, 2, withAlpha('#ffffff', 0.45));
         vicon(cv, o.vicon, b.x + (b.w - g) / 2, b.y + (b.h - g) / 2, g, off ? t.dim : '#ffffff');
         return;
     }

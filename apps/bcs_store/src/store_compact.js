@@ -281,6 +281,10 @@ function compact(W, H) {
     const news = screen('news', 4, [
         title('', X),
         el('newsPhoto', 'image', X, GRID_Y, NW, NH, { src: '', radius: 0 }),
+        // 3.4.51: a panel behind the text column - since 3.4.48 put the theme's backdrop photo behind every screen,
+        // this text (previously over a plain background) had nothing between it and a busy photo and was reported
+        // unreadable, worst on Performance Red's red-toned image
+        el('newsScrim', 'card', nx - 24, GRID_Y - 16, R - (nx - 24), (BY - 16) - (GRID_Y - 16), { radius: 20 }),
         text('newsNew', nx, GRID_Y, nw, 40, '', 28, 'bold', BLUE),
         text('newsDate', nx, GRID_Y + 36, nw, 34, '', 24, 'label', DIM),
         text('newsTitle', nx, GRID_Y + 74, nw, 104, '', 36, 'bold', TEXT, { wrap: true }),
