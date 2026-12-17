@@ -1685,6 +1685,18 @@ module.exports = {
      }
     },
     {
+     "name": "newsScrim",
+     "rtype": "gpu",
+     "gpu": "card",
+     "x": 1474,
+     "y": 276,
+     "w": 1382,
+     "h": 452,
+     "opts": {
+      "radius": 20
+     }
+    },
+    {
      "name": "newsNew",
      "rtype": "gpu",
      "gpu": "text",

@@ -107,6 +107,9 @@ const nstat = find(news, 'status');
 nstat.x = 2310; nstat.y = 764; nstat.w = 190; nstat.h = 56;
 news.components.push(
     comp('newsPhoto', 'image', 480, 292, 974, 548, { src: '', radius: 0 }),
+    // 3.4.51: a panel behind the text column, mirroring store_compact.js's iDrive 7 news screen - since 3.4.48 put
+    // the theme's backdrop photo behind every screen, this text had nothing behind it and was reported unreadable
+    comp('newsScrim', 'card', 1474, 276, 2856 - 1474, 728 - 276, { radius: 20 }),
     comp('newsNew', 'text', 1498, 292, 1342, 56, { text: '', size: 42, font: 'bold', align: 'left', color: '#e4002b' }),
     comp('newsDate', 'text', 1498, 352, 1342, 48, { text: '', size: 34, font: 'label', align: 'left', color: 'dim' }),
     comp('newsTitle', 'text', 1498, 412, 1342, 120, { text: '', size: 52, font: 'bold', align: 'left', color: 'text', wrap: true }),

@@ -12,10 +12,15 @@
  */
 const kit = require('./kit_record.js');
 const RED = '#e4002b';
+// 3.4.51: dropped `sharp: true` from all three - it forced kit_record.js's recorder to flatten every rounded-rect
+// and image radius to 0 for whichever look is active, no matter what radius a draw call asked for. That made every
+// card, header button and corner (Search, All apps/Installed, Install now, app cards, the Christmas card itself)
+// render perfectly square in every theme, which is what was reported as "two boxes" rather than rounded. `sport`
+// (the square-vs-round layout choices, e.g. Performance Red's corner flag) is unrelated and stays as it was.
 const LOOKS = {
-    xmas: { id: 'xmas', name: 'BCS White Christmas', theme: 'm_xmas', accent: '#e8c25a', sport: true, sharp: true, lux: true, photo: 'xmas' },
-    carbon: { id: 'carbon', name: 'Luxury Carbon', theme: 'm_carbon', accent: '#d4b36a', sport: true, sharp: true, lux: true, photo: 'carbon' },
-    red: { id: 'red', name: 'Performance Red', theme: 'm_red', accent: RED, sport: true, sharp: true, photo: 'red' }
+    xmas: { id: 'xmas', name: 'BCS White Christmas', theme: 'm_xmas', accent: '#e8c25a', sport: true, lux: true, photo: 'xmas' },
+    carbon: { id: 'carbon', name: 'Luxury Carbon', theme: 'm_carbon', accent: '#d4b36a', sport: true, lux: true, photo: 'carbon' },
+    red: { id: 'red', name: 'Performance Red', theme: 'm_red', accent: RED, sport: true, photo: 'red' }
 };
 const ORDER = ['xmas', 'red', 'carbon'];
 const DEFAULT = 'xmas';        // a car that chose BCS Blue before 3.4.25 has no such look now and gets this one
