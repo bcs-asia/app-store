@@ -188,12 +188,12 @@ const BCS_SOURCES = [
 // is one more the updater reads at each check, and a car that adds a dozen at once is slow
 const CORE_SOURCES = 15;
 const MORE_BATCH = 3;
-const PAGE_MS = process.env.BCS_PAGE_MS !== undefined ? Number(process.env.BCS_PAGE_MS) || 0 : 650;      // the ring turns this long before the next tiles show (the env is for tests only)
-const OPEN_CHECK_MS = process.env.BCS_OPEN_CHECK_MS !== undefined ? Number(process.env.BCS_OPEN_CHECK_MS) : 1500;   // the look at the sources waits for the first drawn page
-const AUTO_MS = process.env.BCS_AUTO_MS !== undefined ? Number(process.env.BCS_AUTO_MS) : 3000;                 // the slow background loading: one step each
-const AUTO_SOURCE_MS = process.env.BCS_AUTO_MS !== undefined ? Number(process.env.BCS_AUTO_MS) : 8000;          // ... a source gets longer
-const AUTO_IDLE_MS = process.env.BCS_AUTO_MS !== undefined ? 0 : 5000;                                        // ... after the last touch
-const SPIN_MS = 120;            // the spinner turns this often while sources load
+const PAGE_MS = process.env.BCS_PAGE_MS !== undefined ? Number(process.env.BCS_PAGE_MS) || 0 : 150;      // the ring shows this long before the next tiles do (3.4.52: was 650; the env is for tests only)
+const OPEN_CHECK_MS = process.env.BCS_OPEN_CHECK_MS !== undefined ? Number(process.env.BCS_OPEN_CHECK_MS) : 3000;   // the look at the sources waits for the first drawn page and its pictures
+const OPEN_CHECK_EVERY_MS = 10 * 60 * 1000;     // opening the Store again sooner than this asks for no new check (Check for updates always does)
+// the updater reports each source it reads: at most one redraw this often for those (the env is for tests only)
+const STATE_MS = process.env.BCS_STATE_MS !== undefined ? Number(process.env.BCS_STATE_MS) : 200;
+const SPIN_MS = 200;            // the spinner turns this often while sources load
 const SPIN_STEP = 45;           // degrees per turn
 const MORE_SHOW_MS = 2500;      // it keeps turning this long after the last source was asked for (the updater reads it then)
 /* The updater writes the privileged secret, and while the phone page is on
@@ -412,12 +412,15 @@ class Store extends OnlineApp {
         this._st = null;
         this._stRaw = null;
         this._connected = false;
+        this._stateMs = STATE_MS;
+        this._stateTimer = null;        // a state waiting to be drawn (_renderState)
+        this._stateAt = 0;
+        this._openCheckedAt = 0;        // when opening the Store last asked for a check of the sources
         this._bcsSourceAttempted = Object.create(null);
         this._moreBudget = 0;
         this._moreUntil = 0;
         this._spin = 0;
         this._query = '';                             // the search typed on the Apps / Tools pages (store_ui.js m.query)
-        this._autoTimer = null;                       // the slow background loading of the next tiles and sources (_autoStep)
         this._limit = { app: PAGE, tool: PAGE };      // tiles of each list shown (store_ui.js PAGE, more at each scroll to the end)
         this._pageLoading = false;
         this._pageTimer = null;
@@ -434,7 +437,7 @@ class Store extends OnlineApp {
             this._ensureBcsSources(st);
             this._tokenAdded(st);
             this._reprobe();
-            this._render();
+            this._renderState();
         });
         this._client.on('probe', (answer) => this._probed(answer));
         this._client.on('down', () => {
@@ -974,7 +977,6 @@ class Store extends OnlineApp {
 
     /* A press on the drawn screens (src/store_ui.js acts). */
     _act(act) {
-        this._drawn.lastTouchAt = Date.now();
         logger.info(`press ${act.do}${act.id ? ` ${act.id}` : ''}`);
         switch (act.do) {
         case 'tab':
@@ -1883,60 +1885,6 @@ class Store extends OnlineApp {
         });
     }
 
-    /* The slow background loading: while the Store is quiet (shown on the Apps / Tools list, not touched for AUTO_IDLE_MS, nothing running
-     * at the updater, nothing being typed) one step each AUTO_MS: the next PAGE tiles of a list, and once those are all shown one source
-     * (the updater reads each one at every check). Scrolling to the end still loads at once (_loadNext). */
-    _autoStart() {
-        if (this._autoTimer || this._halted) {
-            return;
-        }
-        this._autoTimer = setTimeout(() => { this._autoTimer = null; this._autoStep(); }, AUTO_MS);
-        if (this._autoTimer.unref) {
-            this._autoTimer.unref();
-        }
-    }
-
-    _autoQuiet() {
-        const d = this._drawn;
-        const busy = this._st && (this._st.busy || this._st.checking || (Array.isArray(this._st.components) && this._st.components.some((c) => c.busy)));
-        return this._visible && this._connected && !this._halted && this._drawnUi() && (d.tab === 'store' || d.tab === 'tools') && d.stack.length <= 1 &&
-            !this._typing && !this._spelling && !this._pageLoading && !this._moreLoading() && !busy && !(d.touch && d.touch.drag) &&
-            Date.now() - (d.lastTouchAt || 0) >= AUTO_IDLE_MS;
-    }
-
-    _autoStep() {
-        if (this._halted || this._shuttingDown) {
-            return;
-        }
-        let waitMore = false;
-        if (this._autoQuiet() && !this._query) {
-            const here = this._drawn.tab === 'tools' ? 'tool' : 'app';
-            const kinds = [here, here === 'tool' ? 'app' : 'tool'];
-            const hidden = (k) => listLength(this._drawnModel(), k) > this._limit[k];
-            const k = kinds.find(hidden);
-            if (k) {
-                this._limit[k] += PAGE;
-                logger.info(`auto: ${k} list to ${this._limit[k]}`);
-                this._render();
-            } else if (this._stRaw && this._morePending(this._stRaw) > 0) {
-                this._moreBudget = 1;
-                this._moreUntil = Date.now() + MORE_SHOW_MS;
-                logger.info('auto: one more source');
-                this._ensureBcsSources(this._stRaw);
-                this._render();
-                waitMore = true;
-            }
-        }
-        // more to do (tiles hidden or sources waiting): look again; the sources are given more time between them
-        const left = ['app', 'tool'].some((k) => listLength(this._drawnModel(), k) > this._limit[k]) || (!!this._stRaw && this._morePending(this._stRaw) > 0);
-        if ((left || !this._stRaw) && this._visible && !this._halted) {
-            this._autoTimer = setTimeout(() => { this._autoTimer = null; this._autoStep(); }, waitMore ? AUTO_SOURCE_MS : AUTO_MS);
-            if (this._autoTimer.unref) {
-                this._autoTimer.unref();
-            }
-        }
-    }
-
     _loadMore() {
         if (!this._connected || this._halted || !this._stRaw || this._moreLoading() || this._morePending(this._stRaw) === 0) {
             return;
@@ -1957,8 +1905,10 @@ class Store extends OnlineApp {
             this._spin = ((this._spin || 0) + SPIN_STEP) % 360;
             if (!this._moreLoading() || !this._connected) {
                 this._spinStop();
+                this._render();
+            } else if (this._drawnUi() && this._visible) {
+                this._drawn.refresh();      // only the ring turns: the widget pages have nothing new
             }
-            this._render();
         }, SPIN_MS);
         if (this._spinTimer.unref) {
             this._spinTimer.unref();
@@ -2232,6 +2182,9 @@ class Store extends OnlineApp {
      * 250 ms while downloading) costs the HMI one write per changed cell. */
     _set(name, cell, value, type, row = 0) {
         const comp = this._components[name];
+        if (this._skipWidgets) {
+            return;
+        }
         if (this._hmi === 'ID8' && !ID8_LABELS.has(name)) {
             if (cell === 'Progress') {
                 return;
@@ -2250,12 +2203,42 @@ class Store extends OnlineApp {
     _show(name, visible) {
         const comp = this._components[name];
         const key = `${name}.visible`;
-        if (!comp || this._written[key] === visible) {
+        if (this._skipWidgets || !comp || this._written[key] === visible) {
             return;
         }
         this._written[key] = visible;
         Promise.resolve(comp.setProperty('Visible', visible ? 1 : 0, 'UInt'))
             .catch((err) => logger.warn(`visibility ${name} failed: ${err && err.message}`));
+    }
+
+    /* The updater's state changed. While it reads its sources it says so many times a second: the first is drawn at once, the ones
+     * close behind it together, STATE_MS after the last drawing (3.4.52). */
+    _renderState() {
+        const wait = this._stateMs - (Date.now() - (this._stateAt || 0));
+        if (this._stateMs <= 0 || wait <= 0 || wait > this._stateMs) {
+            clearTimeout(this._stateTimer);
+            this._stateTimer = null;
+            this._stateAt = Date.now();
+            this._render();
+            return;
+        }
+        if (!this._stateTimer) {
+            this._stateTimer = setTimeout(() => {
+                this._stateTimer = null;
+                this._stateAt = Date.now();
+                this._render();
+            }, wait);
+            if (this._stateTimer.unref) {
+                this._stateTimer.unref();
+            }
+        }
+    }
+
+    /* Whether the widget pages need no writes: the drawn screens are in use and no widget page is on screen. Each write is a message to
+     * the HMI, two per app and tool, and all of them were sent again at every opening of the Store for pages nobody sees (3.4.52).
+     * _useUi and a widget page coming on screen draw them whole. */
+    _widgetsIdle() {
+        return this._drawnUi() && !Array.from(this._visibleStates).some((n) => !this._hosts || !this._hosts.some((h) => h.name === n));
     }
 
     /* A label: shown with its text, hidden when there is none. */
@@ -2267,6 +2250,18 @@ class Store extends OnlineApp {
     }
 
     _render() {
+        this._skipWidgets = this._widgetsIdle();
+        try {
+            this._renderWidgets();
+        } finally {
+            this._skipWidgets = false;
+        }
+        if (this._drawnUi() && this._visible && !this._shutdownPromise) {
+            this._drawn.refresh();
+        }
+    }
+
+    _renderWidgets() {
         // the drawn keyboard's page left: what it was opened for gets nothing
         if (this._typing && !(this._drawnUi() && this._drawn.stack.indexOf(this._typing.page) >= 0)) {
             this._typed(null);
@@ -2346,9 +2341,6 @@ class Store extends OnlineApp {
         this._renderPick();
         this._renderLogin(connected ? st.login : null);
         this._renderPhone(web);
-        if (this._drawnUi()) {
-            this._drawn.refresh();
-        }
     }
 
     _renderSource(src) {
@@ -2446,7 +2438,7 @@ class Store extends OnlineApp {
     _renderList(name, rows) {
         const comp = this._components[name];
         this._show(name, rows.length > 0);
-        if (!comp || this._sizing[name]) {
+        if (this._skipWidgets || !comp || this._sizing[name]) {
             return;
         }
         const countKey = `${name}.rows`;
@@ -2478,7 +2470,7 @@ class Store extends OnlineApp {
         const rhmi = this.rhmiApplication;
         const key = text ? `${text}\n${caption}` : '';
         this._show(name, !!text);
-        if (q.key === key || !comp || !rhmi) {
+        if (this._skipWidgets || q.key === key || !comp || !rhmi) {
             return;
         }
         q.key = key;
@@ -2536,7 +2528,9 @@ class Store extends OnlineApp {
             // Apps list is drawn first, the look comes a moment after (3.4.17), then the sources, a few at a time
             clearTimeout(this._openCheckTimer);
             this._openCheckTimer = setTimeout(() => {
-                if (this._visible && this._connected && this._st && this._st.online) {
+                const since = Date.now() - (this._openCheckedAt || 0);
+                if (this._visible && this._connected && this._st && this._st.online && !(this._openCheckedAt && since >= 0 && since < OPEN_CHECK_EVERY_MS)) {
+                    this._openCheckedAt = Date.now();
                     this._send({ op: 'check' });
                 }
             }, OPEN_CHECK_MS);
@@ -2544,7 +2538,6 @@ class Store extends OnlineApp {
                 this._openCheckTimer.unref();
             }
             this._newsRefresh(false);
-            this._autoStart();
         }
         if (!this._initialized || !this._appStatusService) {
             return;
@@ -2562,6 +2555,7 @@ class Store extends OnlineApp {
         }
         logger.info(`store shutting down (${reason})`);
         clearTimeout(this._hideTimer);
+        clearTimeout(this._stateTimer);
         clearTimeout(this._checkLockTimer);
         this._spinStop();
         clearTimeout(this._pageTimer);

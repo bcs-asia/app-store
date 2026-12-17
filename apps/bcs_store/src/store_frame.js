@@ -45,6 +45,7 @@ const COMPACT_H = 700;                    // a box lower than this gets src/stor
 const FOCUS = '#ffffff';
 const EPS = 1e-6;                         // rows: a scrolled row this close to the edge counts as shown
 const SIZES = ['rowH', 'tileH', 'size'];  // a layout's own sizes: kept over the values' (made for the design)
+const { wrapLines } = require('./am_widgets.js');
 const measure = new Recorder(1, 1);       // text widths, as drawn
 const WORDS = ['text', 'title', 'label', 'empty', 'items'];   // a layout's own words, in the display language
 const AFTER_GAP = 24;                     // a text placed after another (opts.after): the room between them
@@ -173,7 +174,7 @@ function translated(opts) {
 /* The screen object am_gpu.js draws: the layout's components with the
  * values over their own options (a layout's own SIZES kept) and the kept
  * scroll. A text with opts.after starts at least AFTER_GAP right of the
- * end of that one's text. A shown component with opts.shift ({ name: [dx,
+ * end of that one's text, one with opts.below under that text's last line. A shown component with opts.shift ({ name: [dx,
  * dw] }) moves those components right by dx and widens them by dw. */
 function screenOf(v, scroll, layout) {
     const def = (layout || SCREENS).screens.find((s) => s.name === v.screen);
@@ -204,11 +205,24 @@ function screenOf(v, scroll, layout) {
             }
         }
     });
+    // White Christmas: the logo sits on the side menu's own panel, so the menu draws it (its box still takes the tap)
+    const logo = components.find((c) => c.name === 'headerLogo');
+    const menu = components.find((c) => c.name === 'nav');
+    if (look.get().id === 'xmas' && layout && logo && menu) {       // (iDrive 8's box starts below the logo)
+        menu.opts.logo = { src: logo.opts.src, x: logo.x, y: logo.y, w: logo.w, h: logo.h };
+        logo.opts.skip = true;
+    }
     const shift = Object.assign({}, ...components.filter((c) => c.opts.shift && !c.opts.hidden).map((c) => c.opts.shift));
     const placed = components.map((c) => (!shift[c.name] ? c
         : Object.assign({}, c, { x: c.x + shift[c.name][0], w: c.w + shift[c.name][1] })));
     return { kind: 'gpu', name: def.name, theme: look.get().theme, bg: 'theme',
         components: placed.map((c) => {
+            const over = c.opts.below && placed.find((o) => o.name === c.opts.below);
+            if (over) {         // starts under that text's last line as wrapped, and keeps its own bottom
+                const rows = Math.min(Math.floor(over.h / (over.opts.size * 1.25)), wrapLines(measure, over.opts.text, over.w, over.opts.size, over.opts.font));
+                const y = Math.round(over.y + rows * over.opts.size * 1.25 + (c.opts.gap || 0));
+                return Object.assign({}, c, { y, h: Math.max(0, c.y + c.h - y) });
+            }
             const a = c.opts.after && placed.find((o) => o.name === c.opts.after);
             const end = a && a.opts.text ? a.x + measure.textWidth(a.opts.text, a.opts.size, { font: a.opts.font }) + AFTER_GAP : 0;
             return end > c.x ? Object.assign({}, c, { x: Math.round(end), w: Math.max(0, c.w - Math.round(end - c.x)) }) : c;

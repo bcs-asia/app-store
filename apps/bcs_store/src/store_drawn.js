@@ -177,6 +177,7 @@ class Drawn extends EventEmitter {
         this.gen = 0;                       // counts changes to what the page draws besides a grid's or list's scroll
         this.drawn = null;                  // the model the page was last built from (a signature string, see _sigOf), and its focus
         this.drawnFocus = 0;
+        this.kept = null;                   // the last whole frame and what it was drawn from, sent again by the keepalive
         this._stSigOf = undefined;          // _stSig's cache: the st object it was last asked about, and its JSON
         this._stSigJson = '';
         this.settleKey = null;              // a released drag's region whose last position is still to be drawn
@@ -250,6 +251,7 @@ class Drawn extends EventEmitter {
             this.layout = p.layout;
             this.viewport = p.viewport;
             this.w = box.w;
+            this.kept = null;
             this.gpu.mode(mode);
             this.gpu.place({ x: box.x, y: box.y, w: box.w, h: box.h, scale: p.scale, ox: p.ox, oy: p.oy });
             this.controller = !!info.controller;
@@ -484,6 +486,16 @@ class Drawn extends EventEmitter {
         const t0 = this.timing.on ? msNow() : 0;
         const m = this._model();
         const json = this._sigOf(m);
+        const at = `${this.focus}|${JSON.stringify(this.scroll)}`;
+        if (same && json === this.drawn && this.kept && this.kept.at === at && this.kept.gen === this.gen && !this.held && !this.decoding.size) {
+            // nothing changed since the last whole frame: that one again, not built anew each KEEPALIVE_MS (3.4.52)
+            if (this.on_) {
+                this.dirty = false;
+                this.sentAt = Date.now();
+                this._send(this.kept.rec, 0, 0, 'whole');
+            }
+            return;
+        }
         if (!same || json !== this.drawn) {
             this.gen++;
             same = false;
@@ -494,6 +506,7 @@ class Drawn extends EventEmitter {
         const r = frame(m, { textScale: this.scale, focus: this.focus, scroll: this.scroll, layout: this.layout });
         if (t0) { this.timing.model += tm - t0; this.timing.layout += msNow() - tm; }
         const rec = r.rec;
+        this.kept = { rec, gen: this.gen, at: `${this.focus}|${JSON.stringify(this.scroll)}` };
         this.items = r.items;
         this.regions = r.regions;
         if (r.screen === 'installed') {
@@ -612,7 +625,10 @@ class Drawn extends EventEmitter {
     /* A signature of the model cheap enough to take every spin tick: the small fields stringified fresh (they do change
      * every tick - _spin, more's pending/loading...), m.st swapped for its cached signature above. */
     _sigOf(m) {
-        return `${JSON.stringify(Object.assign({}, m, { st: undefined }))}|${this._stSig(m.st)}`;
+        // an announcement's photo (up to 170 KB as text) counts by its length: its id and file are in the signature
+        const it = m.news && m.news.item;
+        const news = it && it.src ? Object.assign({}, m.news, { item: Object.assign({}, it, { src: it.src.length }) }) : m.news;
+        return `${JSON.stringify(Object.assign({}, m, { st: undefined, news }))}|${this._stSig(m.st)}`;
     }
 
     /* The Installed lists' rows and its Restart now as drawn while the focus
@@ -818,7 +834,6 @@ class Drawn extends EventEmitter {
     }
 
     _touchEvent(phase, x, y) {
-        this.lastTouchAt = Date.now();
         if (phase === 'down') {
             if (this.bounceTimer) {
                 this._bounceStop();

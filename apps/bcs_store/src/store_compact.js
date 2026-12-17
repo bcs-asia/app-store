@@ -274,24 +274,25 @@ function compact(W, H) {
     const PH = B - GRID_Y;
     const NW = Math.min(Math.floor(PH * 16 / 9), Math.floor(CW * 0.54));
     const NH = Math.floor(NW * 9 / 16);
-    const nx = X + NW + 28;
-    const nw = R - nx;
-    const NB = 64;                    // the arrows sit in the bottom row (right), the count beside them; the text stops above them
-    const BY = B - NB;
+    const NB = 64;
+    // 3.4.52: the text's panel is the photo's other half: it starts at the photo's right edge, as high as the photo, square,
+    // and lets 30 % of the backdrop through; the count and the arrows are on it too (they were hard to read on the backdrop)
+    const npx = X + NW;
+    const NPAD = 24;
+    const tx = npx + NPAD;
+    const tw = R - NPAD - tx;
+    const ay = GRID_Y + NH - 14 - NB;                       // the arrows' row
     const news = screen('news', 4, [
         title('', X),
         el('newsPhoto', 'image', X, GRID_Y, NW, NH, { src: '', radius: 0 }),
-        // 3.4.51: a panel behind the text column - since 3.4.48 put the theme's backdrop photo behind every screen,
-        // this text (previously over a plain background) had nothing between it and a busy photo and was reported
-        // unreadable, worst on Performance Red's red-toned image
-        el('newsScrim', 'card', nx - 24, GRID_Y - 16, R - (nx - 24), (BY - 16) - (GRID_Y - 16), { radius: 20 }),
-        text('newsNew', nx, GRID_Y, nw, 40, '', 28, 'bold', BLUE),
-        text('newsDate', nx, GRID_Y + 36, nw, 34, '', 24, 'label', DIM),
-        text('newsTitle', nx, GRID_Y + 74, nw, 104, '', 36, 'bold', TEXT, { wrap: true }),
-        text('newsBody', nx, GRID_Y + 184, nw, BY - 12 - (GRID_Y + 184), '', 25, 'label', DIM, { wrap: true }),
-        text('status', R - 2 * NB - 16 - 24 - 130, BY + 17, 130, 30, '', 25, 'label', DIM),
-        el('prev', 'vbutton', R - 2 * NB - 16, BY, NB, NB, { text: '', vicon: 'back', style: 'round', color: '#f4f7fb' }, 'event:prev'),
-        el('next', 'vbutton', R - NB, BY, NB, NB, { text: '', vicon: 'chevron', style: 'round', color: '#f4f7fb' }, 'event:next')
+        el('newsPanel', 'rect', npx, GRID_Y, R - npx, NH, { color: 'panelBottom', alpha: 0.7, radius: 0 }),
+        text('newsNew', tx, GRID_Y + 18, 120, 32, '', 24, 'bold', BLUE),
+        text('newsDate', tx, GRID_Y + 18, 300, 32, '', 24, 'label', TEXT, { after: 'newsNew' }),
+        text('newsTitle', tx, GRID_Y + 58, tw, 92, '', 34, 'bold', TEXT, { wrap: true }),
+        text('newsBody', tx, GRID_Y + 162, tw, ay - 8 - (GRID_Y + 162), '', 25, 'label', TEXT, { wrap: true, below: 'newsTitle', gap: 12, fitMin: 19 }),
+        text('status', tx, ay + 17, tw - 2 * NB - 16 - 24, 30, '', 25, 'label', TEXT, { align: 'right' }),
+        el('prev', 'vbutton', R - NPAD - 2 * NB - 16, ay, NB, NB, { text: '', vicon: 'back', style: 'round', color: '#f4f7fb' }, 'event:prev'),
+        el('next', 'vbutton', R - NPAD - NB, ay, NB, NB, { text: '', vicon: 'chevron', style: 'round', color: '#f4f7fb' }, 'event:next')
     ]);
 
     const proxyW = Math.min(1100, CW);

@@ -9,6 +9,18 @@ const faint = (c) => withAlpha(c, 0.45);
 const ICONS = {
     grid(cv, x, y, s, c) { const g = s * 0.36, m = s * 0.1, r = s * 0.08;
         for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]) cv.roundRect(x + m + i * (g + s * 0.08), y + m + j * (g + s * 0.08), g, g, r, c); },
+    // White Christmas's side menu (3.4.52): nine squares, two arrows going round, a speech bubble
+    grid9(cv, x, y, s, c) { const g = s * 0.23, m = s * 0.08, st = (s - 2 * m - g) / 2;
+        for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) cv.roundRect(x + m + i * st, y + m + j * st, g, g, s * 0.04, c); },
+    cycle(cv, x, y, s, c) { const cx = x + s / 2, cy = y + s / 2, r = s * 0.39, w = s * 0.095, m = r - w / 2, h = s * 0.17;
+        for (const a0 of [100, 280]) {
+            cv.arc(cx, cy, r - w, r, a0, a0 + 118, c);
+            const a = (a0 + 118) * Math.PI / 180, d = [Math.sin(a), -Math.cos(a)], q = [-d[1], d[0]], px = cx + d[0] * m, py = cy + d[1] * m;
+            cv.quad([[px + d[0] * h, py + d[1] * h], [px + q[0] * h * 1.35, py + q[1] * h * 1.35], [px - d[0] * h, py - d[1] * h], [px - d[0] * h, py - d[1] * h]], c);
+        } },
+    chat(cv, x, y, s, c) { const p = P(x, y, s), w = s * 0.085;
+        cv.polyline([p(0.42, 0.72), p(0.14, 0.72), p(0.14, 0.18), p(0.86, 0.18), p(0.86, 0.72), p(0.6, 0.72), p(0.42, 0.9), p(0.42, 0.72), p(0.36, 0.72)], w, c);
+        cv.line(...p(0.32, 0.45), ...p(0.68, 0.45), w, c); },
     check(cv, x, y, s, c) { const p = P(x, y, s); cv.polyline([p(0.16, 0.52), p(0.4, 0.75), p(0.86, 0.26)], s * 0.11, c); },
     arrowDown(cv, x, y, s, c) { const p = P(x, y, s), w = s * 0.1;
         cv.line(...p(0.5, 0.12), ...p(0.5, 0.66), w, c); cv.polyline([p(0.26, 0.44), p(0.5, 0.68), p(0.74, 0.44)], w, c); cv.line(...p(0.2, 0.86), ...p(0.8, 0.86), w, c); },

@@ -65,6 +65,13 @@ function wrap(cv, s, x, y, w, size, c, max, font) {
     return n;
 }
 
+/** How many lines wrap() would take for s in w, however many. */
+function wrapLines(cv, s, w, size, font) {
+    let n = 0;
+    wrap({ textWidth: (t, z, opts) => cv.textWidth(t, z, opts), text: () => { n++; } }, s, 0, 0, w, size, '', Infinity, font);
+    return n;
+}
+
 /** Card background in the app style; sel = highlighted (accent edge, tint and glow). */
 function surface(cv, t, x, y, w, h, r, sel, acc) {
     if (sel) for (let k = 3; k >= 1; k--) cv.strokeRoundRect(x - k * 3, y - k * 3, w + k * 6, h + k * 6, r + k * 3, 3, withAlpha(acc, 0.06 * (4 - k)));
@@ -454,6 +461,7 @@ function picture(src) {
 const DRAW = {
     icon: (cv, t, b, o) => { const s = Math.min(b.w, b.h); icon(cv, o.icon, b.x + (b.w - s) / 2, b.y + (b.h - s) / 2, s, C(t, o.color, t.text)); },
     image: (cv, t, b, o) => {
+        if (o.skip) return;             // drawn by another element (the Christmas side menu has the logo on its panel)
         const img = o.src ? picture(o.src) : null;
         if (img) cv.image(img, b.x, b.y, b.w, b.h, o.radius || 0);
         else cv.strokeRoundRect(b.x, b.y, b.w, b.h, o.radius || 0, 2, withAlpha(t.dim, 0.6));     // none or unreadable
@@ -518,4 +526,4 @@ const TRY = {
     }, { drag: true }),
 };
 
-module.exports = { DRAW, TRY, ICONS, icon, chevron, legend, surface, wrap, fit, shrink, picture, setPicture, tabCells };
+module.exports = { DRAW, TRY, ICONS, icon, chevron, legend, surface, wrap, wrapLines, fit, shrink, picture, setPicture, tabCells };

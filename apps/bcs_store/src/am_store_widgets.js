@@ -411,12 +411,45 @@ function appList(cv, t, b, o) {
 // ---- side menu with vector icons and count badges ------------------------------------------------------------
 const navItems = (o) => (Array.isArray(o.items) ? o.items
     : lines(o.items).map((l, i) => ({ id: l[0].toLowerCase(), label: l[0], vicon: l[1] || '', badge: l[2] || '' })));
+/* White Christmas's side menu (3.4.52, BCS's own mockup): one rounded midnight-blue panel with a light edge, the logo at its top
+ * (o.logo), snow settled along its bottom, and the open tab a lit ice-blue tile. */
+const NAV_ICON = { grid: 'grid9', check: 'cycle', display: 'chat' };
+function xmasNav(cv, b, o, items, ih, ls) {
+    const top = o.logo ? Math.max(0, o.logo.y - 10) : b.y, h = b.y + b.h - top, R = Math.round(b.w * 0.12), k = b.w / 150;
+    cv.card(b.x, top, b.w, h, R, [[0, '#1b3655'], [0.3, '#0f2440'], [0.82, '#0b1b33'], [1, '#29486b']]);
+    cv.card(b.x + 2, b.y + b.h - 44 * k, b.w - 4, 42 * k, R - 2, [[0, withAlpha('#dcefff', 0)], [1, withAlpha('#dcefff', 0.3)]]);
+    cv.strokeRoundRect(b.x, top, b.w, h, R, 2, withAlpha('#9fd0f5', 0.6));
+    if (o.logo) {
+        const img = W.picture(o.logo.src), w = b.w * 0.82;
+        if (img) cv.image(img, b.x + (b.w - w) / 2, o.logo.y + 2, w, w * img.h / img.w, 0);
+    }
+    items.forEach((it, i) => {
+        const on = i === (o.sel | 0), y = b.y + i * ih, cx = b.x + b.w / 2;
+        const g = Math.round(Math.min(ih * 0.4, b.w * 0.27)), gap = ls * 0.36, t0 = y + (ih - (g + gap + ls * 0.74)) / 2;
+        if (on) {
+            const x = b.x + 5 * k, ty = y + 4, w = b.w - 10 * k, th = ih - 8, r = 14 * k;
+            for (let j = 3; j >= 1; j--) cv.strokeRoundRect(x - j * 1.5, ty - j * 1.5, w + j * 3, th + j * 3, r + j * 1.5, 3, withAlpha('#4cc3ff', 0.1 * (4 - j)));
+            cv.card(x, ty, w, th, r, [[0, '#2f9fe0'], [0.5, '#1a6db0'], [1, '#12528c']]);
+            cv.card(x + 3, ty + 3, w - 6, th * 0.42, r - 3, [[0, withAlpha('#ffffff', 0.28)], [1, withAlpha('#ffffff', 0)]]);
+            cv.strokeRoundRect(x, ty, w, th, r, 2.5, '#a8e6ff');
+        }
+        vicon(cv, NAV_ICON[it.vicon] || it.vicon, cx - g / 2, t0, g, on ? '#c9f3ff' : '#f2f7fc');
+        const ts = W.shrink(cv, String(it.label), b.w - 24, ls, 'bold', 0.6);
+        cv.text(W.fit(cv, String(it.label), b.w - 24, ts, 'bold'), cx, t0 + g + gap + ls * 0.74, ts, '#ffffff', { align: 'center', font: 'bold' });
+        if (it.badge && String(it.badge) !== '0') {
+            const rr = Math.round(Math.max(12, Math.min(13 * k, g * 0.36))), bx = cx + g * 0.5 + rr * 0.9, by = t0 + g * 0.12;
+            cv.circle(bx, by, rr + 2.5, on ? '#1a6db0' : '#0d2039'); cv.circle(bx, by, rr, '#63bdf7');
+            cv.text(String(it.badge), bx, by + rr * 0.44, Math.round(rr * 1.25), '#06172b', { align: 'center', font: 'bold' });
+        }
+    });
+}
 // (the Store: o.labelSize for a narrower menu; the default is the design's)
 function sideNav(cv, t, b, o) {
     const items = navItems(o), n = Math.max(1, items.length), ih = b.h / n, ls = o.labelSize || 34;
     const LK = look.get(), sport = LK.sport, lux = !!LK.lux, AC = LK.accent;
+    if (LK.id === 'xmas') return xmasNav(cv, b, o, items, ih, ls);
     if (sport) {
-        cv.fillRect(b.x, b.y, b.w, b.h, withAlpha(LK.id === 'xmas' ? '#25465f' : '#050505', 0.92));
+        cv.fillRect(b.x, b.y, b.w, b.h, withAlpha('#050505', 0.92));
         cv.fillRect(b.x + b.w - 1.5, b.y, 1.5, b.h, withAlpha('#ffffff', 0.12));
     } else {
         cv.fillRect(b.x, b.y, b.w, b.h, withAlpha(t.panelBottom, 0.85));
@@ -437,15 +470,6 @@ function sideNav(cv, t, b, o) {
             } else {
                 cv.circle(cx, cy, d / 2, withAlpha('#ffffff', 0.10));
             }
-        } else if (on && LK.id === 'xmas') {   // 3.4.51: the open tab was reusing Luxury Carbon's gold bar + light
-            // band (xmas is `lux` too) - plain and indistinguishable from Carbon next to the snowy backdrop. Its own
-            // treatment instead: a blue base, a soft white glow around the icon, and a snowflake accent
-            const y0 = y + 3, y1 = y + ih - 3;
-            cv.circle(cx, cy, d / 2 + 10, withAlpha('#ffffff', 0.28));
-            cv.card(b.x, y0, b.w - 1.5, y1 - y0, 0, [[0, withAlpha('#2f6fb8', 0.55)], [1, withAlpha('#1c4a82', 0.28)]]);
-            cv.fillRect(b.x, y0, 5, y1 - y0, '#dcefff');
-            const sImg = W.picture(XMAS_ASSET.SNOWFLAKE);
-            if (sImg) { const sh = Math.min(26, ih * 0.22), sw = sh * (sImg.w / sImg.h); cv.image(sImg, b.x + b.w - sw - 10, y0 + 6, sw, sh, 0); }
         } else if (on && lux) {   // the open tab: a gold bar on the left and a soft light band
             const y0 = y + 3, y1 = y + ih - 3;
             cv.card(b.x, y0, b.w - 1.5, y1 - y0, 0, [[0, withAlpha('#ffffff', 0.14)], [1, withAlpha('#ffffff', 0)]]);
@@ -456,11 +480,9 @@ function sideNav(cv, t, b, o) {
             cv.fillRect(b.x, y0, 5, y1 - y0, '#ffffff');
         }
         const g = Math.round(d * (sport ? 0.62 : 0.54)), mx = cx;
-        // xmas's selected tab is its own blue-and-white treatment (3.4.51), not the gold of lux/carbon
-        const xmasOn = on && LK.id === 'xmas';
-        vicon(cv, it.vicon, mx - g / 2, cy - g / 2, g, sport ? (on ? (xmasOn ? '#ffffff' : lux ? AC : '#ffffff') : '#c9c9c9') : (on ? '#06121c' : t.text));
+        vicon(cv, it.vicon, mx - g / 2, cy - g / 2, g, sport ? (on ? (lux ? AC : '#ffffff') : '#c9c9c9') : (on ? '#06121c' : t.text));
         const room = b.w - (sport ? 24 : 16), ts = W.shrink(cv, String(it.label), room, ls, 'bold', 0.6);
-        cv.text(W.fit(cv, String(it.label), room, ts, 'bold'), mx, sport ? base : top + d + ts * 1.05, ts, on ? (xmasOn ? '#ffffff' : lux ? AC : '#ffffff') : sport ? '#9a9a9a' : t.dim, { align: 'center', font: 'bold' });
+        cv.text(W.fit(cv, String(it.label), room, ts, 'bold'), mx, sport ? base : top + d + ts * 1.05, ts, on ? (lux ? AC : '#ffffff') : sport ? '#9a9a9a' : t.dim, { align: 'center', font: 'bold' });
         if (it.badge && String(it.badge) !== '0') {
             const rr = Math.max(14, Math.round(d * 0.26)), bx = mx + d * 0.42, by = cy - d * 0.42;
             if (sport) {

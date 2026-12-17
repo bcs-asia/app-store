@@ -48,10 +48,13 @@ function parse(buf) {
 function expand(p, row, out, y) {
     const { w, type, depth, plte, trns } = p;
     let o = y * w * 4;
+    if (type === 6) {                   // the usual icon: copied as it is
+        for (let i = 0, n = w * 4; i < n; i++) out[o + i] = row[i];
+        return;
+    }
     for (let x = 0; x < w; x++, o += 4) {
         let r, g, b, a = 255;
-        if (type === 6) { r = row[x * 4]; g = row[x * 4 + 1]; b = row[x * 4 + 2]; a = row[x * 4 + 3]; }
-        else if (type === 2) {
+        if (type === 2) {
             r = row[x * 3]; g = row[x * 3 + 1]; b = row[x * 3 + 2];
             if (trns && trns.length >= 6 && r === trns[1] && g === trns[3] && b === trns[5]) a = 0;
         } else if (type === 4) { r = g = b = row[x * 2]; a = row[x * 2 + 1]; }
@@ -74,13 +77,16 @@ function pixels(p, raw) {
     for (let y = 0; y < h; y++) {
         const ft = raw[y * (stride + 1)], cur = raw.slice(y * (stride + 1) + 1, (y + 1) * (stride + 1));
         if (ft > 4) throw new Error(`png: filter ${ft}`);
-        if (ft) {
+        // the filters one by one: no test of the filter for every byte (3.4.52)
+        if (ft === 1) {
+            for (let i = bpp; i < stride; i++) cur[i] = (cur[i] + cur[i - bpp]) & 255;
+        } else if (ft === 2) {
+            for (let i = 0; i < stride; i++) cur[i] = (cur[i] + prev[i]) & 255;
+        } else if (ft) {
             for (let i = 0; i < stride; i++) {
                 const a = i >= bpp ? cur[i - bpp] : 0, b = prev[i], c = i >= bpp ? prev[i - bpp] : 0;
                 let v;
-                if (ft === 1) v = a;
-                else if (ft === 2) v = b;
-                else if (ft === 3) v = (a + b) >> 1;
+                if (ft === 3) v = (a + b) >> 1;
                 else { const q = a + b - c, pa = Math.abs(q - a), pb = Math.abs(q - b), pc = Math.abs(q - c); v = pa <= pb && pa <= pc ? a : pb <= pc ? b : c; }
                 cur[i] = (cur[i] + v) & 255;
             }
