@@ -26,6 +26,7 @@ const { ID7, ID8 } = require('./gen_rhmi.js');
 process.env.BCS_FEED_TEST = '1';
 process.env.BCS_LOOP_MAX = '1000000';       // the loop breaker has its own test
 process.env.BCS_PAGE_MS = '0';
+process.env.BCS_STATE_MS = '0';          // each state drawn at once (test_perf.js has the spacing)
 process.env.BCS_OFFLINE = '1';           // BCS's own feeds (Announcements, statistics) never reach the internet from a test
 const HMI = process.env.STORE_HMI === 'ID8' ? 'ID8' : 'ID7';
 
@@ -1293,8 +1294,18 @@ function runWidgetsExtra() {
             app._setVisible(true);
             global.setTimeout = realTO;
             eq(nChecks() - c0, 0, 'opened while the car is online: the look waits for the first page');
-            later.filter((x) => x[1] === 1500).forEach((x) => x[0]());
+            later.filter((x) => x[1] === 3000).forEach((x) => x[0]());
             eq(nChecks() - c0, 1, 'opened while the car is online: one check, a moment after');
+            app._setVisible(false);
+            later.length = 0;
+            global.setTimeout = (fn, ms) => { later.push([fn, ms]); return { unref() {} }; };
+            app._setVisible(true);
+            global.setTimeout = realTO;
+            later.filter((x) => x[1] === 3000).forEach((x) => x[0]());
+            eq(nChecks() - c0, 1, 'opened again within ten minutes: no new check');
+            app._openCheckedAt = Date.now() - 11 * 60 * 1000;
+            later.filter((x) => x[1] === 3000).forEach((x) => x[0]());
+            eq(nChecks() - c0, 2, 'later than that: one more');
             app._st = wasSt; app._visible = wasV;
             app._connected = wasC;
             app._act({ do: 'tab', tab: 'store' });
@@ -2462,7 +2473,70 @@ function runPaging() {
     });
 }
 
-run().then(runWidgetsExtra).then(runLanguage).then(runAbsentContext).then(runClusterClock).then(runEntryPoint).then(runDrawn).then(runTiming).then(runPaging).then(() => {
+/* 3.4.52: what keeps the Store quick. */
+function runSpeed() {
+    const apps = [];
+    for (let i = 0; i < 90; i++) apps.push(comp({ id: `sp${i}`, title: `Speed ${i}`, installed: null, status: 'available' }));
+    const stS = Object.assign({}, base, { unit: { hmi: HMI }, components: apps, sources: ST.sources, tokens: [], web: { enabled: false, urls: [], error: null } });
+    const rowWrites = () => writes.filter((w) => /^storeAppList\./.test(w)).length;
+    const drawn = app._drawn;
+    const limits = JSON.stringify(app._limit = { app: 12, tool: 12 });
+    const ui = app._ui, hosts = Array.from(app._visibleStates);
+    const root = app._hosts.find((h) => h.mode === (HMI === 'ID8' ? 'layer' : 'embed') && h.depth === 1);
+    app._ui = root.mode;
+    app._visibleStates.clear();
+    app._visibleStates.add(root.name);
+    app._client.emit('state', stS);
+    app._setVisible(false);
+    writes.length = 0;
+    app._setVisible(true);
+    return tick(60).then(() => {
+        eq(rowWrites(), 0, 'the drawn screens opened: nothing written to the widget lists behind them');
+        eq(JSON.stringify(app._limit), limits, 'no more tiles load by themselves');
+        eq([app._autoStep, app._autoStart], [undefined, undefined], 'no background loading');
+        // a widget page on screen is written whole
+        app._visibleStates.add('ST_OnlineApps_Store');
+        app._render();
+        return tick(60);
+    }).then(() => {
+        eq(rowWrites() > 0, true, 'a widget page on screen: its lists are written');
+        app._visibleStates.delete('ST_OnlineApps_Store');
+        // a burst of states (the updater reading its sources) is drawn twice: at once, and the last one after a while
+        let n = 0;
+        const render = app._render;
+        app._render = function () { n += 1; return render.apply(this, arguments); };
+        app._stateMs = 40;
+        app._stateAt = 0;
+        for (let i = 0; i < 20; i++) app._client.emit('state', Object.assign({}, stS, { catalog: { checking: i < 19, checkedAt: i } }));
+        eq(n, 1, 'the first state at once');
+        return tick(80).then(() => {
+            eq([n, app._st.catalog.checkedAt], [2, 19], 'the rest of the burst in one drawing, of the newest');
+            app._stateMs = 0;
+            app._render = render;
+        });
+    }).then(() => {
+        // the keepalive sends the frame it has; a change builds a new one
+        const mode = drawn.mode, w = drawn.w, on = drawn.on_;
+        if (!mode) { return; }
+        drawn.on_ = true;
+        drawn.gpu.waiting = false;
+        drawn.render();
+        const kept = frames[frames.length - 1];
+        drawn.render(true);
+        eq(frames[frames.length - 1] === kept, true, 'nothing changed: the same frame again');
+        drawn.scroll['store.grid'] = 0.5;
+        drawn.render(true);
+        eq(frames[frames.length - 1] === kept, false, 'scrolled: drawn anew');
+        drawn.scroll = {};
+        drawn.on_ = on;
+    }).then(() => {
+        app._ui = ui;
+        app._visibleStates.clear();
+        hosts.forEach((h) => app._visibleStates.add(h));
+    });
+}
+
+run().then(runWidgetsExtra).then(runLanguage).then(runAbsentContext).then(runClusterClock).then(runEntryPoint).then(runDrawn).then(runTiming).then(runPaging).then(runSpeed).then(() => {
     cleanUp();
     console.log(`store: ${checks} checks pass`);
     process.exit(0);

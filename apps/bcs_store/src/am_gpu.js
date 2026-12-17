@@ -30,6 +30,13 @@ const DRAW = {
             b.y + o.size * 0.8, o.size, c, { font: o.font, align: o.align });
         // wrapped (left aligned): each line of the text a paragraph, as many lines as the box holds; o.lead a first
         // paragraph in o.leadColor
+        // o.fitMin: text longer than its box takes a smaller size, down to this, before it is cut
+        if (o.fitMin) {
+            const cut = (s) => String(o.text).split('\n').reduce((n, p) => n + Math.max(1, W.wrapLines(cv, p, b.w, s, o.font)), 0) * s * 1.25 > b.h;
+            let s = o.size;
+            while (s > o.fitMin && cut(s)) s -= 1;
+            o.size = s;
+        }
         let y = b.y;
         const paras = String(o.text).split('\n').map((p) => [p, c]);
         if (o.lead) paras.unshift([o.lead, t[o.leadColor] || o.leadColor || c]);
@@ -39,7 +46,10 @@ const DRAW = {
             y += Math.max(1, W.wrap(cv, para, b.x, y, b.w, o.size, pc, room, o.font)) * o.size * 1.25;
         }
     },
-    rect: (cv, t, b, o) => cv.roundRect(b.x, b.y, b.w, b.h, Math.min(o.radius || 0, b.w / 2, b.h / 2), t[o.color] || o.color || t.panelTop),
+    rect: (cv, t, b, o) => {        // o.alpha: how much of the colour covers what is behind it (1: all)
+        const c = t[o.color] || o.color || t.panelTop;
+        cv.roundRect(b.x, b.y, b.w, b.h, Math.min(o.radius || 0, b.w / 2, b.h / 2), typeof o.alpha === 'number' ? withAlpha(c, o.alpha) : c);
+    },
     line: (cv, t, b, o) => cv.line(b.x, b.y, b.x + b.w, b.y + b.h, o.width || 2, t[o.color] || o.color || t.dim),
     ...W.DRAW,
     ...S.DRAW,

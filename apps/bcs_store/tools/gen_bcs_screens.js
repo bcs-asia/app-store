@@ -102,20 +102,22 @@ const news = clone('prefer', 'news');
 news.components = news.components.filter((c) => ['usbPhone', 'list', 'back'].indexOf(c.name) < 0);    // a tab of its own: no Back
 find(news, 'title').opts.text = '';
 news.components.filter((c) => ['title', 'subtitle', 'note'].indexOf(c.name) >= 0).forEach((c) => { c.x = 480; });
-// the count and the arrows sit in the bottom row (right); the text stops above them
+// 3.4.52: the text's panel is the photo's other half (its right edge, its height, square, 30 % see-through), with the count
+// and the arrows at its bottom, as store_compact.js's iDrive 7 page
 const nstat = find(news, 'status');
-nstat.x = 2310; nstat.y = 764; nstat.w = 190; nstat.h = 56;
+nstat.x = 1490; nstat.y = 750; nstat.w = 1080; nstat.h = 56;
+Object.assign(nstat.opts, { align: 'right', color: 'text' });
+news.components = news.components.filter((c) => c !== nstat);
 news.components.push(
     comp('newsPhoto', 'image', 480, 292, 974, 548, { src: '', radius: 0 }),
-    // 3.4.51: a panel behind the text column, mirroring store_compact.js's iDrive 7 news screen - since 3.4.48 put
-    // the theme's backdrop photo behind every screen, this text had nothing behind it and was reported unreadable
-    comp('newsScrim', 'card', 1474, 276, 2856 - 1474, 728 - 276, { radius: 20 }),
-    comp('newsNew', 'text', 1498, 292, 1342, 56, { text: '', size: 42, font: 'bold', align: 'left', color: '#e4002b' }),
-    comp('newsDate', 'text', 1498, 352, 1342, 48, { text: '', size: 34, font: 'label', align: 'left', color: 'dim' }),
-    comp('newsTitle', 'text', 1498, 412, 1342, 120, { text: '', size: 52, font: 'bold', align: 'left', color: 'text', wrap: true }),
-    comp('newsBody', 'text', 1498, 536, 1342, 196, { text: '', size: 32, font: 'label', align: 'left', color: 'dim', wrap: true }),
-    comp('prev', 'vbutton', 2616, 744, 96, 96, { text: '', vicon: 'back', style: 'round', color: '#f4f7fb' }, 'event:prev'),
-    comp('next', 'vbutton', 2728, 744, 96, 96, { text: '', vicon: 'chevron', style: 'round', color: '#f4f7fb' }, 'event:next'));
+    comp('newsPanel', 'rect', 1454, 292, 1386, 548, { color: 'panelBottom', alpha: 0.7, radius: 0 }),
+    nstat,
+    comp('newsNew', 'text', 1490, 314, 200, 46, { text: '', size: 34, font: 'bold', align: 'left', color: '#e4002b' }),
+    comp('newsDate', 'text', 1490, 314, 500, 46, { text: '', size: 34, font: 'label', align: 'left', color: 'text', after: 'newsNew' }),
+    comp('newsTitle', 'text', 1490, 372, 1314, 130, { text: '', size: 50, font: 'bold', align: 'left', color: 'text', wrap: true }),
+    comp('newsBody', 'text', 1490, 514, 1314, 204, { text: '', size: 34, font: 'label', align: 'left', color: 'text', wrap: true, below: 'newsTitle', gap: 16, fitMin: 26 }),
+    comp('prev', 'vbutton', 2596, 728, 96, 96, { text: '', vicon: 'back', style: 'round', color: '#f4f7fb' }, 'event:prev'),
+    comp('next', 'vbutton', 2708, 728, 96, 96, { text: '', vicon: 'chevron', style: 'round', color: '#f4f7fb' }, 'event:next'));
 // Updates (Robert's installed lists) keeps its layout, with Check for updates under the lists (3.4.3)
 const updatesScreen = S.find((s) => s.name === 'installed');
 ['apps', 'services'].forEach((n) => { find(updatesScreen, n).h = 392; });

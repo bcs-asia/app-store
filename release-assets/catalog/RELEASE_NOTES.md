@@ -1,13 +1,16 @@
-# BCS Store 3.4.51
+# BCS Store 3.4.52
 
-Three fixes from real-car feedback, on top of the Christmas theme work in 3.4.48-3.4.50:
+Speed, the Announcements page and the Christmas menu:
 
-- The Announcements (News) page's text was hard to read, especially on Performance Red, since the theme's photo
-  (added behind every screen in 3.4.48) sat directly behind the text with nothing to separate them. Added a solid
-  panel behind the headline, date and body text so it reads clearly over any photo.
-- App cards, the Search/All apps/Installed header buttons and the Install now/Update now buttons are now rounded
-  in every theme. They were already meant to be - a theme-wide setting was flattening every rounded corner back to
-  square no matter what radius a screen asked for, which is why they still looked like "two boxes".
-- The Christmas theme's left-hand menu gave its selected tab the same gold bar as Luxury Carbon, which looked plain
-  and generic next to the snowy backdrop. It now gets its own look: a blue base, a soft white glow around the icon,
-  and a small snowflake accent (the asset sheet's own artwork, like the card decorations).
+- Faster: apps and tools no longer load by themselves in the background. Each list shows 12, and pulling it up at
+  the end brings the next 12 (without the half-second wait it had). More sources load only once a list is at its end.
+- Faster: opening the Store no longer rewrites the hidden fallback pages (two messages to the head unit for every app
+  and tool, each time), the updater's status messages are drawn together instead of one by one, and an untouched
+  screen sends the picture it has instead of building it again every second.
+- Faster: opening the Store again within ten minutes does not check every source again. Check for updates still does.
+- Fixed: the word "Changes" showed over NEW and the date on the Announcements page.
+- Changed: the Announcements text panel lines up with the poster (same top and bottom, right against its edge), has
+  square corners and lets 30 % of the backdrop through. The count and the arrows are on it, and a long text takes a
+  smaller size instead of being cut.
+- Changed: White Christmas has a new left menu after BCS's own mockup: one rounded midnight-blue panel with the logo,
+  an ice-blue lit tile for the open tab, new Apps, Updates and News icons and blue count badges.

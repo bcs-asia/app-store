@@ -1656,22 +1656,6 @@ module.exports = {
      }
     },
     {
-     "name": "status",
-     "rtype": "gpu",
-     "gpu": "text",
-     "x": 2310,
-     "y": 764,
-     "w": 190,
-     "h": 56,
-     "opts": {
-      "text": "",
-      "size": 34,
-      "font": "label",
-      "align": "left",
-      "color": "dim"
-     }
-    },
-    {
      "name": "newsPhoto",
      "rtype": "gpu",
      "gpu": "image",
@@ -1685,28 +1669,46 @@ module.exports = {
      }
     },
     {
-     "name": "newsScrim",
+     "name": "newsPanel",
      "rtype": "gpu",
-     "gpu": "card",
-     "x": 1474,
-     "y": 276,
-     "w": 1382,
-     "h": 452,
+     "gpu": "rect",
+     "x": 1454,
+     "y": 292,
+     "w": 1386,
+     "h": 548,
      "opts": {
-      "radius": 20
+      "color": "panelBottom",
+      "alpha": 0.7,
+      "radius": 0
+     }
+    },
+    {
+     "name": "status",
+     "rtype": "gpu",
+     "gpu": "text",
+     "x": 1490,
+     "y": 750,
+     "w": 1080,
+     "h": 56,
+     "opts": {
+      "text": "",
+      "size": 34,
+      "font": "label",
+      "align": "right",
+      "color": "text"
      }
     },
     {
      "name": "newsNew",
      "rtype": "gpu",
      "gpu": "text",
-     "x": 1498,
-     "y": 292,
-     "w": 1342,
-     "h": 56,
+     "x": 1490,
+     "y": 314,
+     "w": 200,
+     "h": 46,
      "opts": {
       "text": "",
-      "size": 42,
+      "size": 34,
       "font": "bold",
       "align": "left",
       "color": "#e4002b"
@@ -1716,29 +1718,30 @@ module.exports = {
      "name": "newsDate",
      "rtype": "gpu",
      "gpu": "text",
-     "x": 1498,
-     "y": 352,
-     "w": 1342,
-     "h": 48,
+     "x": 1490,
+     "y": 314,
+     "w": 500,
+     "h": 46,
      "opts": {
       "text": "",
       "size": 34,
       "font": "label",
       "align": "left",
-      "color": "dim"
+      "color": "text",
+      "after": "newsNew"
      }
     },
     {
      "name": "newsTitle",
      "rtype": "gpu",
      "gpu": "text",
-     "x": 1498,
-     "y": 412,
-     "w": 1342,
-     "h": 120,
+     "x": 1490,
+     "y": 372,
+     "w": 1314,
+     "h": 130,
      "opts": {
       "text": "",
-      "size": 52,
+      "size": 50,
       "font": "bold",
       "align": "left",
       "color": "text",
@@ -1749,25 +1752,28 @@ module.exports = {
      "name": "newsBody",
      "rtype": "gpu",
      "gpu": "text",
-     "x": 1498,
-     "y": 536,
-     "w": 1342,
-     "h": 196,
+     "x": 1490,
+     "y": 514,
+     "w": 1314,
+     "h": 204,
      "opts": {
       "text": "",
-      "size": 32,
+      "size": 34,
       "font": "label",
       "align": "left",
-      "color": "dim",
-      "wrap": true
+      "color": "text",
+      "wrap": true,
+      "below": "newsTitle",
+      "gap": 16,
+      "fitMin": 26
      }
     },
     {
      "name": "prev",
      "rtype": "gpu",
      "gpu": "vbutton",
-     "x": 2616,
-     "y": 744,
+     "x": 2596,
+     "y": 728,
      "w": 96,
      "h": 96,
      "opts": {
@@ -1782,8 +1788,8 @@ module.exports = {
      "name": "next",
      "rtype": "gpu",
      "gpu": "vbutton",
-     "x": 2728,
-     "y": 744,
+     "x": 2708,
+     "y": 728,
      "w": 96,
      "h": 96,
      "opts": {
