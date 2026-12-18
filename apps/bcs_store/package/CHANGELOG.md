@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.4.53
+
+- Added: BCS TUBE for iDrive 8. The Store now reads BCS's iDrive 8 catalog by itself on iDrive 8 cars, as it does on
+  iDrive 7, so BCS TUBE shows at the top of Apps there too. iDrive 7 cars are not affected.
+
 ## 3.4.52
 
 - Faster: apps and tools no longer load by themselves in the background. Each list shows 12, and pulling it up at
