@@ -112,8 +112,9 @@ const RETIRED_SOURCE = new RegExp('^(bcs-develop/|bcs-asia/bcs-apps$|' + ['eroob
 const BCS_SOURCES = [
     ['bcs-asia/app-store', 'releases'],
     // 3.4.31: BCS YouTube - one release-asset URL per head unit (each release carries its own catalog.json, so there is no
-    // single "releases" channel that is right for both id7 and id8); add the id8 URL here once BCS YouTube ships one
+    // single "releases" channel that is right for both id7 and id8); 3.4.53: and BCS TUBE for iDrive 8
     ['https://github.com/bcs-asia/bcs-apps/releases/download/id7/catalog.json', 'https', 'ID7'],
+    ['https://github.com/bcs-asia/bcs-apps/releases/download/id8/catalog.json', 'https', 'ID8'],
     // 3.4.45: BCS NAV (phone map, turn card and ETA on the cluster / HUD; iDrive 7) is public again - its own
     // release-asset catalog, same as 3.4.41 before 3.4.42 gated it off while a bug was being fixed
     ['https://github.com/bcs-asia/bcs-apps/releases/download/nav/catalog.json', 'https', 'ID7'],
