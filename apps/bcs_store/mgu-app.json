@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "bcs_store",
-  "version": "3.4.53",
+  "version": "3.4.54",
   "tree": "package",
   "modules": [
     "src/store.js",
@@ -21,6 +21,7 @@
     "src/bcs_news.js",
     "src/bcs_stats.js",
     "src/bcs_activation.js",
+    "src/bcs_vin.js",
     "src/bcs_lock.js",
     "src/bcs_fs.js",
     "src/bcs_takeover.js",
@@ -48,6 +49,7 @@
   "sdk": [
     "oap-sdk/src/core/OnlineApp.js",
     "oap-sdk/src/logging/logging",
-    "oap-sdk/src/someip/someipBuilders"
+    "oap-sdk/src/someip/someipBuilders",
+    "oap-sdk/src/utils/getVin"
   ]
 }
