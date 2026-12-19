@@ -926,7 +926,7 @@ function themeView(m) {
     const now = look.known(m.look) ? m.look : look.DEFAULT;
     return {
         title: { text: 'Theme' },
-        status: { text: 'Choose how BCS Store looks', color: DIM },
+        status: m.lookNote ? { text: `Theme not saved (${m.lookNote})`, color: 'text' } : { text: 'Choose how BCS Store looks', color: DIM },
         grid: { items: look.list().map((l) => ({ id: l.id, title: l.name, sub: l.id === 'xmas' ? 'Midnight blue and gold' : l.lux ? 'Carbon fibre and gold' : l.sport ? 'Black and red, M4 GT3' : 'Blue and soft',
             thumb: l.id, selected: l.id === now, state: l.id === now ? 'SELECTED' : 'TAP TO USE', act: l.id === now ? null : { do: 'look', id: l.id } })), empty: '' }
     };

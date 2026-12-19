@@ -8,7 +8,7 @@
  *
  * The layouts and the view-model name one accent, RED (the Performance Red's); the drawing maps it to the chosen
  * look's (accent()), and the widgets (src/am_store_widgets.js) draw each look's own style. The choice is kept by the
- * Store in data/look (src/store.js) and reaches the drawing through the model's `look`.
+ * Store (src/bcs_look_store.js) and reaches the drawing through the model's `look`.
  */
 const kit = require('./kit_record.js');
 const RED = '#e4002b';

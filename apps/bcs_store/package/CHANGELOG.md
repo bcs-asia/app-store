@@ -1,5 +1,22 @@
 # Changelog
 
+## 3.4.55
+
+- Fixed: the theme chosen in Settings > Theme went back to BCS White Christmas. Saving it used an option that iDrive 7's
+  older Node does not have, so it was never written there. Also, when the head unit's app manager has to restart an app a
+  second time in one run, it deletes the app's whole data folder, the only place the choice was kept. It is now saved
+  in a way both head units know, also kept outside that folder, and put back by itself when the Store starts. If a head unit lets the Store
+  save it nowhere, the Theme page says so with the reason. After this update, choose the theme once more.
+- Fixed: the Store's small saved files are replaced whole, so power lost during a save no longer leaves an empty one.
+
+## 3.4.54
+
+- Added (Option A): on a car with no activation token, the Store now reads the car's chassis number (VIN) from the
+  head unit itself (the OAP SDK's getVin) and sends it to BCS once, the same channel and the same one-time-only way
+  the technician-typed VIN already used - so cars that showed no VIN on the BCS Store Live dashboard ("not activated")
+  fill it in on their own after this update. A car that already reported its VIN is unchanged; nothing is shown on the
+  car's screen; a car whose head unit does not return a VIN simply stays as it was. See PRIVACY.md (Activation).
+
 ## 3.4.53
 
 - Added: BCS TUBE for iDrive 8. The Store now reads BCS's iDrive 8 catalog by itself on iDrive 8 cars, as it does on

@@ -30,8 +30,17 @@ function fsyncPath(p) {
 }
 
 function writeFileDurable(file, data) {
-    fs.writeFileSync(file, data);
-    fsyncPath(file);
+    // a new file renamed over the old one: power lost meanwhile leaves the old or the new data, never an empty file
+    const tmp = `${file}.new`;
+    try {
+        fs.writeFileSync(tmp, data);
+        fsyncPath(tmp);
+        fs.renameSync(tmp, file);
+    } catch (e) {
+        try { fs.unlinkSync(tmp); } catch (e2) { /* none */ }
+        fs.writeFileSync(file, data);       // the folder takes no new file: in place, as before
+        fsyncPath(file);
+    }
     fsyncPath(path.dirname(file));
 }
 
