@@ -17,12 +17,13 @@ To have the record of an install deleted, contact BCS with the install ID (the S
 
 ## Activation (your car's chassis number, once)
 
-When BCS Automotive Solutions installs or activates BCS Store on your car (by a technician running the BCS Installer, or a
-one-off manual activation by BCS support), your car's 17-character chassis number (VIN) is sent once to BCS's server and kept
-alongside this install's record, so BCS staff can identify which car an install belongs to - including to find and lock or
-unlock the right car if you contact them for help, or if it turns out to have been installed without BCS's authorization. The
-Store sends the VIN at most once per install - once it has succeeded, the Store never sends it again, even across restarts or
-reinstalls of the same data; ordinary statistics check-ins never carry a VIN of their own.
+Your car's 17-character chassis number (VIN) is sent once to BCS's server and kept alongside this install's record, so BCS
+staff can identify which car an install belongs to - including to find and lock or unlock the right car if you contact them for
+help, or if it turns out to have been installed without BCS's authorization. The VIN comes either from the technician who set
+the car up (running the BCS Installer, or a one-off manual activation by BCS support) or, when there is none, is read by the
+Store from the head unit itself. The Store sends the VIN at most once per install - once it has succeeded, the Store never
+sends it again, even across restarts or reinstalls of the same data; ordinary statistics check-ins never carry a VIN of their
+own.
 
 ## Remote lock
 

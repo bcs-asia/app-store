@@ -25,6 +25,7 @@ const path = require('path');
 const { ID7, ID8 } = require('./gen_rhmi.js');
 process.env.BCS_FEED_TEST = '1';
 process.env.BCS_LOOP_MAX = '1000000';       // the loop breaker has its own test
+process.env.BCS_LOOK_RAM = require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'bcs-look-ram-'));
 process.env.BCS_PAGE_MS = '0';
 process.env.BCS_STATE_MS = '0';          // each state drawn at once (test_perf.js has the spacing)
 process.env.BCS_OFFLINE = '1';           // BCS's own feeds (Announcements, statistics) never reach the internet from a test
@@ -197,8 +198,10 @@ const someipBuilders = {
         }
     })
 };
+let vinImpl = () => '';     // the fake car getVin; runVin sets it. Default: this SDK build reads no VIN
 const stubs = {
     'oap-sdk/src/core/OnlineApp.js': OnlineApp,
+    'oap-sdk/src/utils/getVin': (app) => vinImpl(app),
     'oap-sdk/src/someip/someipBuilders': someipBuilders,
     'oap-sdk/src/logging/logging': { getSDKLogger: () => quiet },
     './client.js': { UpdaterClient: Client },
@@ -209,7 +212,8 @@ Module._load = function (req) {
     return stubs[req] || load.apply(this, arguments);
 };
 require(path.join(SRC, 'store.js'));
-Module._load = load;
+// the stub stays installed for the whole run: store.js's src/bcs_vin.js resolves oap-sdk/.../getVin lazily, at
+// runtime, and anything not in `stubs` still falls through to the real loader
 
 const tick = (ms) => new Promise((r) => setTimeout(r, ms || 15));
 const HIDE_MS = 800;                    // src/store.js HIDE_SETTLE_MS
@@ -2474,6 +2478,68 @@ function runPaging() {
     });
 }
 
+/* 3.4.54: the car's own VIN, read from the head unit (src/bcs_vin.js) and sent once on the feed. */
+function runVin() {
+    const fs2 = require('fs');
+    const os2 = require('os');
+    const act = require(path.join(SRC, 'bcs_activation.js'));
+    const feedAdds = () => sent.map(secretless).filter((x) => x.op === 'source-add' && x.type === 'https' && /workers\.dev\/v1\/feed\.json/.test(x.url || ''));
+    const srcs = app._wantedSources().map((e, i) => ({ id: `w${i}`, label: e[0], type: e[1] === 'https' ? 'https' : 'github', status: 'ok' }))
+        .filter((sx) => !/feed\.json\?|workers\.dev/.test(sx.label));
+    const fresh = (pfx) => { const d = fs2.mkdtempSync(path.join(os2.tmpdir(), pfx)); fs2.writeFileSync(path.join(d, 'updater-secret'), 'x'); return d; };
+    const reset = () => { app._bcsSourceAttempted = Object.create(null); app._carVin = null; app._vinRead = false; app._vinReading = false; app._stForSources = null; };
+    app._connected = true;
+    app._halted = false;
+
+    // getVin available
+    eq(require(path.join(SRC, 'bcs_vin.js')).available(), true, 'the SDK getVin stub is seen as available');
+
+    // 1. getVin reads nothing: the feed is added once, with no &vin, and nothing is swapped or marked sent
+    app._dataDir = fresh('bcs-vin1-');
+    vinImpl = () => Promise.resolve('');
+    reset();
+    const noFeed = { busy: false, unit: { hmi: HMI }, sources: srcs.slice() };
+    app._ensureBcsSources(noFeed);
+    return tick(80).then(() => {
+        app._ensureBcsSources(noFeed);
+        return tick(40);
+    }).then(() => {
+        const a = feedAdds();
+        eq(a.length, 1, 'no VIN: the feed is added once');
+        eq(/[?&]vin=/.test(a[0].url), false, 'no VIN: nothing extra on the address');
+        eq(act.vinSent(app._dataDir), false, 'no VIN: nothing marked sent, so a later read still can');
+
+        // 2. a car that already has the feed source and never sent a VIN: once the VIN is read it is swapped once and
+        // re-added carrying the VIN, then marked sent for good
+        const good = 'WBA7E31090KA12345';
+        app._dataDir = fresh('bcs-vin2-');
+        vinImpl = () => Promise.resolve(good.toLowerCase());
+        reset();
+        const feedUrl = app._feedUrl();
+        const withFeed = { busy: false, unit: { hmi: HMI }, sources: srcs.concat([{ id: 'feed', type: 'https', label: feedUrl, status: 'ok' }]) };
+        const r0 = sent.length;
+        app._ensureBcsSources(withFeed);
+        return tick(80).then(() => {
+            app._ensureBcsSources(withFeed);
+            return tick(40);
+        }).then(() => {
+            const removed = sent.map(secretless).slice(r0).filter((x) => x.op === 'source-remove' && x.id === 'feed');
+            eq(removed.length, 1, 'the existing VIN-less feed source is removed once');
+            eq(fs2.readFileSync(path.join(app._dataDir, 'vin-swapped'), 'utf8').trim(), '1', 'the one-time swap is marked, so it never loops');
+            eq(fs2.readFileSync(path.join(app._dataDir, 'car-vin'), 'utf8'), good, 'the VIN is cached locally');
+            // the re-add (now the feed is gone) carries the VIN, once, and marks it sent
+            reset();
+            const b0 = feedAdds().length;
+            app._ensureBcsSources({ busy: false, unit: { hmi: HMI }, sources: srcs.slice() });
+            return tick(40).then(() => {
+                const readd = feedAdds().slice(b0).filter((x) => new RegExp('[?&]vin=' + good + '(&|$)').test(x.url));
+                eq(readd.length, 1, 'the feed is re-added once, carrying the upper-case VIN');
+                eq(act.vinSent(app._dataDir), true, 'and the VIN is marked sent, so it never goes again');
+            });
+        });
+    });
+}
+
 /* 3.4.52: what keeps the Store quick. */
 function runSpeed() {
     const apps = [];
@@ -2537,7 +2603,7 @@ function runSpeed() {
     });
 }
 
-run().then(runWidgetsExtra).then(runLanguage).then(runAbsentContext).then(runClusterClock).then(runEntryPoint).then(runDrawn).then(runTiming).then(runPaging).then(runSpeed).then(() => {
+run().then(runWidgetsExtra).then(runLanguage).then(runAbsentContext).then(runClusterClock).then(runEntryPoint).then(runDrawn).then(runTiming).then(runPaging).then(runSpeed).then(runVin).then(() => {
     cleanUp();
     console.log(`store: ${checks} checks pass`);
     process.exit(0);
