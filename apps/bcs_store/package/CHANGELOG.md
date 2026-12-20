@@ -1,5 +1,20 @@
 # Changelog
 
+## 3.4.60
+
+- Added: the popup of a locked Store shows the Wi-Fi signal, and has Connect to Wi-Fi. It opens the Store's Wi-Fi page, so
+  a car without internet can be connected (scan, password) and then activated with Check again. Everything else stays off.
+
+## 3.4.59
+
+- Changed: a Store that BCS has locked shows a popup over every page: "This Store is not activated, please contact your
+  installer or BCS Team for the unlock", with the car code BCS finds the car by, and Check again. Nothing else works while it
+  is there: no apps, tools, updates, USB, sources or settings, and phone access is switched off.
+- Changed: tapping the BCS logo 10 times unlocks it once in each version of the Store. An update ends that, and gives the
+  10 taps back. On iDrive 8, which does not show the logo, tap the lock picture on the popup.
+- Fixed: the chassis number (VIN) often never reached BCS. It was only on the first address the Store gave the updater, which
+  was replaced at once. It is now part of every check-in, once it is known.
+
 ## 3.4.58
 
 - Added: the Store brings BCS's own updater. It requires the new tool "BCS Tools", which is installed with this update and

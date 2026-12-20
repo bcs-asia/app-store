@@ -1,5 +1,4 @@
-# BCS Store 3.4.58
+# BCS Store 3.4.60
 
-- Added: the Store brings BCS's own updater. It requires the new tool "BCS Tools", which is installed with this update and
-  puts BCS's updater and deploy tool in at the next start of the head unit. This also repairs a car where the MGU Store's
-  updater 0.8.89 was installed ("forbidden" on Remove, Restart head unit, sources). Nothing else on the car changes.
+- Added: the popup of a locked Store shows the Wi-Fi signal, and has Connect to Wi-Fi. It opens the Store's Wi-Fi page, so
+  a car without internet can be connected (scan, password) and then activated with Check again. Everything else stays off.

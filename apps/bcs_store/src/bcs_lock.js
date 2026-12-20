@@ -15,12 +15,10 @@
  * cached locally, keeps the lock in effect between check-ins (so later going properly offline does not quietly
  * un-lock it either) - updated every time the feed is read again, in either direction.
  *
- * The backdoor: tapping the BCS logo TAPS_NEEDED times, each within TAP_WINDOW_MS of the last, grants this one
- * install a standing exemption from the remote lock - permanent, not a timer, because the point is to get a
- * technician unstuck without needing a working internet connection right then. It can only ever happen once per
- * install: the moment it fires it writes its own marker and never fires again, so finding out the tap sequence once
- * is not a standing bypass for that car. BCS can still see (and plan around) a car that used it - log a line
- * wherever this app logs, same as any other local event.
+ * The backdoor: tapping the BCS logo TAPS_NEEDED times, each within TAP_WINDOW_MS of the last, lifts the lock on this
+ * one install without internet, to get a technician unstuck. With opts.version (BCS Store, 3.4.59) it works once for
+ * each version of the app: the marker holds the version it was used in, so an update ends the exemption (a car BCS
+ * still locks is locked again) and gives the taps back. Without opts.version it works once per install, for good.
  */
 const fs = require('fs');
 const path = require('path');
@@ -36,9 +34,13 @@ class Lock {
         // a function, like bcs_stats.js's Stats.version: resolved fresh every call, not captured once, so a test
         // fixture that reassigns the data directory after construction (tools/test_store.js's app._dataDir) is honoured
         this.dir = typeof o.dir === 'function' ? o.dir : () => o.dir;
+        this.version = typeof o.version === 'function' ? o.version : () => o.version;
         this._taps = 0;
         this._tapAt = 0;
     }
+
+    /* What the marker holds when the backdoor was used here: the app's version, or '1' where the app gives none. */
+    _mark() { return String(this.version() || '') || '1'; }
 
     _file(n) { return path.join(this.dir(), n); }
 
@@ -54,9 +56,9 @@ class Lock {
         } catch (e) { /* best-effort, like every other local marker this app keeps */ }
     }
 
-    /* True once this install has used its one-time backdoor (store_ui.js's logo tap): from then on wanted() is
-     * always false, whatever the feed says, and tap() always returns false - the sequence is spent, not reusable. */
-    overridden() { return this._read('lock-override') === '1'; }
+    /* True once the backdoor was used in this version (or, without versions, ever): wanted() is then false whatever
+     * the feed says, and tap() always returns false - the sequence is spent. */
+    overridden() { return this._read('lock-override') === this._mark(); }
 
     /* Whether c (one of the feed's raw components, before anything strips it for display) is the lock marker - the
      * caller removes it from what it shows the same way it already removes news items, and calls applyFeed with
@@ -81,7 +83,7 @@ class Lock {
         return this._read('lock-state') === '1';
     }
 
-    /* One logo tap. Returns true exactly once in this install's lifetime: the tap that completes the sequence for
+    /* One logo tap. Returns true exactly once per version (see _mark): the tap that completes the sequence for
      * the first time, which is also the moment it writes lock-override and spends the backdoor for good. Every
      * other call (too few taps so far, too slow, or already spent) returns false. */
     tap() {
@@ -98,7 +100,7 @@ class Lock {
             return false;
         }
         this._taps = 0;
-        this._write('lock-override', '1');
+        this._write('lock-override', this._mark());
         return true;
     }
 }

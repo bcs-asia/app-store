@@ -86,10 +86,13 @@ const FEED_ON = !!FEED_ENABLED || process.env.BCS_FEED_TEST === '1';
 const LOOP_OPS = ['source-add', 'source-remove', 'check', 'token-add', 'token-remove'];
 const LOOP_MAX = Number(process.env.BCS_LOOP_MAX) || 10;      // the env is for the tests only
 const LOOP_MS = 10000;
+// all a Store locked by BCS still does (src/bcs_lock.js): ask BCS again, and Wi-Fi, which the answer needs
+const LOCKED_ACTS = ['logo-tap', 'check-updates', 'back', 'key', 'wifi-power', 'wifi-5ghz', 'wifi-scan', 'wifi-join', 'wifi-password', 'wifi-forget'];
+const lockedAct = (act) => LOCKED_ACTS.indexOf(act.do) >= 0 || (act.do === 'open' && lockedPage(act.page));
 const CHECK_LOCK_MS = 8000;       // Check for updates stays greyed at least this long after a press (the updater may take a moment to say it is checking)
 const { spell } = require('./speller.js');
 const { Drawn, DEPTHS } = require('./store_drawn.js');
-const { typeKey, wifiOf, proxyOf, PAGE, listLength, isBcsSource } = require('./store_ui.js');
+const { typeKey, wifiOf, proxyOf, PAGE, listLength, isBcsSource, LOCKED_TEXT, lockedPage } = require('./store_ui.js');
 const { PHASE, percent, rowState, rowAction, groupState, statusLine, sourceLabel, sourceState,
     sourcesState, sourceActions, sourceChannel, sourceAccount, tokenLabel, tokenState, tokenSources, accountsState,
     loginStatus, loginCode, phoneState, phoneAddress, parseSource, pickOptions, probeStatus, neededBy, sourcesMessage, tokenMessage,
@@ -377,7 +380,8 @@ class Store extends OnlineApp {
         // Whether BCS has remotely locked this install (src/bcs_lock.js), and the one-time backdoor (the BCS logo,
         // tapped - store_ui.js's headerLogo act, case 'logo-tap' below). Fails open: false until the feed has
         // actually said otherwise (see bcs_lock.js's own header for why).
-        this._lock = new Lock({ dir: () => this._dataDir || DATA_DIR });
+        this._lock = new Lock({ dir: () => this._dataDir || DATA_DIR, version: () => this._version() });
+        this._lockSaid = null;          // whether the lock was on at the last look (_lockStep)
         // A replaceable backdrop photo for Apps/Tools/USB (src/bcs_custom_bg.js): read once at launch, and again
         // whenever the look changes, so an override file dropped at <data>/background/<key>.(png|jpg|webp) shows up
         // without a new release - no cost to ordinary frames, which only ever read the in-memory result (screenOf()).
@@ -448,6 +452,7 @@ class Store extends OnlineApp {
             this._stRaw = st;
             this._st = this._shown(st);
             if (!this._feedOn) { try { this._purgeFeeds(st); } catch (e) { logger.warn(`feed sources not removed: ${e.message}`); } }
+            this._lockStep(st);
             this._ensureBcsSources(st);
             this._tokenAdded(st);
             this._reprobe();
@@ -987,12 +992,43 @@ class Store extends OnlineApp {
             webText: web && web.enabled ? readFile(WEB_URL_FILE) : '', accountsNote: this._accountsNote,
             pick: this._pick && { repo: this._pick.repo, probe: this._pick.probe, tokenNote: !!this._pick.tokenNote },
             setupNote: this._setupNote || null, uplinkNote: this._uplinkNote, proxyNote: this._proxyNote, removeNote: this._removeNote, language: i18n.language(), look: this._look, lookNote: this._lookNote,
-            news: this._newsModel(), checking: this._checking(), more: this._moreModel(), limit: this._limit, query: this._query, locked: this._lock.wanted() };
+            news: this._newsModel(), checking: this._checking(), more: this._moreModel(), limit: this._limit, query: this._query, locked: this._lock.wanted(),
+            carCode: this._carCode() };
+    }
+
+    /* The short code BCS finds this car by on BCS Store Live: the start of its install id, as the dashboard shows it. */
+    _carCode() {
+        let id = '';
+        try { id = this._stats.id() || ''; } catch (e) { id = ''; }
+        return /^[0-9a-f]{8}-/.test(id) ? id.slice(0, 8).toUpperCase() : '';
+    }
+
+    /* When the remote lock comes on: what was being typed is dropped, and the updater's web page for phones is closed,
+     * which would otherwise still install and remove. */
+    _lockStep(st) {
+        const locked = this._lock.wanted();
+        if (locked && st.web && st.web.enabled && !this._lockWebOff) {
+            this._lockWebOff = this._privileged({ op: 'web', enable: false });
+        }
+        if (locked === this._lockSaid) {
+            return;
+        }
+        this._lockSaid = locked;
+        logger.info(`BCS remote lock ${locked ? 'on' : 'off'}`);
+        this._lockWebOff = this._lockWebOff && locked;
+        if (locked && this._typing) {
+            this._typed(null);
+        }
     }
 
     /* A press on the drawn screens (src/store_ui.js acts). */
     _act(act) {
         logger.info(`press ${act.do}${act.id ? ` ${act.id}` : ''}`);
+        if (!lockedAct(act) && this._lock.wanted()) {
+            logger.info('locked by BCS: nothing done');
+            this._render();
+            return;
+        }
         switch (act.do) {
         case 'tab':
             this._drawn.setTab(act.tab);
@@ -1019,7 +1055,7 @@ class Store extends OnlineApp {
         case 'back': this._back(); break;
         case 'logo-tap':
             if (this._lock.tap()) {
-                logger.warn('BCS backdoor used: this install is now permanently exempt from the remote lock');
+                logger.warn(`BCS backdoor used: unlocked until the Store is updated (v${this._version()})`);
             }
             this._render();
             break;
@@ -1142,7 +1178,7 @@ class Store extends OnlineApp {
     _wifiPassword(ssid) {
         this._uplinkNote = null;
         this._spell(ssid, (m) => { this._uplinkNote = sourcesMessage(m); this._render(); },
-            { label: tr("Password"), layout: 'text', symbols: true, go: tr("Connect"), min: 8, max: 63, secret: 'password' }).then((psk) => {
+            { label: tr("Password"), layout: 'text', symbols: true, go: tr("Connect"), min: 8, max: 63, secret: 'password', wifi: true }).then((psk) => {
             if (!psk) {
                 return;
             }
@@ -1309,6 +1345,10 @@ class Store extends OnlineApp {
     }
 
     _press(name, handler, row) {
+        if (!this._drawnUi() && name !== C.check && this._lock.wanted()) {       // the widget screens, when the renderer is not there
+            logger.info(`${name}: locked by BCS, nothing done`);
+            return;
+        }
         const now = Date.now();
         const key = `${name}.${row}`;
         if (now - (this._lastPress[key] || 0) < PRESS_DEDUPE_MS) {
@@ -1685,28 +1725,37 @@ class Store extends OnlineApp {
         // changes only when the Store itself is updated
         const ver = String(this._version() || '');
         const hmi = this._hmi === 'ID8' ? 'ID8' : 'ID7';
-        return `${FEED_URL}?id=${id}${/^[0-9][0-9A-Za-z.-]{0,15}$/.test(ver) ? `&v=${ver}` : ''}&hmi=${hmi}`;
+        // 3.4.59: and the car's VIN once it is known, in every check-in. Until 3.4.58 it went only on the first add of
+        // the source, whose address then no longer matched this one: the source was replaced straight away, often
+        // before the updater had read it, and the VIN never arrived
+        const vin = this._knownVin();
+        return `${FEED_URL}?id=${id}${/^[0-9][0-9A-Za-z.-]{0,15}$/.test(ver) ? `&v=${ver}` : ''}&hmi=${hmi}${vin ? `&vin=${vin}` : ''}`;
     }
 
-    /* _feedUrl() plus this car's VIN (from its activation token, src/bcs_activation.js) - but only while it has never
-     * been sent before (activation.vinSent), and only ever used for the very first time the feed source is added
-     * (_ensureFeed's !have.length branch below), never for comparing against an existing source's address. That
-     * keeps _feedUrl() itself a stable address that never includes the VIN, so sending it once never causes a second,
-     * immediate swap back to a VIN-less address the moment it is marked sent - one source add, one request, done.
-     * The VIN is the technician-typed one from the activation token when there is one, otherwise the one the Store
-     * read from the head unit itself (src/bcs_vin.js, cached in <data>/car-vin). */
-    _feedUrlFirst() {
-        const url = this._feedUrl();
-        if (!url || activation.vinSent(this._dataDir || DATA_DIR)) {
-            return url;
+    /* This car's VIN for the feed address: the technician-typed one from the activation token (src/bcs_activation.js)
+     * when there is one, otherwise the one the Store read from the head unit itself (src/bcs_vin.js), or ''. */
+    _knownVin() {
+        return this._tokenVin() || this._carVinCached();
+    }
+
+    /* The activation token's VIN. Its signature is checked again only when the file changed: this is asked with every
+     * state of the updater. */
+    _tokenVin() {
+        const dir = this._dataDir || DATA_DIR;
+        let key = dir;
+        try {
+            const at = fs.statSync(path.join(dir, activation.TOKEN_FILE));
+            key = `${dir}:${at.mtime.getTime()}:${at.size}`;
+        } catch (e) { /* no token */ }
+        if (!this._tokenMemo || this._tokenMemo.key !== key) {
+            const token = activation.read(dir);
+            this._tokenMemo = { key, vin: token && vinReader.VIN_RE.test(token.vin || '') ? token.vin : '' };
         }
-        const token = activation.read(this._dataDir || DATA_DIR);
-        const vin = (token && /^[A-HJ-NPR-Z0-9]{17}$/.test(token.vin || '') ? token.vin : '') || this._carVinCached();
-        return vin ? `${url}&vin=${vin}` : url;
+        return this._tokenMemo.vin;
     }
 
     /* This car's VIN as read from the head unit (src/bcs_vin.js) - from memory, or the local car-vin file a past
-     * read wrote - or '' if none. Never the activation-token VIN (that is read straight in _feedUrlFirst). */
+     * read wrote - or '' if none. Never the activation-token VIN (_tokenVin). */
     _carVinCached() {
         if (this._carVin !== null) {
             return this._carVin;
@@ -1715,14 +1764,10 @@ class Store extends OnlineApp {
         return vinReader.VIN_RE.test(cached) ? cached : '';
     }
 
-    /* Whether reading the car's own VIN is worth doing: there is a feed to send it on, it has never been sent, there
-     * is no technician-typed token VIN to use instead, and this SDK build actually has getVin. */
+    /* Whether reading the car's own VIN is worth doing: there is a feed to send it on, there is no technician-typed
+     * token VIN to use instead, and this SDK build actually has getVin. */
     _vinWanted() {
-        if (!FEED_URL || activation.vinSent(this._dataDir || DATA_DIR) || !vinReader.available()) {
-            return false;
-        }
-        const token = activation.read(this._dataDir || DATA_DIR);
-        return !(token && /^[A-HJ-NPR-Z0-9]{17}$/.test(token.vin || ''));
+        return !!FEED_URL && vinReader.available() && !this._tokenVin();
     }
 
     /* Reads the car's VIN once per run (when wanted and not already cached), writes it to <data>/car-vin, then
@@ -1749,24 +1794,6 @@ class Store extends OnlineApp {
                 try { this._ensureBcsSources(this._stForSources); } catch (e) { /* the next state will */ }
             }
         }, () => { this._vinReading = false; this._vinRead = true; this._carVin = ''; });
-    }
-
-    _vinSwapFile() { return path.join(this._dataDir || DATA_DIR, 'vin-swapped'); }
-
-    /* The one-time VIN re-send (an install that already had the feed source before the Store read its own VIN) may
-     * happen at most once per install, across restarts: the marker is written BEFORE the source is removed, and a
-     * write that cannot be read back means no swap at all - exactly like _swapAllowed, and for the same reason. */
-    _vinSwapAllowed() {
-        try {
-            if (readFile(this._vinSwapFile()).trim() === '1') {
-                return false;
-            }
-        } catch (e) { /* none yet */ }
-        try {
-            fs.mkdirSync(this._dataDir || DATA_DIR, { recursive: true });
-            writeFileDurable(this._vinSwapFile(), '1');
-            return readFile(this._vinSwapFile()).trim() === '1';
-        } catch (e) { return false; }
     }
 
     _swapFile() { return path.join(this._dataDir || DATA_DIR, 'feed-swapped'); }
@@ -1856,7 +1883,7 @@ class Store extends OnlineApp {
             return this._purgeFeeds(st);
         }
         // read the car's own VIN (src/bcs_vin.js) in the background when it is wanted and not cached yet - on a fresh
-        // car this feeds the first add below; on a car that already has the feed source it feeds the one-time swap
+        // car this feeds the first add below; on a car that already has the feed source, the swap to the new address
         if (this._vinWanted() && !this._vinRead && !this._carVinCached()) {
             this._ensureVin();
         }
@@ -1865,8 +1892,10 @@ class Store extends OnlineApp {
             return false;
         }
         // exactly one feed source: extras (an earlier version's, or a doubled add) are removed, once each; none is added while one exists
+        // (an address with a VIN this start has not read yet is this one too, so a failed read does not replace it)
+        const fits = (src) => src.label === url || (url.indexOf('&vin=') < 0 && String(src.label).replace(/&vin=[A-Z0-9]{17}$/, '') === url);
         const have = st.sources.filter((src) => this._isFeed(src));
-        const keep = have.find((src) => src.label === url) || have[0];
+        const keep = have.find(fits) || have[0];
         const extra = have.filter((src) => src !== keep && !this._bcsSourceAttempted[`feeddrop:${src.id}`]);
         if (extra.length) {
             extra.forEach((src) => {
@@ -1875,31 +1904,18 @@ class Store extends OnlineApp {
             });
             return true;
         }
-        // one feed source with an older address (a build before this one): replaced once, then added again below on the next state
-        if (have.length === 1 && keep.label !== url && !this._bcsSourceAttempted[`feeddrop:${keep.id}`] && this._swapAllowed(url)) {
+        // one feed source with an older address (a build before this one, or no VIN in it yet): replaced once per address, then added
+        // again below on the next state
+        if (have.length === 1 && !fits(keep) && !this._bcsSourceAttempted[`feeddrop:${keep.id}`] && this._swapAllowed(url)) {
             this._bcsSourceAttempted[`feeddrop:${keep.id}`] = true;
+            this._bcsSourceAttempted.feed = false;      // it may have been added earlier in this run, without the VIN
             this._privileged({ op: 'source-remove', id: keep.id });
-            logger.info('BCS feed source replaced (new Store version)');
-            return true;
-        }
-        // the feed source is there but no VIN has ever been sent on it (an older install, or a fresh one whose feed
-        // was just added below before the car VIN had been read): once the VIN is known, replace the source once so
-        // it is re-added with &vin below. The durable marker makes it at most once per install and it never loops -
-        // the same guard the address swap uses.
-        if (have.length === 1 && keep.label === url && this._vinWanted() && this._carVinCached()
-            && !this._bcsSourceAttempted.vinswap && this._vinSwapAllowed()) {
-            this._bcsSourceAttempted.vinswap = true;
-            this._privileged({ op: 'source-remove', id: keep.id });
-            logger.info('BCS feed source replaced to send the chassis number');
+            logger.info('BCS feed source replaced (new address)');
             return true;
         }
         if (!have.length && !this._bcsSourceAttempted.feed) {
             this._bcsSourceAttempted.feed = true;      // once per run, whatever happens
-            const first = this._feedUrlFirst();
-            if (first !== url) {
-                activation.markVinSent(this._dataDir || DATA_DIR);      // best-effort, fire and forget, like the request itself
-            }
-            this._privileged({ op: 'source-add', type: 'https', url: first });
+            this._privileged({ op: 'source-add', type: 'https', url });
             logger.info('BCS feed source requested');
             return true;
         }
@@ -2370,7 +2386,8 @@ class Store extends OnlineApp {
         }
         const st = this._st;
         const connected = this._connected && !!st;
-        this._set(C.status, 'Text', connected ? statusLine(st, true) : statusLine(null, false, !!readSecret()), 'Text');
+        this._set(C.status, 'Text', this._lock.wanted() ? `${LOCKED_TEXT} (${this._carCode()})`
+            : connected ? statusLine(st, true) : statusLine(null, false, !!readSecret()), 'Text');
         this._set(C.check, 'Text', connected && st.catalog.checking ? tr("Checking") : tr("Check for updates"), 'Text');
         // the first item that takes the focus: the start screen opens on it
         this._show(C.safeModeOff, connected && !!st.safeMode && !st.busy);

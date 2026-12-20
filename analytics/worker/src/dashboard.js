@@ -36,7 +36,7 @@ td.id{max-width:170px;overflow:hidden;text-overflow:ellipsis}
 #tr th:last-child{background:var(--panel2)}
 #tr tbody tr:hover td:last-child{background:var(--hover)}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--dim);margin-right:8px}.dot.on{background:var(--ok);box-shadow:0 0 6px var(--ok)}
-.lock{display:inline-block;padding:3px 9px;border-radius:10px;font-size:12px;font-weight:600}.lock.yes{background:rgba(228,0,43,.15);color:var(--red)}.lock.no{background:rgba(143,152,166,.15);color:var(--dim)}
+.lock{display:inline-block;padding:3px 9px;border-radius:10px;font-size:12px;font-weight:600}.lock.yes{background:rgba(228,0,43,.15);color:var(--red)}.lock.ok{background:rgba(46,204,113,.15);color:var(--ok)}.lock.no{background:rgba(143,152,166,.15);color:var(--dim)}
 button.act{font-size:12.5px;padding:6px 12px;border-radius:6px;border:1px solid var(--edge);background:var(--panel2);color:var(--text);font-weight:600;cursor:pointer;transition:border-color .15s,background .15s}
 button.act:hover{border-color:var(--red)}button.act:disabled{opacity:.5;cursor:default}
 .topbtn{font-size:13px;padding:7px 14px;border-radius:6px;border:1px solid var(--edge);background:var(--panel2);color:var(--text);font-weight:600;cursor:pointer;transition:filter .15s}
@@ -55,16 +55,26 @@ button.act:hover{border-color:var(--red)}button.act:disabled{opacity:.5;cursor:d
 <div class="card"><small>Installed</small><strong id="installed">-</strong></div>
 <div class="card"><small>Active 24 hours</small><strong id="d1">-</strong></div>
 <div class="card"><small>Active 7 days</small><strong id="d7">-</strong></div>
+<div class="card"><small>Activated</small><strong id="activatedCount">-</strong></div>
 <div class="card locked"><small>Locked</small><strong id="lockedCount">-</strong></div>
+</div>
+<h2>Activate a car</h2>
+<div class="lockbox" id="actBox">
+<p>Type the car code (on the locked Store's popup, and in the Car code column below) and the chassis number. The car is then activated and cannot be locked. It opens at its next check-in: ask the customer to press "Check again" with the car online.</p>
+<div class="btns"><input id="actCode" maxlength="8" placeholder="Car code" autocomplete="off" style="width:130px;padding:10px 12px;border-radius:6px;border:1px solid var(--edge);background:var(--panel2);color:var(--text);font:inherit;text-transform:uppercase"><input id="actVin" maxlength="17" placeholder="17-character VIN" autocomplete="off" style="flex:1;min-width:220px;padding:10px 12px;border-radius:6px;border:1px solid var(--edge);background:var(--panel2);color:var(--text);font:inherit;text-transform:uppercase"><button id="actGo" class="topbtn danger">Activate and unlock</button></div>
+<p id="actRes"></p>
 </div>
 <h2>Remote lock</h2>
 <div class="lockbox">
-<p>Locking an install shows "Contact BCS Automotive Solutions" on its Store and hides Apps, Tools and Sources. Tap the BCS logo 10 times on a locked Store to unlock it in person, once.</p>
-<div class="btns"><button id="lockAll" class="topbtn danger">Lock all</button><button id="unlockAll" class="topbtn">Unlock all</button></div>
+<p>A locked Store shows "This Store is not activated, please contact your installer or BCS Team for the unlock" and nothing else works. Activated cars are never locked. Ten taps on the BCS logo (iDrive 8: on the lock picture) unlock a car in person, once for each Store version.</p>
+<p id="protectState" style="margin:10px 0 0;font-weight:600"></p>
+<div class="btns"><button id="protectBtn" class="topbtn">Protect current fleet</button><button id="lockAll" class="topbtn danger" disabled>Lock all not activated</button><button id="unlockAll" class="topbtn">Unlock all</button></div>
+<p style="margin:8px 0 0;color:var(--dim);font-size:13px">Click <b>Protect current fleet</b> once before locking anything: it marks every car already installed as activated, so a Store update never locks an existing customer. New installs stay lockable.</p>
+<p><label><input type="checkbox" id="autoLock"> Lock new installs from the GitHub source (not activated by BCS) - on by default</label></p>
 </div>
 <h2>Find by chassis number</h2>
 <div class="lockbox">
-<p>The chassis number is also shown in the Latest installs table below. Use this box when you only have the VIN on hand (a customer calls in) - find the car and lock or unlock it right here.</p>
+<p>The chassis number is also shown in the Latest installs table below. Use this box when you only have the VIN on hand (a customer calls in).</p>
 <div class="btns"><input id="vinIn" maxlength="17" placeholder="17-character VIN" style="flex:1;min-width:220px;padding:10px 12px;border-radius:6px;border:1px solid var(--edge);background:var(--panel2);color:var(--text);font:inherit;text-transform:uppercase"><button id="vinGo" class="topbtn">Find</button></div>
 <p id="vinRes"></p>
 </div>
@@ -76,20 +86,22 @@ button.act:hover{border-color:var(--red)}button.act:disabled{opacity:.5;cursor:d
 <p class="empty">Every Store 3.3.0 or later that reaches the internet is counted once. Online = heard from in the last 10 minutes. Addresses are shortened.</p>
 </main>
 <script>
+var last=null;
 var tok=sessionStorage.getItem('bcs-token')||'';
 function $(i){return document.getElementById(i)}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function ago(t,now){var s=Math.max(0,now-t);return s<90?s+' s ago':s<5400?Math.round(s/60)+' min ago':s<172800?Math.round(s/3600)+' h ago':Math.round(s/86400)+' days ago'}
 function flag(c){return c&&c.length===2?String.fromCodePoint.apply(null,c.toUpperCase().split('').map(function(x){return 127397+x.charCodeAt(0)}))+' ':''}
 function rows(el,head,list,fn){el.innerHTML='<tr>'+head.map(function(h){return '<th'+(h[1]?' class="n"':'')+'>'+h[0]+'</th>'}).join('')+'</tr>'+(list.length?list.map(fn).join(''):'<tr><td colspan="'+head.length+'" class="empty">Nothing yet</td></tr>')}
+function act(r,what,label){return '<button class="act" data-id="'+esc(r.id)+'" data-do="'+what+'" data-vin="'+esc(r.vin||'')+'">'+label+'</button>'}
 function draw(d){
- $('online').textContent=d.online;$('installed').textContent=d.installed;$('d1').textContent=d.active24h;$('d7').textContent=d.active7d;$('lockedCount').textContent=d.locked||0;
+ $('online').textContent=d.online;$('installed').textContent=d.installed;$('d1').textContent=d.active24h;$('d7').textContent=d.active7d;$('lockedCount').textContent=d.locked||0;$('activatedCount').textContent=d.activated||0;last=d;$('protectState').textContent=d.fleetProtected?'Fleet protected - existing cars will not be locked by updates.':'Fleet NOT protected yet - click Protect current fleet before locking.';$('protectState').style.color=d.fleetProtected?'var(--ok)':'var(--amber)';$('lockAll').disabled=!d.fleetProtected;$('protectBtn').disabled=!!d.fleetProtected;if(!$('autoLock').disabled){$('autoLock').checked=!!d.autoLock}
  rows($('tc'),[['Country'],['Installs',1],['Online',1]],d.byCountry,function(r){return '<tr><td>'+flag(r.k)+esc(r.k||'Unknown')+'</td><td class="n">'+r.n+'</td><td class="n">'+(r.online||0)+'</td></tr>'});
  rows($('tv'),[['Version'],['Installs',1]],d.byVersion,function(r){return '<tr><td>'+esc(r.k||'Unknown')+'</td><td class="n">'+r.n+'</td></tr>'});
  rows($('th'),[['Head unit'],['Installs',1]],d.byHmi,function(r){return '<tr><td>'+esc(r.k||'Unknown')+'</td><td class="n">'+r.n+'</td></tr>'});
- rows($('tr'),[['Status'],['Install'],['Chassis (VIN)'],['Location'],['Address'],['Store'],['iDrive'],['Locked'],['Last seen'],['First seen'],['']],d.recent,function(r){
+ rows($('tr'),[['Status'],['Car code'],['Chassis (VIN)'],['Location'],['Address'],['Store'],['iDrive'],['State'],['Last seen'],['First seen'],['']],d.recent,function(r){
   var on=d.now-r.lastSeen<=d.onlineWindow;
-  return '<tr><td><span class="dot'+(on?' on':'')+'"></span>'+(on?'Online':'Offline')+'</td><td class="id" title="'+esc(r.id)+'">'+esc(r.id)+'</td><td>'+(r.vin?esc(r.vin):'<span class="empty">not activated</span>')+'</td><td>'+flag(r.country)+esc([r.city,r.region,r.country].filter(Boolean).join(', ')||'Unknown')+'</td><td>'+esc(r.ip)+'</td><td>'+esc(r.ver)+'</td><td>'+esc(r.hmi)+'</td><td><span class="lock '+(r.locked?'yes':'no')+'">'+(r.locked?'Locked':'Unlocked')+'</span></td><td>'+ago(r.lastSeen,d.now)+'</td><td>'+ago(r.firstSeen,d.now)+'</td><td><button class="act" data-id="'+esc(r.id)+'" data-locked="'+(r.locked?1:0)+'">'+(r.locked?'Unlock':'Lock')+'</button></td></tr>'});
+  return '<tr><td><span class="dot'+(on?' on':'')+'"></span>'+(on?'Online':'Offline')+'</td><td class="id">'+esc(r.id.toUpperCase())+'</td><td>'+(r.vin?esc(r.vin):'<span class="empty">not received</span>')+(r.vin&&r.carVin&&r.carVin!==r.vin?'<br><span class="empty">car says '+esc(r.carVin)+'</span>':'')+'</td><td>'+flag(r.country)+esc([r.city,r.region,r.country].filter(Boolean).join(', ')||'Unknown')+'</td><td>'+esc(r.ip)+'</td><td>'+esc(r.ver)+'</td><td>'+esc(r.hmi)+'</td><td><span class="lock '+(r.activated?'ok':r.locked?'yes':'no')+'">'+(r.activated?'Activated':r.locked?'Locked':'Not activated')+'</span></td><td>'+ago(r.lastSeen,d.now)+'</td><td>'+ago(r.firstSeen,d.now)+'</td><td>'+(r.activated?act(r,'deactivate','Deactivate'):act(r,'fill','Activate')+' '+(r.locked?act(r,'unlock','Unlock'):act(r,'lock','Lock')))+'</td></tr>'});
  $('stamp').textContent='Updated '+new Date().toLocaleTimeString();
 }
 function load(){
@@ -104,15 +116,37 @@ $('exp').onclick=function(){
  }).catch(function(){$('stamp').textContent='Export failed'}).then(function(){$('exp').disabled=false})};
 $('tr').addEventListener('click',function(e){
  var b=e.target.closest('button.act');if(!b){return}
+ var what=b.getAttribute('data-do'),id=b.getAttribute('data-id');
+ if(what==='fill'){$('actCode').value=id.toUpperCase();$('actVin').value=b.getAttribute('data-vin');$('actRes').textContent='';$('actBox').scrollIntoView({block:'center'});$('actVin').focus();return}
+ if(what==='deactivate'&&!confirm('Take back the activation of '+id.toUpperCase()+'? Its Store is locked at the next check-in.')){return}
  b.disabled=true;
- post(b.getAttribute('data-locked')==='1'?'/api/unlock':'/api/lock',{id:b.getAttribute('data-id')}).then(function(r){if(!r.ok){throw 0}return load()}).catch(function(){$('stamp').textContent='Action failed'}).then(function(){b.disabled=false})});
+ post('/api/'+what,{id:id}).then(function(r){if(!r.ok){throw 0}return load()}).catch(function(){$('stamp').textContent='Action failed'}).then(function(){b.disabled=false})});
+$('protectBtn').onclick=function(){
+ if(!confirm('Mark every car currently installed as activated, so updates never lock them? Do this once, before locking anything.')){return}
+ $('protectBtn').disabled=true;
+ post('/api/protect-existing').then(function(r){return r.json()}).then(function(d){$('stamp').textContent='Protected '+(d.protected||0)+' cars';return load()}).catch(function(){$('stamp').textContent='Action failed';$('protectBtn').disabled=false})};
 $('lockAll').onclick=function(){
- if(!confirm('Lock every BCS Store? Each one will show "Contact BCS Automotive Solutions" until unlocked, one by one or with Unlock all.')){return}
+ if(!confirm('Lock '+(last?last.notActivated:'all')+' cars that are not activated? This includes customers whose chassis number BCS does not have yet. Each one stays locked until you activate or unlock it.')){return}
  $('lockAll').disabled=true;
- post('/api/lock-all').then(function(r){if(!r.ok){throw 0}return load()}).catch(function(){$('stamp').textContent='Action failed'}).then(function(){$('lockAll').disabled=false})};
+ post('/api/lock-unregistered').then(function(r){if(!r.ok){throw 0}return load()}).catch(function(){$('stamp').textContent='Action failed'}).then(function(){$('lockAll').disabled=false})};
 $('unlockAll').onclick=function(){
  $('unlockAll').disabled=true;
  post('/api/unlock-all').then(function(r){if(!r.ok){throw 0}return load()}).catch(function(){$('stamp').textContent='Action failed'}).then(function(){$('unlockAll').disabled=false})};
+function activate(move){
+ var code=$('actCode').value.trim(),v=$('actVin').value.trim().toUpperCase();
+ $('actGo').disabled=true;$('actRes').textContent='Activating...';
+ post('/api/activate',{id:code,vin:v,move:!!move}).then(function(r){return r.json().then(function(d){
+  if(r.status===409){
+   if(confirm('This VIN is already activated on car '+d.other.toUpperCase()+'. Move it to '+code.toUpperCase()+'? The other one is then no longer activated.')){return activate(true)}
+   $('actRes').textContent='Nothing changed.';return}
+  if(!r.ok){$('actRes').textContent=d.error||'Action failed';return}
+  $('actRes').textContent=code.toUpperCase()+' is activated with '+v+'. It opens at its next check-in.';$('actCode').value='';$('actVin').value='';return load()})
+ }).catch(function(){$('actRes').textContent='Action failed'}).then(function(){$('actGo').disabled=false})}
+$('actGo').onclick=function(){activate(false)};
+$('actVin').onkeydown=function(e){if(e.key==='Enter'){activate(false)}};
+$('autoLock').onchange=function(){
+ var box=$('autoLock'),on=box.checked;box.disabled=true;
+ post('/api/auto-lock',{on:on}).then(function(r){if(!r.ok){throw 0}}).catch(function(){box.checked=!on;$('stamp').textContent='Action failed'}).then(function(){box.disabled=false})};
 function vinLookup(){
  var v=$('vinIn').value.trim().toUpperCase();
  if(v.length!==17){$('vinRes').textContent='A VIN is 17 characters.';return}
@@ -122,8 +156,8 @@ function vinLookup(){
   if(r.status===400){$('vinRes').textContent='Not a valid VIN.';return null}
   return r.json()}).then(function(d){
   if(!d){return}
-  if(!d.found){$('vinRes').innerHTML='No install has activated with that VIN yet.';return}
-  $('vinRes').innerHTML='Install <span class="id">'+esc(d.id)+'</span>, activated '+esc(new Date(d.activatedAt).toLocaleString())+
+  if(!d.found){$('vinRes').innerHTML='No car with that VIN yet.';return}
+  $('vinRes').innerHTML='Car code <span class="id">'+esc(d.id.toUpperCase())+'</span>, VIN known since '+esc(new Date(d.activatedAt).toLocaleString())+
    ' - <button id="vinLock" class="act" data-id="'+esc(d.id)+'">Lock</button> <button id="vinUnlock" class="act" data-id="'+esc(d.id)+'">Unlock</button>'
  }).catch(function(){$('vinRes').textContent='Lookup failed'}).then(function(){$('vinGo').disabled=false})}
 $('vinGo').onclick=vinLookup;

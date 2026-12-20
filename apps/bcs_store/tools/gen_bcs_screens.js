@@ -122,6 +122,8 @@ news.components.push(
 const updatesScreen = S.find((s) => s.name === 'installed');
 ['apps', 'services'].forEach((n) => { find(updatesScreen, n).h = 392; });
 updatesScreen.components.push(comp('checkUpdates', 'vbutton', 480, 744, 640, 96, { text: 'Check for updates', vicon: 'refresh', style: 'outline', size: 30 }, 'event:checkUpdates'));
+// the confirm sheet: the Wi-Fi chip of the lock popup (src/store_ui.js lockedView; empty on every other step)
+get('confirm').components.push(comp('online', 'chips', 1940, 290, 400, 70, { items: [], align: 'right' }));
 const screens = S.filter((s) => s.name !== 'sources' && s.name !== 'system');
 const at = screens.findIndex((s) => s.name === 'settings');
 screens.splice(at + 1, 0, sources, system, theme, news);

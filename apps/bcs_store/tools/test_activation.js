@@ -106,12 +106,4 @@ const realHwid = activation.hwid();
     ok(!fs.existsSync(path.join(dir, activation.TOKEN_FILE)), 'nothing left on disk from a rejected write');
 })();
 
-// --- vinSent()/markVinSent(): a plain one-time local marker ---
-(() => {
-    const dir = tmpDir();
-    eq(activation.vinSent(dir), false, 'a fresh data folder: the VIN has not been sent yet');
-    activation.markVinSent(dir);
-    eq(activation.vinSent(dir), true, 'marked once: stays sent from then on');
-})();
-
 console.log(`activation: ${checks} checks pass`);

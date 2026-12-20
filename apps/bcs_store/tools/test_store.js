@@ -825,13 +825,62 @@ function run() {
             // logo wired to the backdoor (store_frame.js turns it into a touchable item over the real screen)
             const lockedM = { locked: true, look: 'day', tab: 'store', stack: [], connected: false, st: null, news: { unseen: 0 } };
             const locked = storeUi.view(lockedM);
-            eq(locked.values.search, { hidden: true }, 'locked: search hidden');
-            eq(locked.values.viewAll, { hidden: true }, 'locked: view-all hidden');
-            eq(locked.values.subtitle.text, 'Locked by BCS', 'locked: the subtitle says so');
-            eq(locked.values.grid.empty, 'Contact BCS Automotive Solutions', 'locked: the empty message');
+            eq(locked.screen, 'confirm', 'locked: a popup');
+            eq(locked.values.text.text, 'This Store is not activated, please contact your installer or BCS Team for the unlock', 'locked: its message');
+            eq(/^[0-9A-F]{8}$/.test(app._drawnModel().carCode), true, 'the car code is the start of the install id');
+            eq(storeUi.view(Object.assign({}, lockedM, { carCode: 'ABCD1234' })).values.later.text, 'Car code: ABCD1234', 'and is on the popup');
+            ['app', 'settings', 'phone', 'theme', 'type'].forEach((name) => eq(storeUi.view(Object.assign({}, lockedM, { stack: [{ name: 'main' }, { name }] })).screen,
+                'confirm', `locked: over the ${name} page too`));
             const r = frame(lockedM, { textScale: 1, focus: 0, scroll: {}, layout: null });
             const logoItem = r.items.find((i) => i.act && i.act.do === 'logo-tap');
             eq(!!logoItem, true, 'locked: the BCS logo is a touchable item on the drawn screen');
+            const connectedM = Object.assign({}, lockedM, { connected: true, carCode: 'ABCD1234' });
+            [null, require(path.join(SRC, 'store_compact.js')).compact(1796, 632)].forEach((layout) => eq(
+                frame(connectedM, { textScale: 1, focus: 0, scroll: {}, layout }).items.map((i) => i.act.do).sort(), ['check-updates', 'logo-tap', 'logo-tap'],
+                'locked: nothing else can be pressed'));
+            {
+                // without internet BCS's answer can't come: the popup opens the Wi-Fi page, and only that page shows
+                const fixture = require('./fixture.js');
+                const wm = (over, stOver) => Object.assign(fixture.model(over, stOver), { locked: true, carCode: 'ABCD1234' });
+                const main = [{ name: 'main' }];
+                const off = storeUi.view(wm({}, { online: false })).values;
+                eq([off.online.items[0].text, off.also.text, off.also.act], ['No WiFi', 'Connect to Wi-Fi', { do: 'open', page: { name: 'wifi' } }],
+                    'locked, offline: No WiFi and Connect to Wi-Fi');
+                eq(/No internet/.test(off.note.text), true, 'and why');
+                const on = storeUi.view(wm({}, { online: true })).values;
+                eq([on.online.items[0].bars > 0, on.also.text, on.note.text], [true, 'Wi-Fi settings', ''], 'locked, online: the signal');
+                const none = storeUi.view(wm({}, { online: false, uplink: null })).values;
+                eq([none.also.hidden, /phone hotspot/.test(none.note.text)], [true, true], 'a car without the uplink\'s Wi-Fi: told to use a hotspot');
+                const pages = [[{ name: 'wifi' }, 'wifi'], [{ name: 'confirm', kind: 'wifi-forget', ssid: 'x' }, 'confirm'],
+                    [{ name: 'type', title: 'x', text: '', layout: 'text', secret: 'password', wifi: true }, 'type']];
+                pages.forEach(([p, screen]) => [null, require(path.join(SRC, 'store_compact.js')).compact(1796, 632)].forEach((layout) => {
+                    const pm = wm({ stack: main.concat([p]) });
+                    eq(storeUi.view(pm).screen, screen, `locked: the ${screen} page for Wi-Fi shows`);
+                    const acts = new Set(frame(pm, { textScale: 1, focus: 0, scroll: {}, layout }).items.map((i) => i.act.do));
+                    eq([...acts].filter((x) => !/^(wifi-|back$|key$|open$)/.test(x)), [], `locked: the ${screen} page has no other press`);
+                    eq(acts.has('back'), true, `locked: the ${screen} page has Back`);
+                }));
+                eq(storeUi.view(wm({ stack: main.concat([{ name: 'confirm', kind: 'remove', id: 'doom' }]) })).values.title.text, 'Store locked', 'locked: no other confirm step');
+            }
+            {
+                // every other press does nothing while locked: no message to the updater, no page
+                const n = sent.length;
+                const depth = app._drawn.stack.length;
+                const all = new Set((fs.readFileSync(path.join(SRC, 'store.js'), 'utf8').split('    _act(act) {')[1].split('    _uplink(req) {')[0]
+                    .match(/case '[a-z0-9-]+'/g) || []).map((x) => x.slice(6, -1)));
+                eq(all.size > 30, true, 'the presses were found');
+                all.forEach((what) => { if (['logo-tap', 'check-updates', 'back', 'key'].indexOf(what) < 0 && !/^wifi-/.test(what)) {
+                    app._act({ do: what, id: 'doom', tab: 'usb', page: { name: 'settings' }, kind: 'app', key: 'a', ssid: 'x' }); } });
+                eq([sent.length - n, app._drawn.stack.length - depth], [0, 0], 'locked: no press sends or opens anything');
+                // Wi-Fi works: the updater gets its requests, and nothing but them
+                app._act({ do: 'wifi-scan' }); app._act({ do: 'wifi-join', ssid: 'Home' });
+                app._act({ do: 'key', key: 'a' });
+                eq(sent.splice(n).map((x) => [x.op, x.ssid]), [['wifi-scan', undefined], ['wifi-connect', 'Home']], 'locked: Wi-Fi can be joined');
+                // the updater's page for phones is closed, once
+                app._lockSaid = null; app._lockWebOff = false;
+                app._lockStep({ web: { enabled: true } }); app._lockStep({ web: { enabled: true } });
+                eq(sent.slice(n).map((x) => [x.op, x.enable]), [['web', false]], 'locked: phone access is switched off once');
+            }
             // the backdoor: 9 taps do nothing, the 10th unlocks for good, and the feed can no longer re-lock it
             for (let i = 0; i < 9; i++) {
                 app._act({ do: 'logo-tap' });
@@ -840,7 +889,7 @@ function run() {
             app._act({ do: 'logo-tap' });
             eq(app._lock.wanted(), false, 'the 10th tap unlocks the install');
             app._shown(lockedSt);
-            eq(app._lock.wanted(), false, 'and the install is now exempt from the remote lock for good');
+            eq(app._lock.wanted(), false, 'and the install stays unlocked until the Store is updated');
             app._act({ do: 'logo-tap' });
             eq(app._lock.wanted(), false, 'further taps do nothing once spent');
             app._dataDir = dirWas;
@@ -933,29 +982,31 @@ function run() {
             app._ensureFeed(gone); app._ensureFeed(gone); app._ensureFeed(gone);
             eq(sent.slice(n2).filter((x) => x.op === 'source-add').length, 1, 'with none there it is added once per run, however often the state comes');
             {
-                // 3.4.33: the very first time the feed source is ever added, the address carries this car's VIN once
-                // (from its activation token, src/bcs_activation.js) - and never again afterward (activation.vinSent)
+                // 3.4.59: a car with an activation token sends its VIN with every check-in, so the address has it each time
                 const activation = require(path.join(SRC, 'bcs_activation.js'));
                 const vinDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bcs_vin_test_'));
                 const dirWas2 = app._dataDir;
                 app._dataDir = vinDir;
+                app._tokenMemo = null;
                 app._bcsSourceAttempted.feed = false;
                 const readWas = activation.read;
-                activation.read = () => ({ product: 'BCS_STORE', hwid: activation.hwid(), vin: 'WBA00000000000001', issued: 1700000000 });
+                let reads = 0;
+                activation.read = () => { reads += 1; return { product: 'BCS_STORE', hwid: activation.hwid(), vin: 'WBA00000000000001', issued: 1700000000 }; };
                 const goneVin = { busy: false, unit: { hmi: 'ID7' }, sources: [{ id: 'c', label: 'bcs-asia/app-store' }], components: [] };
+                const feedOf = (from) => sent.slice(from).filter((x) => x.type === 'https' && /feed\.json/.test(x.url || ''));
                 const v0 = sent.length;
                 app._ensureFeed(goneVin);
-                const firstAdd = sent.slice(v0).find((x) => x.op === 'source-add' && x.type === 'https' && !/bcs-asia\/bcs-apps/.test(x.url || ''));
-                eq(!!firstAdd && /&vin=WBA00000000000001$/.test(firstAdd.url), true, 'the very first feed add carries this car\'s VIN once');
-                eq(activation.vinSent(vinDir), true, 'and it is marked sent');
-                // the feed source is gone again later (an earlier version's leftover removed, say) and re-added: no VIN this time
-                app._bcsSourceAttempted.feed = false;
+                const adds = feedOf(v0);
+                eq([adds.length, /&vin=WBA00000000000001$/.test(adds[0].url)], [1, true], 'the feed add carries the car\'s VIN');
+                // the state that answers it has that very address: the source stays (until 3.4.58 it was replaced at once)
                 const v1 = sent.length;
-                app._ensureFeed(goneVin);
-                const secondAdd = sent.slice(v1).find((x) => x.op === 'source-add' && x.type === 'https' && !/bcs-asia\/bcs-apps/.test(x.url || ''));
-                eq(!!secondAdd && !/vin=/.test(secondAdd.url), true, 'a later add never repeats the VIN');
+                const there = { busy: false, unit: { hmi: 'ID7' }, sources: [{ id: 'fv', type: 'https', label: adds[0].url }], components: [] };
+                for (let i = 0; i < 5; i++) { app._ensureFeed(there); }
+                eq(sent.length - v1, 0, 'and it is not replaced afterwards');
+                eq(reads, 1, 'the token is verified once, not with every state');
                 activation.read = readWas;
                 app._dataDir = dirWas2;
+                app._tokenMemo = null;
             }
             app._stats._id = null;
             const was = app._stats._write; app._stats._write = () => {};
@@ -2478,16 +2529,15 @@ function runPaging() {
     });
 }
 
-/* 3.4.54: the car's own VIN, read from the head unit (src/bcs_vin.js) and sent once on the feed. */
+/* 3.4.54, 3.4.59: the car's own VIN, read from the head unit (src/bcs_vin.js) and sent on the feed. */
 function runVin() {
     const fs2 = require('fs');
     const os2 = require('os');
-    const act = require(path.join(SRC, 'bcs_activation.js'));
     const feedAdds = () => sent.map(secretless).filter((x) => x.op === 'source-add' && x.type === 'https' && /workers\.dev\/v1\/feed\.json/.test(x.url || ''));
     const srcs = app._wantedSources().map((e, i) => ({ id: `w${i}`, label: e[0], type: e[1] === 'https' ? 'https' : 'github', status: 'ok' }))
         .filter((sx) => !/feed\.json\?|workers\.dev/.test(sx.label));
     const fresh = (pfx) => { const d = fs2.mkdtempSync(path.join(os2.tmpdir(), pfx)); fs2.writeFileSync(path.join(d, 'updater-secret'), 'x'); return d; };
-    const reset = () => { app._bcsSourceAttempted = Object.create(null); app._carVin = null; app._vinRead = false; app._vinReading = false; app._stForSources = null; };
+    const reset = () => { app._bcsSourceAttempted = Object.create(null); app._carVin = null; app._vinRead = false; app._vinReading = false; app._stForSources = null; app._tokenMemo = null; };
     app._connected = true;
     app._halted = false;
 
@@ -2507,10 +2557,9 @@ function runVin() {
         const a = feedAdds();
         eq(a.length, 1, 'no VIN: the feed is added once');
         eq(/[?&]vin=/.test(a[0].url), false, 'no VIN: nothing extra on the address');
-        eq(act.vinSent(app._dataDir), false, 'no VIN: nothing marked sent, so a later read still can');
 
-        // 2. a car that already has the feed source and never sent a VIN: once the VIN is read it is swapped once and
-        // re-added carrying the VIN, then marked sent for good
+        // 2. a car that already has the feed source and never sent a VIN: once the VIN is read it is replaced once by
+        // the address with the VIN, in the same run, and stays
         const good = 'WBA7E31090KA12345';
         app._dataDir = fresh('bcs-vin2-');
         vinImpl = () => Promise.resolve(good.toLowerCase());
@@ -2525,16 +2574,26 @@ function runVin() {
         }).then(() => {
             const removed = sent.map(secretless).slice(r0).filter((x) => x.op === 'source-remove' && x.id === 'feed');
             eq(removed.length, 1, 'the existing VIN-less feed source is removed once');
-            eq(fs2.readFileSync(path.join(app._dataDir, 'vin-swapped'), 'utf8').trim(), '1', 'the one-time swap is marked, so it never loops');
             eq(fs2.readFileSync(path.join(app._dataDir, 'car-vin'), 'utf8'), good, 'the VIN is cached locally');
-            // the re-add (now the feed is gone) carries the VIN, once, and marks it sent
-            reset();
+            // the next state, without it: added again in this run, with the VIN
             const b0 = feedAdds().length;
             app._ensureBcsSources({ busy: false, unit: { hmi: HMI }, sources: srcs.slice() });
             return tick(40).then(() => {
-                const readd = feedAdds().slice(b0).filter((x) => new RegExp('[?&]vin=' + good + '(&|$)').test(x.url));
-                eq(readd.length, 1, 'the feed is re-added once, carrying the upper-case VIN');
-                eq(act.vinSent(app._dataDir), true, 'and the VIN is marked sent, so it never goes again');
+                const readd = feedAdds().slice(b0);
+                eq([readd.length, new RegExp('[?&]vin=' + good + '$').test(readd[0].url)], [1, true], 'the feed is added again, carrying the upper-case VIN');
+                const n = sent.length;
+                const now = { busy: false, unit: { hmi: HMI }, sources: srcs.concat([{ id: 'feed2', type: 'https', label: readd[0].url, status: 'ok' }]) };
+                app._ensureBcsSources(now); app._ensureBcsSources(now);
+                eq(sent.length - n, 0, 'and then left alone');
+                // a later start that cannot read the VIN and lost its copy keeps the address that has it
+                reset();
+                fs2.unlinkSync(path.join(app._dataDir, 'car-vin'));
+                vinImpl = () => Promise.resolve('');
+                app._ensureBcsSources(now);
+                return tick(40).then(() => {
+                    app._ensureBcsSources(now);
+                    eq(sent.length - n, 0, 'an address with the VIN is not replaced by one without');
+                });
             });
         });
     });

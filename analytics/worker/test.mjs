@@ -68,6 +68,8 @@ test('feed: check-in by the updater, announcements as a catalog, photos', async 
     const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
     const fetched = [];
     env.GET_RAW = async (u) => { fetched.push(u); return u.endsWith('news.json') ? new Response(JSON.stringify(news)) : u.endsWith('.png') && u.includes('sepang') ? new Response(png) : new Response('no', { status: 404 }); };
+    // this test is about announcements, not locking; auto-lock is on by default, so turn it off here
+    await call(env, 'POST', '/api/auto-lock', { on: false }, { authorization: 'Bearer s3cret' });
     const r = await call(env, 'GET', `/v1/feed.json?id=${ID}&v=3.3.4&hmi=ID7`, undefined, { 'cf-connecting-ip': '203.0.113.9' }, { country: 'MY', region: 'Selangor', city: 'Shah Alam' });
     assert.equal(r.status, 200);
     const cat = await r.json();
@@ -163,7 +165,7 @@ test('feed.json never blanks a known version/hmi it does not carry', async () =>
     assert.deepEqual([env.DB.raw.prepare('SELECT ver FROM installs').get().ver, env.DB.raw.prepare('SELECT hmi FROM installs').get().hmi], ['3.4.39', 'ID8'], 'a real value still updates normally');
 });
 
-test('activation: the one-time VIN on feed.json, kept alongside the install record, looked up either way', async () => {
+test('activation: the VIN on feed.json, kept alongside the install record, looked up either way', async () => {
     const env = { DB: d1(), DASH_TOKEN: 's3cret' };
     const ID2 = '11111111-2222-4333-8444-555555555555';
     const auth = { authorization: 'Bearer s3cret' };
@@ -227,4 +229,102 @@ test('export all: every install as CSV, token needed, formulas defused', async (
     assert.match(lines[0], /^install_id,first_seen_utc/);
     assert.match(lines[1], /^0b0e7c52-4c3e-4f1d-9d38-000000000000,/, 'the whole id');
     assert.ok(lines[1].includes("'=cmd") || !lines[1].includes(',=cmd'), 'a formula-like cell is quoted');
+});
+
+test('activating a car by its code and VIN; locking only the cars that are not', async () => {
+    const act = new DatabaseSync(':memory:');
+    act.exec(readFileSync(new URL('../../apps/bcs_store/tools/bcs_activation_server/schema.sql', import.meta.url), 'utf8'));
+    const wrap = (db) => ({ prepare: (sql) => { const st = db.prepare(sql); let args = []; const o = { bind: (...a) => { args = a; return o; }, first: async () => st.get(...args) || null }; return o; } });
+    const env = { DB: d1(), DASH_TOKEN: 's3cret', ACTIVATION_DB: wrap(act), GET_RAW: async () => new Response('{"items":[]}') };
+    const auth = { authorization: 'Bearer s3cret' };
+    const ids = ['aaaaaaaa', 'bbbbbbbb', 'cccccccc', 'dddddddd', 'eeeeeeee'].map((p) => `${p}-4c3e-4f1d-9d38-0123456789ab`);
+    const [none, inst, cust, again, fresh] = ids;
+    const V1 = 'WBA7E31090KA12345', V2 = 'WBA7E31090KA54321';
+    const open = async (id, vin) => !(await (await call(env, 'GET', `/v1/feed.json?id=${id}&v=3.4.59&hmi=ID7${vin ? `&vin=${vin}` : ''}`)).json()).components.some((c) => c.id === 'bcs-remote-lock');
+    const post = async (p, b) => { const r = await call(env, 'POST', p, b, auth); return [r.status, await r.json()]; };
+
+    for (const p of ['/api/activate', '/api/deactivate', '/api/lock-unregistered', '/api/auto-lock']) {
+        assert.equal((await call(env, 'POST', p, { id: 'aaaaaaaa', vin: V1, on: true })).status, 401, p);
+    }
+    // auto-lock is ON by default now; turn it off for the deterministic section below, then test it on its own at the end
+    assert.equal((await (await call(env, 'GET', '/api/stats', undefined, auth)).json()).autoLock, true, 'auto-lock defaults on');
+    await post('/api/auto-lock', { on: false });
+    // three cars: installed from GitHub without a VIN; by the BCS Installer; a customer without a VIN
+    act.prepare('INSERT INTO activations (hwid, vin, issued_at) VALUES (?, ?, ?)').run('0'.repeat(64), V1, 1);
+    assert.deepEqual([await open(none), await open(inst, V1), await open(cust)], [true, true, true], 'nothing is locked until BCS says so');
+    assert.deepEqual((await post('/api/lock-unregistered'))[1].changed, 2, 'the installer car is left out');
+    assert.deepEqual([await open(none), await open(inst, V1), await open(cust)], [false, true, false]);
+    await post('/api/lock-all');
+    assert.equal(await open(inst, V1), true, 'an activated car is not locked by Lock all');
+    await post('/api/lock', { id: 'bbbbbbbb' });
+    assert.equal(await open(inst, V1), true, 'nor by its own Lock');
+
+    // the customer calls: the code from the popup (capitals) and the VIN
+    assert.equal((await post('/api/activate', { id: 'CCCCCCCC', vin: 'SHORT' }))[0], 400);
+    assert.equal((await post('/api/activate', { id: 'C', vin: V2 }))[0], 400);
+    assert.equal((await post('/api/activate', { id: '99999999', vin: V2 }))[0], 404);
+    assert.deepEqual(await post('/api/activate', { id: 'CCCCCCCC', vin: V2.toLowerCase() }), [200, { ok: true }]);
+    assert.equal(await open(cust), true, 'open at its next check-in');
+    let s = await (await call(env, 'GET', '/api/stats', undefined, auth)).json();
+    const row = (p) => s.recent.find((r) => r.id === p);
+    assert.deepEqual([row('cccccccc').vin, row('cccccccc').activated, row('cccccccc').how, row('cccccccc').locked], [V2, 1, 'staff', 0], 'the typed VIN is kept');
+    assert.deepEqual([row('bbbbbbbb').how, s.activated, s.notActivated, s.locked, s.autoLock], ['installer', 2, 1, 1, false]);
+    assert.deepEqual((await (await call(env, 'GET', `/api/activation-lookup?vin=${V2}`, undefined, auth)).json()).id, 'cccccccc', 'and found by it');
+
+    // the same VIN for another car is asked about first
+    const [st, b] = await post('/api/activate', { id: 'aaaaaaaa', vin: V2 });
+    assert.deepEqual([st, b.other], [409, 'cccccccc']);
+    assert.equal(await open(none), false, 'nothing changed');
+    assert.equal((await post('/api/activate', { id: 'aaaaaaaa', vin: V2, move: true }))[0], 200);
+    await post('/api/lock', { id: 'cccccccc' });
+    assert.deepEqual([await open(none), await open(cust)], [true, false], 'moved');
+
+    // the Store set up again on an activated car: a new id, the same VIN
+    await post('/api/auto-lock', { on: true });
+    // auto-lock stays inert until the fleet is protected, so turning it on never locks a car already in the field
+    assert.equal(await open('99aaaaaa-4c3e-4f1d-9d38-0123456789ab'), true, 'before Protect: a brand-new install is NOT locked');
+    assert.equal((await post('/api/protect-existing'))[1].protected >= 1, true, 'protect the current fleet once');
+    assert.equal(await open(again, V1), true, 'the car stays activated');
+    assert.equal(await open(fresh), false, 'auto-lock: a new car that is not activated starts locked (after Protect)');
+    assert.equal(await open(inst, V1), true);
+
+    // taken back: locked, also under another id, and the installer's record does not bring it back
+    await post('/api/deactivate', { id: 'bbbbbbbb' });
+    await post('/api/deactivate', { id: 'dddddddd' });
+    assert.deepEqual([await open(inst, V1), await open(again, V1)], [false, false]);
+    assert.equal(await open('ffffffff-4c3e-4f1d-9d38-0123456789ab', V1), false);
+
+    // the installer's database not there: a car that is not activated stays locked, and nothing fails
+    env.ACTIVATION_DB = { prepare: () => { throw new Error('down'); } };
+    assert.equal(await open(fresh, 'WBA7E31090KA99999'), false);
+    delete env.ACTIVATION_DB;
+    assert.equal(await open(fresh, 'WBA7E31090KA99999'), false);
+});
+
+test('an existing customer is never locked by the 3.4.59 update', async () => {
+    const env = { DB: d1(), DASH_TOKEN: 's3cret', GET_RAW: async () => new Response('{"items":[]}') };
+    const auth = { authorization: 'Bearer s3cret' };
+    const post = async (p, b) => { const r = await call(env, 'POST', p, b, auth); return r.json(); };
+    const feed = async (id, vin) => !(await (await call(env, 'GET', `/v1/feed.json?id=${id}&v=3.4.5&hmi=ID7${vin ? `&vin=${vin}` : ''}`)).json()).components.some((c) => c.id === 'bcs-remote-lock');
+    const old1 = '0b0e7c52-aaaa-4f1d-9d38-000000000001';   // an old GitHub-source customer, no VIN ever
+    const old2 = '0b0e7c52-aaaa-4f1d-9d38-000000000002';   // an old customer that had reported its VIN
+    const V = 'WBA7E31090KA11111';
+    // they have been checking in for weeks (several pings), before auto-lock existed
+    for (let i = 0; i < 3; i++) { await call(env, 'POST', '/v1/ping', { v: 1, id: old1, ev: 'ping', ver: '3.4.5', hmi: 'ID7' }); env.DB.raw.exec('UPDATE installs SET last_seen = last_seen - 600'); }
+    await call(env, 'GET', `/v1/feed.json?id=${old2}&v=3.4.5&hmi=ID7&vin=${V}`); env.DB.raw.exec('UPDATE installs SET last_seen = last_seen - 600');
+
+    // auto-lock is on by default; the operator protects the fleet, then enables locking
+    assert.equal((await (await call(env, 'GET', '/api/stats', undefined, auth)).json()).fleetProtected, false);
+    await post('/api/protect-existing');
+    assert.equal((await (await call(env, 'GET', '/api/stats', undefined, auth)).json()).fleetProtected, true);
+
+    // the update lands: both existing customers keep working, locked or not
+    assert.equal(await feed(old1), true, 'existing customer with no VIN: not locked by the update');
+    assert.equal(await feed(old2, V), true, 'existing customer that reported a VIN: not locked');
+
+    // the VIN-reporting customer survives an app-manager data wipe (new install id, same VIN) - still not locked
+    assert.equal(await feed('0b0e7c52-bbbb-4f1d-9d38-000000000002', V), true, 'same car after a data wipe (new id, same VIN): still not locked');
+
+    // but a genuinely new GitHub install that BCS never had is locked
+    assert.equal(await feed('0b0e7c52-cccc-4f1d-9d38-000000000009', 'WBA7E31090KA99999'), false, 'a new GitHub-source install is locked');
 });

@@ -26,3 +26,18 @@ CREATE TABLE IF NOT EXISTS activations (
   PRIMARY KEY (install_id)
 );
 CREATE INDEX IF NOT EXISTS activations_vin ON activations(vin);
+
+-- 3.4.59: the cars BCS has activated. An activated install is never locked, whatever installs.locked says. `how`:
+-- installer (its VIN was activated with the BCS Installer: the bcs-activation database), staff (code and VIN typed on
+-- the dashboard) or car (the VIN was already activated on an earlier install of the same car). active 0: taken back.
+CREATE TABLE IF NOT EXISTS registrations (
+  install_id TEXT PRIMARY KEY,
+  vin        TEXT NOT NULL DEFAULT '',
+  active     INTEGER NOT NULL DEFAULT 1,
+  how        TEXT NOT NULL DEFAULT 'staff',
+  at         INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS registrations_vin ON registrations(vin);
+
+-- 3.4.59: auto_lock 1: an install heard from for the first time starts locked, unless it is activated. Off at first.
+CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL);

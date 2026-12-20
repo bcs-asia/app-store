@@ -724,6 +724,19 @@ module.exports = {
       "align": "center",
       "color": "dim"
      }
+    },
+    {
+     "name": "online",
+     "rtype": "gpu",
+     "gpu": "chips",
+     "x": 1940,
+     "y": 290,
+     "w": 400,
+     "h": 70,
+     "opts": {
+      "items": [],
+      "align": "right"
+     }
     }
    ]
   },
