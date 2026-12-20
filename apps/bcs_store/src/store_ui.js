@@ -957,21 +957,29 @@ function newsView(m) {
     };
 }
 
-/* The lock screen (src/bcs_lock.js): shown instead of every page, on every tab, while BCS has remotely locked this
- * install. Reuses the store/tools screen's own shape (title, subtitle, grid) so no renderer layout (am_screens.js,
- * store_compact.js) needs a page of its own for it. The backdoor (tapping the BCS logo TAPS_NEEDED times) is wired
- * in view()'s headerLogo act, not here - this is just what the locked screen looks like. */
-function lockedView() {
+/* The lock screen (src/bcs_lock.js): the confirm sheet, over every tab and page, while BCS has remotely locked this
+ * install. Check again asks BCS (a car just activated unlocks with the answer); the car code is how BCS finds
+ * this car on its dashboard. The answer needs internet: the popup has the Wi-Fi chip, and opens the Wi-Fi page (with the
+ * uplink's Wi-Fi), the only page a locked Store shows (lockedPage). The backdoor (TAPS_NEEDED taps) is on the BCS logo, and on the lock
+ * picture, as iDrive 8 shows no logo. */
+const lockedPage = (page) => !!page && (page.name === 'wifi' || (page.name === 'confirm' && page.kind === 'wifi-forget') ||
+    (page.name === 'type' && page.wifi === true));      // the Wi-Fi page, and what it opens: Forget, a network's password
+const LOCKED_TEXT = 'This Store is not activated, please contact your installer or BCS Team for the unlock';
+function lockedView(m) {
+    const online = !!(m.connected && m.st && m.st.online);
+    const wifi = !!wifiOf(m);
     return {
-        title: { text: 'BCS Store' },
-        subtitle: { text: 'Locked by BCS', color: AMBER },
-        online: { items: [] },
-        search: hidden,
-        viewAll: hidden,
-        viewInstalled: hidden,
-        safeModeOff: hidden,
-        restartNow: hidden,
-        grid: { items: [], more: false, moreAct: null, loading: false, spin: 0, empty: 'Contact BCS Automotive Solutions' }
+        online: { items: wifiChip(m) },
+        icon: { vicon: 'lock', kind: 'service', colors: '#3a4352,#232a35', act: { do: 'logo-tap' } },
+        title: { text: 'Store locked' },
+        text: { text: LOCKED_TEXT },
+        also: wifi ? button(online ? 'Wi-Fi settings' : 'Connect to Wi-Fi', { do: 'open', page: { name: 'wifi' } }, { vicon: 'wifi', style: 'outline' }) : hidden,
+        now: button(m.checking ? 'Checking...' : 'Check again', { do: 'check-updates' }, { vicon: 'refresh', style: 'primary', color: BLUE,
+            disabled: !m.connected || !!m.checking }),
+        later: button(m.carCode ? `Car code: ${m.carCode}` : '', null, { vicon: '', style: 'outline', hidden: !m.carCode }),
+        note: { text: online ? '' : wifi ? 'No internet: connect to Wi-Fi, then press Check again'
+            : 'No internet: connect the car to Wi-Fi or a phone hotspot, then press Check again' },
+        headerLogo: { act: { do: 'logo-tap' } }
     };
 }
 
@@ -979,14 +987,12 @@ function lockedView() {
 function view(m) {
     look.use(m.look);
     const tabSel = m.tab === 'sources' ? TABS.indexOf('settings') : Math.max(0, TABS.indexOf(m.tab));
-    if (m.locked) {
-        const values = lockedView();
-        values.nav = nav(m, tabSel);
-        values.back = { act: { do: 'back' } };
-        values.headerLogo = { act: { do: 'logo-tap' } };
-        return { screen: 'store', values };
-    }
     const page = m.stack[m.stack.length - 1] || { name: 'main' };
+    if (m.locked && !lockedPage(page)) {
+        const values = lockedView(m);
+        values.nav = nav(m, tabSel);        // seen behind the sheet, not pressable (store_frame.js ordered())
+        return { screen: 'confirm', values };
+    }
     let screen = page.name === 'main' ? m.tab : page.name;
     let values;
     switch (screen) {
@@ -1013,6 +1019,9 @@ function view(m) {
     default: screen = 'store'; values = storeView(m, 'app');
     }
     values.nav = nav(m, tabSel);
+    if (m.locked) {         // the Wi-Fi page of a locked Store: Back is the only way out of it
+        values.nav.items = values.nav.items.map((it) => Object.assign({}, it, { act: null }));
+    }
     if (values.back === undefined) {
         values.back = { act: { do: 'back' } };
     }
@@ -1040,4 +1049,4 @@ function listLength(m, kind) {
     return comps(m).filter((c) => (kind === 'tool' ? isTool(c) : !isTool(c))).length;
 }
 
-module.exports = { PAGE, listLength, view, icons, typeKey, wifiOf, proxyOf, TABS, FILTERS, canRestart, isBcsSource };
+module.exports = { LOCKED_TEXT, lockedPage, PAGE, listLength, view, icons, typeKey, wifiOf, proxyOf, TABS, FILTERS, canRestart, isBcsSource };

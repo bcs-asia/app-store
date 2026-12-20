@@ -8,8 +8,8 @@
  * BCS Installer's install_bcs_store step as data/activation.json (bcs_store_activation.sh), or by tools/inject_token.js
  * for a manual/field injection. The payload: { product: 'BCS_STORE', hwid, vin, issued }. hwid is this car's
  * /etc/machine-id, sha256'd; a token only verifies on the car it was issued for. vin is the 17-character chassis
- * number the technician typed into the Installer at enrollment - carried here only so the Store can tell BCS once
- * which car this is (bcs_lock.js's vinOnce, store.js's _feedUrl), never checked against anything itself. The private
+ * number the technician typed into the Installer at enrollment - carried here only so the Store can tell BCS
+ * which car this is (store.js's _feedUrl), never checked against anything itself. The private
  * key that signs a token lives only in the BCS activation server (tools/bcs_activation_server/, a Cloudflare Worker) -
  * never in this app, never in the Installer, never in this repository. */
 const fs = require('fs');
@@ -31,7 +31,6 @@ lt50HRElRd6av9IEtqFaCyCjfMgWUmoTShHu9cWuPlM8pVoa3pYYuAIcmm2U6aIn
 `;
 
 const TOKEN_FILE = 'activation.json';
-const VIN_SENT_FILE = 'vin-sent';
 
 function readFile(file) {
     try {
@@ -125,19 +124,5 @@ function read(dataDir, publicKeyPem) {
     return data && data.hwid === hwid() ? data : null;
 }
 
-/* Whether this car's VIN (from its verified token) has already been told to BCS once (store.js's _feedUrl, PRIVACY.md):
- * a local marker, nothing more - re-reading it off a wiped data folder correctly reports it as not sent yet, same as
- * any other once-only marker this app keeps (bcs_news.js, bcs_stats.js's install-id). */
-function vinSent(dataDir) {
-    return fs.existsSync(path.join(dataDir, VIN_SENT_FILE));
-}
-
-function markVinSent(dataDir) {
-    try {
-        fs.mkdirSync(dataDir, { recursive: true });
-        fs.writeFileSync(path.join(dataDir, VIN_SENT_FILE), String(Math.floor(Date.now() / 1000)));
-    } catch (e) { /* tried again next launch */ }
-}
-
-module.exports = { read, hwid, parseEnvelope, verifyEnvelope, verifyPayload, writeToken, vinSent, markVinSent,
+module.exports = { read, hwid, parseEnvelope, verifyEnvelope, verifyPayload, writeToken,
     PUBLIC_KEY_PEM, TOKEN_FILE };

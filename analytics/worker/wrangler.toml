@@ -7,4 +7,11 @@ binding = "DB"
 database_name = "bcs-stats"
 database_id = "9295d158-35d1-4deb-b08e-9d3a262a89ff"
 
+# 3.4.59: the BCS Installer's activations (apps/bcs_store/tools/bcs_activation_server), only read here: a car activated by
+# the Installer counts as activated without anyone typing it in again
+[[d1_databases]]
+binding = "ACTIVATION_DB"
+database_name = "bcs-activation"
+database_id = "4d958d8e-6d49-415c-9fe1-a89ac81f6545"
+
 # secret (not stored here):  wrangler secret put DASH_TOKEN

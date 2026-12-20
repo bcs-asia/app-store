@@ -17,7 +17,7 @@ The updater reads it like any catalog whenever it checks its sources (when the S
 request is the check-in. The answer is a catalog whose entries are the announcements (title, text, date, photo); the Store hides the source and
 shows them under News. The Worker keeps GitHub's `announcements/` answer for about five minutes. It adds what any server sees of a connection:
 Cloudflare's country, region and city for it, and the address, which it **shortens before saving** (IPv4 `a.b.c.0`, IPv6 the first three
-groups). No VIN, name, email, account, location from the car's GPS or list of installed apps. To delete an install on request, call
+groups). From Store 3.4.59 the address also has `&vin=` once the Store knows the car's chassis number. No name, email, account, location from the car's GPS or list of installed apps. To delete an install on request, call
 `/v1/optout` with its id (or delete the row in D1). See [PRIVACY.md](../PRIVACY.md). "Online now" counts installs that checked in during the
 last 10 minutes, so it means "the Store was just opened" rather than "the car is on"; Active 24 hours and 7 days are the useful numbers.
 
@@ -32,6 +32,10 @@ npx wrangler d1 execute bcs-stats --remote --file=schema.sql
 npx wrangler secret put DASH_TOKEN            # a long random password: the dashboard asks for it
 npx wrangler deploy                           # prints https://bcs-stats.<your-account>.workers.dev
 ```
+
+**3.4.59 (activation):** run the `d1 execute ... --file=schema.sql` line again **before** `wrangler deploy`: it adds two tables and
+changes nothing that is there. The Worker also reads the `bcs-activation` database (the BCS Installer's activations, `wrangler.toml`),
+so that one has to exist in the same Cloudflare account.
 
 Open that address for the dashboard. Then tell the Store where it is: in `apps/bcs_store/src/bcs_config.js` set `FEED_URL` to
 `https://bcs-stats.<your-account>.workers.dev/v1/feed.json` and release the Store again. Until `FEED_URL` is set, nothing is sent and News stays

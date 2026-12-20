@@ -1,5 +1,10 @@
 # What BCS_MGU_Installer_V6 needs to do (3.4.33)
 
+**Since 3.4.59 activation matters again.** A car whose VIN was activated here counts as activated on BCS Store Live and is never
+locked by "Lock all not activated" or "Lock new installs". A car the Installer did not activate can be locked, and is then
+activated on the dashboard with its car code and VIN. So: a failed activation must be shown to the technician as a failure (the
+Store itself is still installed). Nothing in the protocol below changed.
+
 I don't have access to `BCS_MGU_Installer_V6`'s own source (you confirmed that earlier in this chat), so this is a
 spec for whoever maintains it, not a diff. Nothing below is new protocol - it is exactly what
 `tools/bcs_activation_server/README.md` already documents, restated as a checklist against the Installer's own

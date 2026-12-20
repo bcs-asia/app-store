@@ -5,8 +5,8 @@
  *   GET  /v1/feed.json?id=&v=&hmi=[&vin=]                      the BCS feed: the updater of a car reads it as a catalog (the Store adds it as a
  *                                                               hidden source: only the updater reaches the internet on a head unit). The request is
  *                                                               the check-in; the answer lists the announcements as components, plus the remote-lock
- *                                                               marker component (LOCK_ID below) when this install's `locked` column is set. 3.4.39:
- *                                                               the Store adds &vin= to this same request exactly once, the very first time, per
+ *                                                               marker component (LOCK_ID below) when this install's `locked` column is set. 3.4.59:
+ *                                                               the Store adds &vin= to this same request once it knows it, per
  *                                                               PRIVACY.md's "Activation" section - recorded into the separate activations table
  *                                                               below, never onto the install's own row.
  *   GET  /v1/img/<file>.png                                    an announcement's photo (from the GitHub announcements/ folder)
@@ -14,11 +14,18 @@
  *   GET  /api/export.csv  Authorization: Bearer <DASH_TOKEN>   every install, one row each (the dashboard's Export all button)
  *   POST /api/lock    Authorization: Bearer <DASH_TOKEN>  { id }   3.4.33: lock one install (id: its 8-char prefix, as shown on the dashboard)
  *   POST /api/unlock  Authorization: Bearer <DASH_TOKEN>  { id }   3.4.33: unlock one install, same way
- *   POST /api/lock-all    Authorization: Bearer <DASH_TOKEN>       3.4.33: lock every install (the dashboard's Lock all button)
+ *   POST /api/lock-all    Authorization: Bearer <DASH_TOKEN>       3.4.33: lock every install (activated ones stay open)
  *   POST /api/unlock-all  Authorization: Bearer <DASH_TOKEN>       3.4.33: unlock every install
  *   GET  /api/activation-lookup?vin=  Authorization: Bearer <DASH_TOKEN>   3.4.39: this car's install id prefix (and
  *                                                               when it activated), for support when a customer gives their chassis number - the
  *                                                               only place a VIN and an install id ever meet, and only on this one deliberate lookup
+ *   POST /api/activate    Authorization: Bearer <DASH_TOKEN>  { id, vin, move? }   3.4.59: this car (id: its car code, the
+ *                                                               8-char prefix) is activated under this VIN and unlocked. 409 when
+ *                                                               another car has the VIN, unless move is true
+ *   POST /api/deactivate  Authorization: Bearer <DASH_TOKEN>  { id }          3.4.59: takes it back, and locks the car
+ *   POST /api/lock-unregistered  Authorization: Bearer <DASH_TOKEN>           3.4.59: locks every car that is not activated
+ *   POST /api/auto-lock   Authorization: Bearer <DASH_TOKEN>  { on }          3.4.59: new installs start locked unless activated
+ *   POST /api/protect-existing  Authorization: Bearer <DASH_TOKEN>        3.4.59: mark every current car safe before locking
  *   GET  /           the dashboard (asks for the token)
  * The address is shortened before it is kept (IPv4 a.b.c.0, IPv6 its first three groups); location is Cloudflare's
  * country, region and city for the connection. The lock/unlock actions above take only the 8-char id prefix the
@@ -36,6 +43,10 @@ const ID_PREFIX = /^[0-9a-f]{8}$/;
 // 3.4.33: the remote lock, as a component on the feed catalog - must match apps/bcs_store/src/bcs_lock.js's own
 // LOCK_COMPONENT_ID exactly, since that is all the Store looks for to decide it has been remotely locked.
 const LOCK_ID = 'bcs-remote-lock';
+
+// 3.4.59: an install's lock counts only while it is not activated (registrations.active)
+const LOCKED = 'CASE WHEN COALESCE(r.active, 0) = 1 THEN 0 ELSE i.locked END';
+const JOINED = 'installs i LEFT JOIN activations a ON a.install_id = i.id LEFT JOIN registrations r ON r.install_id = i.id';
 
 const json = (obj, status) => new Response(JSON.stringify(obj), { status: status || 200,
     headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
@@ -66,10 +77,11 @@ async function body(request) {
 const csvCell = (v) => { let t = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(t)) { t = `'${t}`; } return /[",\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
 const iso = (t) => new Date(t * 1000).toISOString().replace('T', ' ').slice(0, 19);
 export async function exportCsv(db) {
-    const { results } = await db.prepare(`SELECT i.id, i.first_seen, i.last_seen, i.ver, i.hmi, i.country, i.region, i.city, i.ip, i.pings, i.locked, a.vin
-        FROM installs i LEFT JOIN activations a ON a.install_id = i.id ORDER BY i.first_seen ASC`).all();
-    const lines = [['install_id', 'first_seen_utc', 'last_seen_utc', 'store_version', 'idrive', 'country', 'region', 'city', 'address', 'check_ins', 'locked', 'chassis_vin'].join(',')];
-    (results || []).forEach((r) => lines.push([r.id, iso(r.first_seen), iso(r.last_seen), r.ver, r.hmi, r.country, r.region, r.city, r.ip, r.pings, r.locked ? 'yes' : 'no', r.vin || ''].map(csvCell).join(',')));
+    const { results } = await db.prepare(`SELECT i.id, i.first_seen, i.last_seen, i.ver, i.hmi, i.country, i.region, i.city, i.ip, i.pings,
+        ${LOCKED} AS locked, COALESCE(r.active, 0) AS activated, COALESCE(NULLIF(r.vin, ''), a.vin) AS vin
+        FROM ${JOINED} ORDER BY i.first_seen ASC`).all();
+    const lines = [['install_id', 'first_seen_utc', 'last_seen_utc', 'store_version', 'idrive', 'country', 'region', 'city', 'address', 'check_ins', 'activated', 'locked', 'chassis_vin'].join(',')];
+    (results || []).forEach((r) => lines.push([r.id, iso(r.first_seen), iso(r.last_seen), r.ver, r.hmi, r.country, r.region, r.city, r.ip, r.pings, r.activated ? 'yes' : 'no', r.locked ? 'yes' : 'no', r.vin || ''].map(csvCell).join(',')));
     return `${lines.join('\r\n')}\r\n`;
 }
 
@@ -92,18 +104,59 @@ async function record(env, request, id, ver, hmi, now) {
         .bind(id, now, v, h, clean(cf.country, 2), clean(cf.region, 60), clean(cf.city, 60), ip, THROTTLE_S).run();
 }
 
-/* The Store's one-time-only &vin= on its very first feed.json request (PRIVACY.md's "Activation" section). Kept in
+/* The Store's &vin= on feed.json (PRIVACY.md's "Activation" section). Kept in
  * its own table rather than a column on `installs`, so recording an activation never touches the install's own
  * row - but /api/stats, the dashboard's list and the CSV export all join it in by install id (PRIVACY.md: "kept
- * alongside this install's record, so BCS staff can identify which car an install belongs to"). INSERT OR IGNORE:
- * the Store only ever sends this once per install (activation.vinSent), but a retried request should not count as
- * a second activation or move the recorded time. */
+ * alongside this install's record, so BCS staff can identify which car an install belongs to"). 3.4.59:
+ * the Store sends the VIN with every check-in once it knows it; the time of the first one stays. */
 async function recordActivation(env, id, vin, now) {
     if (!VIN.test(vin)) { return; }
     try {
-        await env.DB.prepare('INSERT OR IGNORE INTO activations (install_id, vin, activated_at) VALUES (?1, ?2, ?3)').bind(id, vin, now).run();
+        await env.DB.prepare(`INSERT INTO activations (install_id, vin, activated_at) VALUES (?1, ?2, ?3)
+            ON CONFLICT(install_id) DO UPDATE SET vin = ?2 WHERE activations.vin != ?2`).bind(id, vin, now).run();
     } catch (e) { /* best-effort, like the feed answers anyway on a record() failure above */ }
 }
+
+/* Whether this install is activated. One nobody has decided on yet is, for good, when its VIN was activated before: on
+ * another install of the same car, or with the BCS Installer. One BCS took back stays so, also under a new install id. */
+export async function activated(env, id, now) {
+    const own = await env.DB.prepare('SELECT active FROM registrations WHERE install_id = ?').bind(id).first();
+    if (own) { return !!own.active; }
+    const car = await env.DB.prepare('SELECT vin FROM activations WHERE install_id = ?').bind(id).first();
+    if (!car || !car.vin) { return false; }
+    const same = await env.DB.prepare('SELECT MAX(active) AS active FROM registrations WHERE vin = ?').bind(car.vin).first();
+    let active = same && same.active !== null ? same.active : null;
+    let how = 'car';
+    if (active === null && env.ACTIVATION_DB) {
+        how = 'installer';
+        try {
+            active = await env.ACTIVATION_DB.prepare('SELECT 1 AS y FROM activations WHERE vin = ? LIMIT 1').bind(car.vin).first() ? 1 : null;
+        } catch (e) { active = null; }      // not reachable: asked again at the next check-in
+    }
+    if (active === null) { return false; }
+    await env.DB.prepare('INSERT OR IGNORE INTO registrations (install_id, vin, active, how, at) VALUES (?, ?, ?, ?, ?)').bind(id, car.vin, active, how, now).run();
+    return !!active;
+}
+
+// 3.4.59: ON by default (the user's "anyone who downloads from the GitHub source, lock it"): a brand-new install that
+// BCS has not activated starts locked. Turned off only by an explicit auto_lock = '0' from the dashboard.
+// 3.4.59: the fleet has been grandfathered at least once. Until it has, auto-lock stays inert, so turning auto-lock on
+// can never lock a car before every car already in the field is marked safe (the user's "don't lock existing clients").
+const protectedAt = async (db) => { const r = await db.prepare("SELECT v FROM settings WHERE k = 'protected_at'").first(); return r ? Number(r.v) : 0; };
+
+// Marks every install currently in the database as activated ('grandfather'), with its known VIN, so neither auto-lock
+// nor "Lock all not activated" ever touches a car that was already a customer when this was run - even if that car later
+// loses its install id (an app-manager data wipe) and comes back under a new id, because its VIN is registered active too.
+async function protectExisting(env, now) {
+    await env.DB.prepare(`INSERT INTO registrations (install_id, vin, active, how, at)
+        SELECT i.id, COALESCE(a.vin, ''), 1, 'grandfather', ?1 FROM installs i LEFT JOIN activations a ON a.install_id = i.id
+        ON CONFLICT(install_id) DO NOTHING`).bind(now).run();
+    await env.DB.prepare("INSERT INTO settings (k, v) VALUES ('protected_at', ?1) ON CONFLICT(k) DO UPDATE SET v = ?1").bind(String(now)).run();
+    const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM registrations WHERE active = 1').first();
+    return (n && n.n) || 0;
+}
+
+const autoLock = async (db) => ((await db.prepare("SELECT v FROM settings WHERE k = 'auto_lock'").first()) || {}).v !== '0';
 
 /* The announcements (announcements/news.json on GitHub) as the components of a catalog the updater reads (README.md of the updater:
  * schema 2; an entry needs an artifact, which is never installed here: the Store hides these). The date goes in `author`, the photo is `icon`
@@ -115,7 +168,7 @@ export function feedCatalog(news, origin, locked) {
     const seen = new Set();
     const components = [];
     if (locked) {
-        components.push({ id: LOCK_ID, kind: 'app', title: 'BCS Store locked', description: 'Locked by BCS Automotive Solutions. Contact BCS for assistance.',
+        components.push({ id: LOCK_ID, kind: 'app', title: 'BCS Store locked', description: 'This Store is not activated, please contact your installer or BCS Team for the unlock',
             version: '1.0.0', author: '1970-01-01', optional: true, mguHmi: ['ID7', 'ID8'],
             artifact: { name: `${LOCK_ID}@1.0.0.tgz`, size: 1, sha256: NO_SHA, url: `${origin}/v1/none.tgz` } });
     }
@@ -135,11 +188,13 @@ export function feedCatalog(news, origin, locked) {
 export async function stats(db, now) {
     const one = async (sql, ...a) => (await db.prepare(sql).bind(...a).first()) || {};
     const all = async (sql, ...a) => (await db.prepare(sql).bind(...a).all()).results || [];
-    const t = await one('SELECT COUNT(*) AS installed, SUM(last_seen >= ?) AS online, SUM(last_seen >= ?) AS d1, SUM(last_seen >= ?) AS d7, SUM(locked) AS locked FROM installs',
+    const t = await one('SELECT COUNT(*) AS installed, SUM(last_seen >= ?) AS online, SUM(last_seen >= ?) AS d1, SUM(last_seen >= ?) AS d7 FROM installs',
         now - ONLINE_S, now - 86400, now - 7 * 86400);
+    const l = await one(`SELECT SUM(${LOCKED}) AS locked, SUM(COALESCE(r.active, 0)) AS activated FROM ${JOINED}`);
     return {
         now, onlineWindow: ONLINE_S,
-        installed: t.installed || 0, online: t.online || 0, active24h: t.d1 || 0, active7d: t.d7 || 0, locked: t.locked || 0,
+        installed: t.installed || 0, online: t.online || 0, active24h: t.d1 || 0, active7d: t.d7 || 0, locked: l.locked || 0,
+        activated: l.activated || 0, notActivated: (t.installed || 0) - (l.activated || 0), autoLock: await autoLock(db), fleetProtected: (await protectedAt(db)) > 0,
         byCountry: await all("SELECT country AS k, COUNT(*) AS n, SUM(last_seen >= ?) AS online FROM installs GROUP BY country ORDER BY n DESC, k LIMIT 30", now - ONLINE_S),
         byVersion: await all('SELECT ver AS k, COUNT(*) AS n FROM installs GROUP BY ver ORDER BY n DESC, k LIMIT 20'),
         byHmi: await all('SELECT hmi AS k, COUNT(*) AS n FROM installs GROUP BY hmi ORDER BY n DESC, k'),
@@ -148,8 +203,9 @@ export async function stats(db, now) {
         // 3.4.40: PRIVACY.md now says the chassis number (VIN) is kept alongside this install's record, so it's
         // joined in here too, same as the CSV export.
         recent: await all(`SELECT substr(i.id, 1, 8) AS id, i.first_seen AS firstSeen, i.last_seen AS lastSeen, i.ver, i.hmi,
-            i.country, i.region, i.city, i.ip, i.pings, i.locked, a.vin AS vin
-            FROM installs i LEFT JOIN activations a ON a.install_id = i.id ORDER BY i.last_seen DESC LIMIT 100`)
+            i.country, i.region, i.city, i.ip, i.pings, ${LOCKED} AS locked,
+            COALESCE(r.active, 0) AS activated, COALESCE(r.how, '') AS how, COALESCE(NULLIF(r.vin, ''), a.vin) AS vin, a.vin AS carVin
+            FROM ${JOINED} ORDER BY i.last_seen DESC LIMIT 100`)
     };
 }
 
@@ -199,8 +255,53 @@ export default {
             if (!env.DASH_TOKEN || !same(auth, `Bearer ${env.DASH_TOKEN}`)) { return json({ error: 'unauthorized' }, 401); }
             const vin = (url.searchParams.get('vin') || '').toUpperCase();
             if (!VIN.test(vin)) { return json({ error: 'bad request' }, 400); }
-            const row = await env.DB.prepare('SELECT install_id, activated_at FROM activations WHERE vin = ?').bind(vin).first();
+            const row = await env.DB.prepare(`SELECT install_id, at AS activated_at FROM registrations WHERE vin = ?1 AND active = 1
+                UNION ALL SELECT install_id, activated_at FROM activations WHERE vin = ?1 LIMIT 1`).bind(vin).first();
             return json(row ? { found: true, id: row.install_id.slice(0, 8), activatedAt: iso(row.activated_at) } : { found: false });
+        }
+        // 3.4.59: activating a car by its car code and VIN, and the lock for the cars that are not activated
+        if (request.method === 'POST' && ['/api/activate', '/api/deactivate', '/api/lock-unregistered', '/api/auto-lock', '/api/protect-existing'].includes(url.pathname)) {
+            const auth = request.headers.get('authorization') || '';
+            if (!env.DASH_TOKEN || !same(auth, `Bearer ${env.DASH_TOKEN}`)) { return json({ error: 'unauthorized' }, 401); }
+            if (url.pathname === '/api/protect-existing') {
+                const n = await protectExisting(env, now);
+                return json({ ok: true, protected: n });
+            }
+            if (url.pathname === '/api/lock-unregistered') {
+                // first the cars whose VIN was activated but that have not asked since
+                const { results } = await env.DB.prepare(`SELECT i.id FROM ${JOINED} WHERE r.install_id IS NULL AND a.vin IS NOT NULL`).all();
+                for (const r of results || []) { await activated(env, r.id, now); }
+                const r = await env.DB.prepare('UPDATE installs SET locked = 1 WHERE locked = 0 AND id NOT IN (SELECT install_id FROM registrations WHERE active = 1)').run();
+                return json({ ok: true, changed: (r.meta && r.meta.changes) || 0 });
+            }
+            const b = await body(request);
+            if (url.pathname === '/api/auto-lock') {
+                if (!b || typeof b.on !== 'boolean') { return json({ error: 'bad request' }, 400); }
+                await env.DB.prepare("INSERT INTO settings (k, v) VALUES ('auto_lock', ?1) ON CONFLICT(k) DO UPDATE SET v = ?1").bind(b.on ? '1' : '0').run();
+                return json({ ok: true, on: b.on });
+            }
+            const code = String((b && b.id) || '').toLowerCase();
+            if (!ID_PREFIX.test(code)) { return json({ error: 'The car code is 8 characters, 0-9 and A-F.' }, 400); }
+            const found = (await env.DB.prepare('SELECT id FROM installs WHERE id LIKE ?').bind(`${code}%`).all()).results || [];
+            if (found.length !== 1) { return json({ error: found.length ? 'More than one car has this code.' : 'No car with this code has checked in.' }, 404); }
+            const id = found[0].id;
+            const keep = (vin, active) => env.DB.prepare(`INSERT INTO registrations (install_id, vin, active, how, at) VALUES (?1, ?2, ?3, 'staff', ?4)
+                ON CONFLICT(install_id) DO UPDATE SET vin = CASE WHEN ?2 != '' THEN ?2 ELSE registrations.vin END, active = ?3, how = 'staff', at = ?4`).bind(id, vin, active, now).run();
+            if (url.pathname === '/api/deactivate') {
+                const car = await env.DB.prepare('SELECT vin FROM activations WHERE install_id = ?').bind(id).first();
+                const reg = await env.DB.prepare('SELECT vin FROM registrations WHERE install_id = ?').bind(id).first();
+                await keep((reg && reg.vin) || (car && car.vin) || '', 0);
+                await env.DB.prepare('UPDATE installs SET locked = 1 WHERE id = ?').bind(id).run();
+                return json({ ok: true });
+            }
+            const vin = String(b.vin || '').trim().toUpperCase();
+            if (!VIN.test(vin)) { return json({ error: 'The VIN is 17 characters, without I, O or Q.' }, 400); }
+            const other = await env.DB.prepare('SELECT install_id FROM registrations WHERE vin = ? AND active = 1 AND install_id != ?').bind(vin, id).first();
+            if (other && b.move !== true) { return json({ error: 'in use', other: other.install_id.slice(0, 8) }, 409); }
+            await env.DB.prepare('UPDATE registrations SET active = 0 WHERE vin = ? AND install_id != ?').bind(vin, id).run();
+            await keep(vin, 1);
+            await env.DB.prepare('UPDATE installs SET locked = 0 WHERE id = ?').bind(id).run();
+            return json({ ok: true });
         }
         if (request.method === 'POST' && url.pathname === '/v1/ping') {
             const b = await body(request);
@@ -213,12 +314,23 @@ export default {
             const id = url.searchParams.get('id') || '';
             let locked = false;
             if (UUID.test(id)) {
+                let fresh = false;
+                try { fresh = !(await env.DB.prepare('SELECT 1 FROM installs WHERE id = ?').bind(id).first()); } catch (e) { fresh = false; }
                 try { await record(env, request, id, url.searchParams.get('v'), url.searchParams.get('hmi'), now); } catch (e) { /* the feed answers anyway */ }
                 const vin = url.searchParams.get('vin');
                 if (vin) { await recordActivation(env, id, vin.toUpperCase(), now); }
                 try {
+                    // a VIN the BCS Installer activated counts from the first check-in that carries it
+                    const ok = await activated(env, id, now);
+                    // a brand-new install that BCS has not activated (installed from the GitHub source, not the BCS
+                    // Installer) is locked on its very first check-in while auto-lock is on
+                    // locked only once the fleet has been protected (see protectExisting): a brand-new install BCS has
+                    // not activated, installed from the GitHub source rather than the BCS Installer
+                    if (fresh && !ok && await autoLock(env.DB) && await protectedAt(env.DB)) {
+                        await env.DB.prepare('UPDATE installs SET locked = 1 WHERE id = ?').bind(id).run();
+                    }
                     const row = await env.DB.prepare('SELECT locked FROM installs WHERE id = ?').bind(id).first();
-                    locked = !!(row && row.locked);
+                    locked = !!(row && row.locked) && !ok;
                 } catch (e) { locked = false; }
             }
             let news = null;

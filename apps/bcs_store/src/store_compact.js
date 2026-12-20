@@ -169,6 +169,7 @@ function compact(W, H) {
         el('sheet', 'sheet', sx, sy, SW, SH, { radius: 24 }),
         el('icon', 'appIcon', sx + 40, sy + 36, 110, 110, { vicon: '', colors: '#3a4352,#232a35' }),
         text('title', sx + 176, sy + 44, SW - 216, 50, '', 41, 'bold'),
+        el('online', 'chips', sx + SW - 340, sy + 44, 300, 48, { items: [], align: 'right' }),      // the lock popup's
         text('text', sx + 176, sy + 100, SW - 216, 66, '', 26, 'label', DIM, { wrap: true }),
         button('also', sx + 176, sy + 176, SW - 216, 76, '', 'outline', 28, { vicon: 'trash', hidden: true }),
         button('now', sx + 40, sy + SH - 126, BW, 90, '', 'primary', 31, { color: BLUE }),

@@ -66,11 +66,12 @@ function placement(w, h) {
 
 /* The components in focus order: on a tab its side menu first; on a page
  * its own items, then Back, then the side menu; a confirm step only its
- * buttons, Cancel first. */
+ * buttons, Cancel first, and the BCS logo and the picture where they take taps (the lock screen: iDrive 8's
+ * box starts below the logo). */
 function ordered(st, page) {
     const cs = st.components;
     if (st.name === 'confirm') {
-        return ['later', 'now', 'also'].map((n) => cs.find((c) => c.name === n)).filter(Boolean);
+        return ['later', 'now', 'also', 'headerLogo', 'icon'].map((n) => cs.find((c) => c.name === n)).filter(Boolean);
     }
     if (!page) {
         return cs;
@@ -155,10 +156,9 @@ function itemsOf(st, page) {
                 const key = shown(k, o);
                 items.push({ x: k.x, y: k.y, w: k.w, h: k.h, r: 18, label: key, act: { do: 'key', key } });
             });
-        } else if (c.gpu === 'image' && o.act) {
-            // the only image this is for today is headerLogo (store_ui.js's view(), every screen): the backdoor
-            // tap (bcs_lock.js) needs a surface that is always on screen and never otherwise interactive
-            items.push({ x: b.x, y: b.y, w: b.w, h: b.h, r: 0, label: '', act: o.act });
+        } else if ((c.gpu === 'image' || c.gpu === 'appIcon') && o.act) {
+            // the lock screen's BCS logo and lock picture (store_ui.js lockedView): the backdoor's taps (bcs_lock.js)
+            items.push({ x: b.x, y: b.y, w: b.w, h: b.h, r: 0, label: 'BCS', act: o.act });
         }
     });
     return { items: items.filter((it) => it.act), regions };

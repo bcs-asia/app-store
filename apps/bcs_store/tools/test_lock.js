@@ -100,4 +100,27 @@ function tmpDir() {
     eq(b.tap(), false, 'and its own tap sequence is already spent too');
 })();
 
+// --- with a version (BCS Store): the backdoor works once for each version, and an update ends it ---
+(() => {
+    const dir = tmpDir();
+    let version = '3.4.59';
+    const make = () => new Lock({ dir, version: () => version });
+    const burst = (l) => { let n = 0; for (let i = 0; i < TAPS_NEEDED; i++) { if (l.tap()) { n += 1; } } return n; };
+    fs.writeFileSync(path.join(dir, 'lock-override'), '1');       // used for good in 3.4.58 or older
+    let l = make();
+    l.applyFeed([{ id: LOCK_COMPONENT_ID }]);
+    eq(l.wanted(), true, 'an exemption from before versions counted has ended');
+    eq(burst(l), 1, 'ten taps unlock it');
+    eq(l.wanted(), false, 'unlocked');
+    eq(make().wanted(), false, 'also after a restart in the same version');
+    eq(burst(make()), 0, 'and the taps are spent in this version');
+    version = '3.4.60';
+    l = make();
+    eq(l.wanted(), true, 'the next version is locked again, without hearing from the feed');
+    eq(burst(l), 1, 'and has its ten taps back');
+    eq(l.wanted(), false, 'unlocked for that version');
+    eq(l.applyFeed([]), false, 'BCS unlocks it');
+    eq(l.wanted(), false, 'unlocked anyway');
+})();
+
 console.log(`lock: ${checks} checks pass`);
