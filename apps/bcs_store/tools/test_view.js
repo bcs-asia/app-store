@@ -6,7 +6,7 @@
  *   node tools/test_view.js
  */
 const assert = require('assert');
-const { listed, sourceAuthor, sourceNames, withSources, rowState, rowAction, removable, undoable, groupState, statusLine, sourceLabel, sourceState, sourcesState, sourceActions,
+const { holdUpdater, listed, sourceAuthor, sourceNames, withSources, rowState, rowAction, removable, undoable, groupState, statusLine, sourceLabel, sourceState, sourcesState, sourceActions,
     sourceChannel, sourceAccount, tokenLabel, tokenState, tokenSources, accountsState, loginStatus, loginCode, phoneState, phoneAddress,
     parseSource, pickOptions, probeStatus, neededBy, removeRefusal, sourcesMessage, proxyUrlError, setClusterTime, clock } = require('../src/store_view.js');
 
@@ -388,3 +388,20 @@ clockCases.forEach((f, i) => {
     assert.strictEqual(got, want, `clock case ${i}: ${JSON.stringify(got)} != ${JSON.stringify(want)}`);
 });
 console.log(`store_view: ${cases.length + clockCases.length} cases pass`);
+
+// the MGU Store's keyless updater (0.8.89 and later) is not offered; BCS's, and an earlier one, are
+{
+    const up = (version, source, o) => st(Object.assign({ sources: [src({ id: 'mgu-store', label: 'robertnisipeanu/mgu-store', builtin: true }),
+        src({ id: 'bcs', type: 'https', label: 'https://github.com/bcs-asia/developers/releases/download/bcs-tools/catalog.json' })],
+    components: [row({}), row({ id: 'mgu-updater', kind: 'tool', title: 'Updater', installed: '0.8.88', version, source })] }, o));
+    const shown = (s) => { const c = holdUpdater(s).components[1]; return `${c.status} ${c.version} ${rowAction(c, null)}`; };
+    ['0.8.89', '0.8.90', '0.9.0', '1.0.0'].forEach((v) => assert.strictEqual(shown(up(v, 'mgu-store')), 'installed 0.8.88 null', v));
+    assert.strictEqual(shown(up('0.8.88', 'mgu-store')).split(' ')[0], 'update');
+    assert.strictEqual(shown(up('1.0.0', 'bcs')), 'update 1.0.0 install');
+    const raw = up('0.8.89', 'mgu-store');
+    assert.strictEqual(holdUpdater(raw).components[0], raw.components[0]);
+    assert.strictEqual(raw.components[1].status, 'update', 'the state itself is not changed');
+    assert.strictEqual(holdUpdater(null), null);
+    const none = up('0.8.89', 'mgu-store', { sources: undefined });
+    assert.strictEqual(holdUpdater(none), none);
+}

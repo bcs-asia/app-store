@@ -1,0 +1,24 @@
+{
+  "id": "mgu-updater",
+  "kind": "tool",
+  "version": "10.0.0",
+  "title": "Updater",
+  "description": "Installs, updates and removes apps and head-unit tools from its sources",
+  "requires": { "mgu-deploy": "0.8.42", "mgu-python": "1.0.2" },
+  "internet": true,
+  "uids": "state/internet-uids",
+  "build": ["make", "target"],
+  "files": [
+    { "path": "mgu-updater", "from": "bin/mgu-updater", "mode": "0755" },
+    { "path": "mgu-updaterd", "from": "build/target/mgu-updaterd", "mode": "0755" },
+    { "path": "updater.js", "from": "js/shim.js", "mode": "0644" },
+    { "path": "py/sitecustomize.py", "from": "js/py/sitecustomize.py", "mode": "0644" },
+    { "path": "updater.conf", "from": "updater.conf", "mode": "0644" }
+  ],
+  "units": [{ "name": "mgu-updater.service", "from": "systemd/mgu-updater.service", "runsInSafeMode": true },
+    { "name": "mgu-uid-recovery.service", "from": "systemd/mgu-uid-recovery.service" }],
+  "enable": [{ "unit": "mgu-updater.service", "target": "multi-user.target" },
+    { "unit": "mgu-uid-recovery.service", "target": "multi-user.target" }],
+  "recmgr": ["mgu-updater"],
+  "restart": []
+}

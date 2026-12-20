@@ -156,6 +156,12 @@ function rowOf(m, page) {
 function sources(m) {
     return m.connected && m.st && Array.isArray(m.st.sources) ? m.st.sources : null;
 }
+/* Why a component failed, in the updater's own words: only on BCS's own test car (it reads bcs-asia/developers); a
+ * customer's car says only that it failed. */
+function failure(m, c, mine) {
+    return c.error && !mine && (sources(m) || []).some((s) => /^bcs-asia\/developers$/i.test(String(s.label || s.repo || '')))
+        ? String(c.error).replace(/\s+/g, ' ').slice(0, 160) : '';
+}
 // What the Sources screen shows: every source but BCS's own (added or kept working the same, just never listed
 // or counted there, so their GitHub links stay off a screen a customer can open).
 function visibleSources(m) {
@@ -441,9 +447,10 @@ function sourceRow(s) {
 /* The Sources tab: every source but BCS's own, and Add source. */
 function sourcesView(m) {
     const srcs = visibleSources(m);
+    const note = m.note || restartFailed(m) || '';
     return {
-        note: { text: m.note || (restartFailed(m) || '') },
-        subtitle: { text: srcs ? plural(srcs.length, 'source') : '' },
+        note: { text: note },
+        subtitle: { text: srcs && !note ? plural(srcs.length, 'source') : '' },      // the note stands in the same place
         repos: srcs ? { items: srcs.map(sourceRow), empty: tr("None") } : { items: [], empty: '' },
         back: button('', { do: 'tab', tab: 'settings' }, { vicon: 'back', style: 'round', color: '#f4f7fb' }),
         addRepo: srcs ? button(tr("Add source"), { do: 'add-source' }, { vicon: 'plus', style: 'tinted', color: BLUE }) : hidden,
@@ -546,7 +553,7 @@ function appView(m, page) {
         // tileState's own failed tiles use the same word)
         desc: { text: c.description || '', lead: c.error && !mine ? tr("Failed") : '', leadColor: RED },
         // what an installed tool says is wrong (the updater's problem: mgu-render's page template)
-        problem: { text: c.problem || '' },
+        problem: { text: c.problem || failure(m, c, mine) },
         instLabel: { text: tr("Installed") },
         instValue: { text: c.installed || '–' },
         availLabel: { text: avail ? tr("Available") : '' },

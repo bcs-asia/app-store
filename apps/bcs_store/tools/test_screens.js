@@ -393,6 +393,14 @@ f = laterOf({ stack: [{ name: 'main' }, { name: 'app', id: 'car_vitals' }] });
 // a failed apply shows that it failed - never the updater's own raw error text
 eq([f.items.map((i) => i.label).slice(0, -6), f.values.desc.lead],
     [['Try again', 'Back'], 'Failed']);
+// BCS's own test car (the source bcs-asia/developers) shows the updater's reason
+eq(text(f, 'problem'), '', 'a customer\'s car: no reason');
+{
+    const was = later.sources;
+    later.sources = (was || []).concat({ id: 'dev', label: 'bcs-asia/developers', type: 'github', status: 'ok' });
+    eq(text(laterOf({ stack: [{ name: 'main' }, { name: 'app', id: 'car_vitals' }] }), 'problem'), later.components[0].error, 'the test car: the reason');
+    later.sources = was;
+}
 // with the updater's applyFailed: a failed first install also has Remove (clears it); a failed removal's Try again removes
 later.components[0].applyFailed = 'install';
 eq(laterOf({ stack: [{ name: 'main' }, { name: 'app', id: 'car_vitals' }] }).items.map((i) => i.label).slice(0, -6),
@@ -510,6 +518,9 @@ eq(text(f, 'subtitle'), 'USB STICK · 2 packages');
 f = screen('sources');
 eq(f.labels.slice(6), ['Back', 'robertnisipeanu/mgu-store', 'cauliflower/idrive7-apps', 'IterioDev/car-apps', 'USB STICK', 'Add source', 'Refresh']);
 eq(text(f, 'subtitle'), '4 sources');
+// a message stands where the number of sources does: alone
+f = frame(fixture.model({ tab: 'sources', note: 'Remove failed: forbidden' }, fixture.state()), { textScale: 1, focus: 0, scroll: {} });
+eq([text(f, 'note'), text(f, 'subtitle')], ['Remove failed: forbidden', '']);
 // Settings: a row per page (Wi-Fi, Accounts, Phone access, Preferred connection, Proxy, System), none without its feature
 f = screen('settings');
 const rowIds = (g) => g.values.accessLeft.items.concat(g.values.accessRight.items).map((i) => i.id);

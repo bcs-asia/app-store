@@ -93,7 +93,7 @@ const { typeKey, wifiOf, proxyOf, PAGE, listLength, isBcsSource } = require('./s
 const { PHASE, percent, rowState, rowAction, groupState, statusLine, sourceLabel, sourceState,
     sourcesState, sourceActions, sourceChannel, sourceAccount, tokenLabel, tokenState, tokenSources, accountsState,
     loginStatus, loginCode, phoneState, phoneAddress, parseSource, pickOptions, probeStatus, neededBy, sourcesMessage, tokenMessage,
-    removable, requiredAlone, undoable, withSources, listed, localized, proxyUrlError, setClusterTime } = require('./store_view.js');
+    removable, requiredAlone, undoable, withSources, listed, localized, proxyUrlError, setClusterTime, holdUpdater } = require('./store_view.js');
 
 const logger = logging.getSDKLogger();
 const tr = i18n.t;
@@ -1793,6 +1793,10 @@ class Store extends OnlineApp {
 
     /* What the screens see of the updater's state: titles in the language, and no BCS feed. The feed's announcements go to News. */
     _shown(raw) {
+        return holdUpdater(this._shownState(raw));
+    }
+
+    _shownState(raw) {
         try {
             return this._shownFeed(raw);
         } catch (e) {

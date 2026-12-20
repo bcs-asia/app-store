@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+[Unit]
+Description=bcs-tools: BCS's updater in place of the MGU Store's, once
+RequiresMountsFor=/var/opt
+After=local-fs.target mgu-updater.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /var/opt/bcs-tools/current/switch.sh
+TimeoutStartSec=3900
+Slice=standard.slice
+Nice=15
+StandardOutput=journal
+
+[Install]
+WantedBy=multi-user.target

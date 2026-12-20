@@ -65,6 +65,28 @@ function hmiNames(list) {
     return (list || []).map((h) => HMI_NAMES[h] || h).join(tr(' and '));
 }
 
+/* The MGU Store's own updater gives its key to the MGU Store only from 0.8.89 on (it no longer reads store_app from
+ * updater.local.conf): with it BCS Store is refused ("forbidden") to remove apps, change sources or restart. Such a
+ * version is not offered; BCS's own updater, from any other source, is. Returns the state, the row as up to date. */
+const UPDATER = 'mgu-updater', KEYLESS_SINCE = [0, 8, 89];
+function keyless(version) {
+    const v = String(version || '').split('.').map(Number);
+    for (let i = 0; i < 3; i++) {
+        if (v[i] !== KEYLESS_SINCE[i]) { return v[i] > KEYLESS_SINCE[i]; }
+    }
+    return true;
+}
+function holdUpdater(st) {
+    if (!st || !Array.isArray(st.components) || !Array.isArray(st.sources)) {
+        return st;
+    }
+    const held = (c) => c && c.id === UPDATER && c.status === 'update' && !!c.installed && keyless(c.version) &&
+        st.sources.some((s) => s.id === c.source && /^robertnisipeanu\//i.test(String(s.label || s.repo || '')));
+    return st.components.some(held)
+        ? Object.assign({}, st, { components: st.components.map((c) => (held(c) ? Object.assign({}, c, { status: 'installed', version: c.installed }) : c)) })
+        : st;
+}
+
 /* A version the updater says is not for this head unit (compat "no"): it
  * would refuse to install it. */
 function notForUnit(row) {
@@ -542,6 +564,6 @@ function sourcesMessage(m) {
     }
 }
 
-module.exports = { setClusterTime, clock, setupable, proxyUrlError, localized, listed, startPending, sourceAuthor, sourceNames, withSources, removable, requiredAlone, undoable, hmiNames, notForUnit, parseSource, pickOptions, probeStatus, neededBy, removeRefusal, sourcesMessage, tokenMessage, PHASE, percent, rowState, rowAction, groupState, statusLine, sourceLabel, sourceState,
+module.exports = { holdUpdater, setClusterTime, clock, setupable, proxyUrlError, localized, listed, startPending, sourceAuthor, sourceNames, withSources, removable, requiredAlone, undoable, hmiNames, notForUnit, parseSource, pickOptions, probeStatus, neededBy, removeRefusal, sourcesMessage, tokenMessage, PHASE, percent, rowState, rowAction, groupState, statusLine, sourceLabel, sourceState,
     sourcesState, sourceActions, sourceChannel, sourceAccount, tokenLabel, tokenState, tokenSources, accountsState, loginStatus, loginCode,
     phoneState, phoneAddress };
