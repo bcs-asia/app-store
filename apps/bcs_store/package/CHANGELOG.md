@@ -1,5 +1,23 @@
 # Changelog
 
+## 3.4.58
+
+- Added: the Store brings BCS's own updater. It requires the new tool "BCS Tools", which is installed with this update and
+  puts BCS's updater and deploy tool in at the next start of the head unit. This also repairs a car where the MGU Store's
+  updater 0.8.89 was installed ("forbidden" on Remove, Restart head unit, sources). Nothing else on the car changes.
+
+## 3.4.57
+
+- The MGU Store's updater 0.8.89 and later is no longer offered as an update, alone or with Update all: it gives its key only to the MGU
+  Store, so with it BCS Store is refused ("forbidden") to remove apps, change sources or restart the head unit. BCS's own
+  updater is offered.
+- Fixed: on Sources, a message ("Remove failed: ...") was drawn over the number of sources. The message now stands alone.
+
+## 3.4.56
+
+- Added, for BCS's own test car only (a car that has the source bcs-asia/developers): the page of an app or tool that
+  failed says why, in the updater's words. Customers' cars still say only "Failed".
+
 ## 3.4.55
 
 - Fixed: the theme chosen in Settings > Theme went back to BCS White Christmas. Saving it used an option that iDrive 7's

@@ -22,6 +22,14 @@ jobs:
           gh release view "v$V" >/dev/null 2>&1 && gh release delete "v$V" --yes || true
           gh release create "v$V" release-assets/v$V/* --latest \
             --title "BCS Store $V" --notes-file release-assets/v$V/RELEASE_NOTES.md
+      - name: BCS's own tools (what the BCS updater reads; before the Store that brings it)
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          [ -f release-assets/tools/catalog.json ] || exit 0
+          gh release view tools >/dev/null 2>&1 || gh release create tools --title "BCS Tools" --latest=false \
+            --notes "What the BCS updater reads its tools from. Source: bcs-tools/ (GPL-3.0-or-later)."
+          gh release upload tools release-assets/tools/*.tgz --clobber
+          gh release upload tools release-assets/tools/catalog.json --clobber
       - name: OTA catalog release
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
