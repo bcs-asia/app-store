@@ -303,6 +303,9 @@ function statusLine(st, connected, secret) {
     if (st.rebooting) {
         return tr("Restarting");
     }
+    if (secret === false) {         // the updater runs but gave this Store no key: BCS's own goes in at the next start
+        return tr("Restart the head unit to finish setup");
+    }
     if (st.safeMode) {
         return tr("Safe mode");
     }

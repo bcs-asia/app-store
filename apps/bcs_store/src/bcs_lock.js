@@ -15,6 +15,11 @@
  * cached locally, keeps the lock in effect between check-ins (so later going properly offline does not quietly
  * un-lock it either) - updated every time the feed is read again, in either direction.
  *
+ * One exception (3.4.61), only where opts.known is given (BCS Store): a brand-new install starts locked, until BCS has answered
+ * once (begin() marks it, applyFeed() ends it). Before, it stayed open until the first answer, which on a car set up with
+ * the MGU Store never came before a restart: its updater gives BCS Store no key, so the feed could not be added. An install
+ * that was there before is never marked, so an update locks nobody; a car with BCS's activation token (known) is not held.
+ *
  * The backdoor: tapping the BCS logo TAPS_NEEDED times, each within TAP_WINDOW_MS of the last, lifts the lock on this
  * one install without internet, to get a technician unstuck. With opts.version (BCS Store, 3.4.59) it works once for
  * each version of the app: the marker holds the version it was used in, so an update ends the exemption (a car BCS
@@ -35,9 +40,21 @@ class Lock {
         // fixture that reassigns the data directory after construction (tools/test_store.js's app._dataDir) is honoured
         this.dir = typeof o.dir === 'function' ? o.dir : () => o.dir;
         this.version = typeof o.version === 'function' ? o.version : () => o.version;
+        this.known = typeof o.known === 'function' ? o.known : null;
         this._taps = 0;
         this._tapAt = 0;
     }
+
+    /* At the app's start, before its install id is made: a data folder with no id and no lock file is a new install, which waits
+     * for BCS's first answer. A marker that cannot be written leaves it open. */
+    begin() {
+        if (this.known && !this._read('install-id') && !this._read('lock-state') && !this._read('lock-override')) {
+            this._write('lock-pending', '1');
+        }
+    }
+
+    /* A new install BCS has not answered yet. */
+    pending() { return !!this.known && this._read('lock-pending') === '1'; }
 
     /* What the marker holds when the backdoor was used here: the app's version, or '1' where the app gives none. */
     _mark() { return String(this.version() || '') || '1'; }
@@ -71,6 +88,9 @@ class Lock {
     applyFeed(components) {
         const locked = Array.isArray(components) && components.some((c) => this.isMarker(c));
         this._write('lock-state', locked ? '1' : '0');
+        if (this.pending()) {
+            try { fs.unlinkSync(this._file('lock-pending')); } catch (e) { this._write('lock-pending', '0'); }
+        }
         return locked;
     }
 
@@ -79,6 +99,9 @@ class Lock {
     wanted() {
         if (this.overridden()) {
             return false;
+        }
+        if (this.pending() && !this.known()) {
+            return true;
         }
         return this._read('lock-state') === '1';
     }
