@@ -828,6 +828,26 @@ function run() {
             eq(locked.screen, 'confirm', 'locked: a popup');
             eq(locked.values.text.text, 'This Store is not activated, please contact your installer or BCS Team for the unlock', 'locked: its message');
             eq(/^[0-9A-F]{8}$/.test(app._drawnModel().carCode), true, 'the car code is the start of the install id');
+            {   // 3.4.61: a new install on the MGU Store's updater (no key): locked with its code, told to restart, no endless ring
+                const lk = app._lock, dir0 = app._dataDir, tried = app._bcsSourceAttempted, asked = app._stForSources;
+                app._dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bcs-new-'));
+                app._bcsSourceAttempted = {};
+                const sf = path.join(DATA, 'updater-secret'), st0 = fs.readFileSync(sf, 'utf8'), n0 = sent.length;
+                fs.unlinkSync(sf);
+                lk.begin();
+                const nm = Object.assign(app._drawnModel(), { tab: 'store', stack: [] });
+                eq([nm.locked, nm.secret, nm.more, /^[0-9A-F]{8}$/.test(nm.carCode)], [true, false, null, true], 'new install without the key: locked, with a car code, no ring');
+                eq([storeUi.view(nm).screen, storeUi.view(nm).values.note.text, storeUi.view(nm).values.also.hidden], ['confirm', 'Restart the head unit to finish setup, then press Check again', true], 'it says to restart');
+                app._ensureBcsSources(ST);
+                eq(sent.length, n0, 'nothing sent without the key');
+                fs.writeFileSync(sf, st0);
+                app._ensureBcsSources(ST);
+                eq([sent.length - n0, sent[sent.length - 1].op, /feed\.json\?id=/.test(sent[sent.length - 1].url)], [1, 'source-add', true], 'with the key: BCS is asked first, before the other sources');
+                sent.length = n0;
+                app._bcsSourceAttempted = tried;
+                app._stForSources = asked;
+                app._dataDir = dir0;
+            }
             eq(storeUi.view(Object.assign({}, lockedM, { carCode: 'ABCD1234' })).values.later.text, 'Car code: ABCD1234', 'and is on the popup');
             ['app', 'settings', 'phone', 'theme', 'type'].forEach((name) => eq(storeUi.view(Object.assign({}, lockedM, { stack: [{ name: 'main' }, { name }] })).screen,
                 'confirm', `locked: over the ${name} page too`));

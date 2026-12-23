@@ -372,7 +372,7 @@ function storeView(m, kind) {
     return {
         title: { text: kind === 'tool' ? "Tools" : tr("Apps") },
         subtitle: terms.length && !busyRow ? { text: tr("{0} found", found.length), color: DIM } : busyRow ? { text: `${busy.phase === 'download' ? tr("Downloading {0} %", percent(busy)) : tr(PHASE[busy.phase] || 'Installing')} · ${named(m, busyRow)}`, color: BLUE }
-            : { text: m.connected ? statusLine(st, true) : statusLine(null, false, m.secret), color: DIM },
+            : { text: m.connected ? statusLine(st, true, m.secret) : statusLine(null, false, m.secret), color: DIM },
         online: { items: wifiChip(m) },
         // Search types the words (the speller / drawn keyboard); with a search on, its button shows the words and clears them
         search: m.connected && !crowded && !installedOnly ? (terms.length ? button(query.length > 14 ? query.slice(0, 13) + '…' : query, { do: 'search-clear' }, { vicon: 'close', style: 'primary', color: BLUE, size: 28 })
@@ -967,7 +967,10 @@ const lockedPage = (page) => !!page && (page.name === 'wifi' || (page.name === '
 const LOCKED_TEXT = 'This Store is not activated, please contact your installer or BCS Team for the unlock';
 function lockedView(m) {
     const online = !!(m.connected && m.st && m.st.online);
-    const wifi = !!wifiOf(m);
+    // no key from the updater yet (installed from the MGU Store): BCS's updater goes in at the next start, and until then
+    // the Store can neither ask BCS nor change the Wi-Fi
+    const setup = m.secret === false;
+    const wifi = !setup && !!wifiOf(m);
     return {
         online: { items: wifiChip(m) },
         icon: { vicon: 'lock', kind: 'service', colors: '#3a4352,#232a35', act: { do: 'logo-tap' } },
@@ -977,7 +980,7 @@ function lockedView(m) {
         now: button(m.checking ? 'Checking...' : 'Check again', { do: 'check-updates' }, { vicon: 'refresh', style: 'primary', color: BLUE,
             disabled: !m.connected || !!m.checking }),
         later: button(m.carCode ? `Car code: ${m.carCode}` : '', null, { vicon: '', style: 'outline', hidden: !m.carCode }),
-        note: { text: online ? '' : wifi ? 'No internet: connect to Wi-Fi, then press Check again'
+        note: { text: setup ? 'Restart the head unit to finish setup, then press Check again' : online ? '' : wifi ? 'No internet: connect to Wi-Fi, then press Check again'
             : 'No internet: connect the car to Wi-Fi or a phone hotspot, then press Check again' },
         headerLogo: { act: { do: 'logo-tap' } }
     };

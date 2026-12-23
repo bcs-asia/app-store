@@ -123,4 +123,31 @@ function tmpDir() {
     eq(l.wanted(), false, 'unlocked anyway');
 })();
 
+// --- 3.4.61, with opts.known (BCS Store): a new install is locked until BCS answers; one that was there before is not ---
+(() => {
+    const make = (dir, known) => new Lock({ dir, version: () => '3.4.61', known: () => !!known });
+    let dir = tmpDir();
+    let l = make(dir); l.begin();
+    eq([l.pending(), l.wanted()], [true, true], 'new install: locked at once');
+    fs.writeFileSync(path.join(dir, 'install-id'), 'x');
+    l = make(dir); l.begin();
+    eq(l.wanted(), true, 'still locked after a restart, until BCS answers');
+    eq(make(dir, true).wanted(), false, 'a car with an activation token is not held');
+    l.applyFeed([]);
+    eq([l.pending(), l.wanted()], [false, false], 'BCS answers not locked: open');
+    l.begin();
+    eq(l.wanted(), false, 'and stays open');
+    dir = tmpDir(); l = make(dir); l.begin(); l.applyFeed([{ id: LOCK_COMPONENT_ID }]);
+    eq([l.pending(), l.wanted()], [false, true], 'BCS answers locked: locked');
+    ['install-id', 'lock-state', 'lock-override'].forEach((n) => {
+        dir = tmpDir(); fs.writeFileSync(path.join(dir, n), '0'); l = make(dir); l.begin();
+        eq(l.wanted(), false, `an install from before (${n}): the update does not lock it`);
+    });
+    dir = tmpDir(); l = make(dir); l.begin();
+    for (let i = 0; i < TAPS_NEEDED; i++) { l.tap(); }
+    eq(l.wanted(), false, 'ten taps open a new install too');
+    dir = tmpDir(); l = new Lock({ dir }); l.begin();
+    eq(l.wanted(), false, 'other apps (no opts.known): open until told, as before');
+})();
+
 console.log(`lock: ${checks} checks pass`);

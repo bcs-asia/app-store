@@ -380,7 +380,8 @@ class Store extends OnlineApp {
         // Whether BCS has remotely locked this install (src/bcs_lock.js), and the one-time backdoor (the BCS logo,
         // tapped - store_ui.js's headerLogo act, case 'logo-tap' below). Fails open: false until the feed has
         // actually said otherwise (see bcs_lock.js's own header for why).
-        this._lock = new Lock({ dir: () => this._dataDir || DATA_DIR, version: () => this._version() });
+        this._lock = new Lock({ dir: () => this._dataDir || DATA_DIR, version: () => this._version(),
+            known: () => !this._feedOn || !!this._tokenVin() });    // a new install waits for BCS's answer
         this._lockSaid = null;          // whether the lock was on at the last look (_lockStep)
         // A replaceable backdrop photo for Apps/Tools/USB (src/bcs_custom_bg.js): read once at launch, and again
         // whenever the look changes, so an override file dropped at <data>/background/<key>.(png|jpg|webp) shows up
@@ -569,6 +570,7 @@ class Store extends OnlineApp {
             this._wipeFeedData();      // feed off: no install id is made, and what an earlier version kept is deleted
             return;
         }
+        this._lock.begin();        // before the id is made: no id yet is how a new install is told from an updated one
         try {
             this._stats.id();
         } catch (e) {
@@ -1007,7 +1009,7 @@ class Store extends OnlineApp {
      * which would otherwise still install and remove. */
     _lockStep(st) {
         const locked = this._lock.wanted();
-        if (locked && st.web && st.web.enabled && !this._lockWebOff) {
+        if (locked && st.web && st.web.enabled && !this._lockWebOff && readSecret()) {
             this._lockWebOff = this._privileged({ op: 'web', enable: false });
         }
         if (locked === this._lockSaid) {
@@ -1938,7 +1940,8 @@ class Store extends OnlineApp {
 
     _morePending(st) {
         const sources = st && Array.isArray(st.sources) ? st.sources : null;
-        if (!sources || !this._connected) {
+        // without the updater's key no source can be added: nothing waits, so no ring that never ends
+        if (!sources || !this._connected || !readSecret()) {
             return 0;
         }
         const have = (repo) => sources.some((src) => String(src.label || src.repo || '').toLowerCase() === repo.toLowerCase());
@@ -2042,6 +2045,10 @@ class Store extends OnlineApp {
         this._stForSources = st;
         if (this._dropRetiredSources(st)) {
             return;
+        }
+        // a new install waits for BCS's answer behind the lock popup: the feed goes in before the other sources
+        if (this._lock.pending()) {
+            try { if (this._ensureFeed(st)) { return; } } catch (e) { logger.warn(`BCS feed not set up: ${e.message}`); }
         }
         const have = (repo) => st.sources.some((src) => String(src.label || src.repo || '').toLowerCase() === repo.toLowerCase());
         // the wanted list's own position decides core vs waits (not BCS_SOURCES' raw index): a head unit that skips an
@@ -2387,7 +2394,7 @@ class Store extends OnlineApp {
         const st = this._st;
         const connected = this._connected && !!st;
         this._set(C.status, 'Text', this._lock.wanted() ? `${LOCKED_TEXT} (${this._carCode()})`
-            : connected ? statusLine(st, true) : statusLine(null, false, !!readSecret()), 'Text');
+            : connected ? statusLine(st, true, !!readSecret()) : statusLine(null, false, !!readSecret()), 'Text');
         this._set(C.check, 'Text', connected && st.catalog.checking ? tr("Checking") : tr("Check for updates"), 'Text');
         // the first item that takes the focus: the start screen opens on it
         this._show(C.safeModeOff, connected && !!st.safeMode && !st.busy);
