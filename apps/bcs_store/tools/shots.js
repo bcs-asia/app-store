@@ -87,8 +87,11 @@ async function main() {
             jobs.push(base);
         }
     }
-    const script = jobs.map((b) => `build/host/mgu-render --replay /out/sessions/${b}.bin --out /out/sessions/${b}.pam`).join(' && ');
-    const r = cp.spawnSync('docker', ['run', '--rm', '-v', `${RENDER}:/w`, '-v', `${out}:/out`, '-w', '/w', '-u',
+    // MGU_RENDER=<a mgu-render built for this machine>: run it here, without the test image
+    const local = process.env.MGU_RENDER;
+    const script = jobs.map((b) => `${local || 'build/host/mgu-render'} --replay ${local ? out : '/out'}/sessions/${b}.bin --out ${local ? out : '/out'}/sessions/${b}.pam`).join(' && ');
+    const r = local ? cp.spawnSync('sh', ['-c', script], { stdio: ['ignore', 'ignore', 'inherit'], env: Object.assign({ EGL_PLATFORM: 'surfaceless', LIBGL_ALWAYS_SOFTWARE: '1' }, process.env) })
+        : cp.spawnSync('docker', ['run', '--rm', '-v', `${RENDER}:/w`, '-v', `${out}:/out`, '-w', '/w', '-u',
         `${process.getuid()}:${process.getgid()}`, 'mgu-render-test', 'sh', '-c', script], { stdio: ['ignore', 'ignore', 'inherit'] });
     if (r.status !== 0) {
         throw new Error('mgu-render --replay failed');

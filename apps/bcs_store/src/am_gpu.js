@@ -26,6 +26,7 @@ const list = (s) => String(s || '').split(',').map((x) => x.trim()).filter(Boole
 const DRAW = {
     text: (cv, t, b, o) => {
         const c = t[o.color] || o.color || t.text;
+        if (!o.wrap && o.shrink) o.size = W.shrink(cv, o.text, b.w, o.size, o.font, o.shrink);     // a long line smaller before it is cut
         if (!o.wrap) return cv.text(W.fit(cv, o.text, b.w, o.size, o.font), o.align === 'center' ? b.x + b.w / 2 : o.align === 'right' ? b.x + b.w : b.x,
             b.y + o.size * 0.8, o.size, c, { font: o.font, align: o.align });
         // wrapped (left aligned): each line of the text a paragraph, as many lines as the box holds; o.lead a first

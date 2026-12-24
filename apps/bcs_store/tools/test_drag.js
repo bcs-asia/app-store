@@ -50,11 +50,11 @@ async function main() {
     const out = fs.mkdtempSync(path.join(os.tmpdir(), 'store-drag-'));
     const many = fixture.state();
     for (let i = 0; i < 30; i++) {
-        many.components.push(Object.assign({}, many.components[3], { id: `x${i}`, title: `Extra ${i}`, installed: '1.0.0', status: 'installed' }));
+        many.components.push(Object.assign({}, many.components[3], { id: `x${i}`, title: `Extra ${i}`, installed: null, status: 'available', kind: i % 2 ? 'tool' : 'app' }));
     }
     const jobs = [];
-    for (const [tab, key] of [['store', 'store.grid'], ['installed', 'installed.apps']]) {
-        const m = fixture.model({ tab }, many);
+    for (const [tab, key] of [['store', 'store.grid'], ['tools', 'tools.grid']]) {
+        const m = fixture.model({ tab, view: 'community', limit: { app: 60, tool: 60 } }, many);
         for (const unit of UNITS) {
             const p = placement(unit.w, unit.h);
             const d = dragOf(m, { textScale: p.scale, scroll: {}, layout: p.layout }, key);
@@ -66,18 +66,21 @@ async function main() {
                 await session(path.join(out, `${base}-whole.bin`), unit, (gpu) =>
                     gpu.frame(frame(m, { textScale: p.scale, focus: -1, scroll: { [key]: top }, layout: p.layout }).rec));
                 await session(path.join(out, `${base}-drag.bin`), unit, (gpu) => {
-                    const n = Math.min(d.rows, Math.ceil(d.shown) + 3);
+                    const n = Math.min(d.rows, d.across ? Math.floor(4096 / (d.step * p.scale)) : Math.ceil(d.shown) + 3);
                     const baseL = kit.makeLayer(d.rec.w, d.rec.h, (r) => r.append(d.rec), p.scale);
-                    const rowsL = kit.makeLayer(d.box.w, n * d.step, (r) => r.append(d.draw(0, n)), p.scale);
+                    const rowsL = kit.makeLayer(d.across ? n * d.step : d.box.w, d.across ? d.box.h : n * d.step, (r) => r.append(d.draw(0, n)), p.scale);
                     gpu.frame(dragFrame(d, baseL, rowsL, 0, top, p.scale));
                 });
                 jobs.push(base);
             }
         }
     }
+    // MGU_RENDER=<a mgu-render built for this machine>: run it here, without the test image
+    const local = process.env.MGU_RENDER;
     const script = jobs.map((b) => ['whole', 'drag'].map((k) =>
-        `build/host/mgu-render --replay /out/${b}-${k}.bin --out /out/${b}-${k}.pam`).join(' && ')).join(' && ');
-    const r = cp.spawnSync('docker', ['run', '--rm', '-v', `${RENDER}:/w`, '-v', `${out}:/out`, '-w', '/w', '-u',
+        `${local || 'build/host/mgu-render'} --replay ${local ? out : '/out'}/${b}-${k}.bin --out ${local ? out : '/out'}/${b}-${k}.pam`).join(' && ')).join(' && ');
+    const r = local ? cp.spawnSync('sh', ['-c', script], { stdio: ['ignore', 'ignore', 'inherit'], env: Object.assign({ EGL_PLATFORM: 'surfaceless', LIBGL_ALWAYS_SOFTWARE: '1' }, process.env) })
+        : cp.spawnSync('docker', ['run', '--rm', '-v', `${RENDER}:/w`, '-v', `${out}:/out`, '-w', '/w', '-u',
         `${process.getuid()}:${process.getgid()}`, 'mgu-render-test', 'sh', '-c', script], { stdio: ['ignore', 'ignore', 'inherit'] });
     if (r.status !== 0) {
         throw new Error('mgu-render --replay failed');

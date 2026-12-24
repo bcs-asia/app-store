@@ -89,8 +89,12 @@ function screens() {
     const webOn = Object.assign({}, st, { web: { enabled: true, urls: ['http://172.16.222.97:8470/'], error: null } });
     const main = [{ name: 'main' }];
     return [
+        ['home', { tab: 'home', stack: main }],
         ['store', { tab: 'store', stack: main }],
-        ['store-apps', { tab: 'store', filter: 'app', stack: main, focus: 9 }],
+        ['store-community', { tab: 'store', view: 'community', stack: main, focus: 10 }],
+        ['search', { tab: 'store', query: 'er', stack: main }],
+        ['owned', { tab: 'owned', stack: main }],
+        ['owned-tools', { tab: 'owned', view: 'tools', stack: main }],
         ['tools', { tab: 'tools', stack: main }],
         ['sources', { tab: 'sources', stack: main }],
         ['system', { tab: 'settings', stack: main.concat([{ name: 'system' }]) }],
@@ -163,7 +167,7 @@ function screens() {
         ['prefer', { tab: 'settings', stack: main.concat([{ name: 'prefer' }]) }],
         // the proxy: off, on, failing; its address typed
         ['proxy', { tab: 'settings', stack: main.concat([{ name: 'proxy' }]) }],
-        ['theme', { tab: 'settings', stack: main.concat([{ name: 'theme' }]) }],
+        ['settings-titan', { tab: 'settings', stack: main, look: 'titan' }],
         // Announcements: a photo and text, the first time shown (NEW), one without a photo, none; the Settings row and tab with news
         ['news', { tab: 'news', stack: main, news: { count: 3, index: 0, unseen: 0, item: { id: 'a', title: 'New: Luxury Carbon theme',
             text: 'Choose it in Settings > Theme: carbon fibre, black glass cards and gold buttons. Update the Store to 3.3.0 to get it.', date: '2026-11-19',
@@ -179,7 +183,7 @@ function screens() {
         ['locked-wifi', { tab: 'store', stack: main.concat([{ name: 'wifi' }]), locked: true, carCode: '0B0E7C52' }],
         ['news-empty', { tab: 'news', stack: main }],
         ['news-new', { tab: 'settings', stack: main, news: { count: 3, index: 0, unseen: 2, item: null } }],
-        ['theme-red', { tab: 'settings', stack: main.concat([{ name: 'theme' }]), look: 'red' }],
+        ['settings-red', { tab: 'settings', stack: main, look: 'red' }],
         ['proxy-on', { tab: 'settings', stack: main.concat([{ name: 'proxy' }]) }, proxySt({ on: true, kind: 'socks5', address: '192.168.8.1:7891' })],
         ['proxy-error', { tab: 'settings', stack: main.concat([{ name: 'proxy' }]) },
             proxySt({ on: true, kind: 'http', address: '192.168.8.1:7890', error: 'proxy 192.168.8.1:7890: connection refused (5 tries)' })],

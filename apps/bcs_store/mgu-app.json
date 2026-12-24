@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "bcs_store",
-  "version": "3.4.61",
+  "version": "3.5.0",
   "tree": "package",
   "modules": [
     "src/store.js",
@@ -26,10 +26,10 @@
     "src/bcs_lock.js",
     "src/bcs_fs.js",
     "src/bcs_takeover.js",
+    "src/bcs_id.js",
     "src/bcs_config.js",
     "src/bcs_custom_bg.js",
     "src/bcs_bg.js",
-    "src/am_screens.js",
     "src/am_gpu.js",
     "src/am_elements.js",
     "src/am_widgets.js",
@@ -45,6 +45,8 @@
     "src/kit_themes.js",
     "src/font_regular.js",
     "src/font_semibold.js",
+    "src/font_wide.js",
+    "src/bcs_ui.js",
     "lib/mgu_render_client.js"
   ],
   "sdk": [

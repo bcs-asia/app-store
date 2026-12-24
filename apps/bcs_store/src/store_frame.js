@@ -1,7 +1,7 @@
 'use strict';
 /**
  * One frame of the Store's renderer screens: the page on top's screen
- * (src/am_screens.js) with its values (src/store_ui.js), drawn by am_gpu.js
+ * (src/store_compact.js) with its values (src/store_ui.js), drawn by am_gpu.js
  * in design pixels, and what on it can be pressed, in focus order, with
  * where it is: the controller's proxies (src/store_drawn.js), touch and the
  * focus ring use the same list. No I/O (tools/test_screens.js).
@@ -13,7 +13,7 @@
  *   dragFrame(drag, baseLayer, rowsLayer, from, top, textScale) -> one frame of that drag
  *   toward(items, i, dir) -> the item the controller's tilt dir ('N', 'E', 'S', 'W') moves the focus to from item i
  *
- * layout: placement()'s; the iDrive 8 design when null.
+ * layout: placement()'s; iDrive 7's when null.
  *
  * items: { x, y, w, h, r, label, act, reveal?, box? }; an item of a grid or
  * list carries box: its grid's or list's box, which bounds where it takes a
@@ -23,25 +23,26 @@
  * scroll ({ key: rows scrolled, fractional }) is kept by the caller and
  * follows the focus.
  */
-const SCREENS = require('./am_screens.js');
 const { record } = require('./am_gpu.js');
 const { Recorder } = require('./kit_record.js');
 const { withAlpha } = require('./kit_canvas.js');
-const { theme: kitTheme } = require('./kit_themes.js');
 const look = require('./bcs_look.js');
 const { BG, CARBON, XMAS } = require('./bcs_bg.js');
 const customBg = require('./bcs_custom_bg.js');
 const { view, icons } = require('./store_ui.js');
 const { tabCells } = require('./am_widgets.js');
-const { gridView, listView, navItems, rightBoxes, keyBoxes, shown, cardBox, cardLayout } = require('./am_store_widgets.js');
+const { gridView, listView, navItems, rightBoxes, keyBoxes, shown, cardBox } = require('./am_store_widgets.js');
+const { cardButton } = require('./bcs_ui.js');
 const { compact } = require('./store_compact.js');
 const { t } = require('./i18n.js');
 
-/* The part of the design the renderer's box shows: the screens' content
- * (the side menu at x 126 to the right edge, the title at y 114 to the
- * bottom at 840), with a margin. */
-const VIEWPORT = { x: 106, y: 100, w: 2754, h: 756 };
-const COMPACT_H = 700;                    // a box lower than this gets src/store_compact.js's layout
+const COMPACT_H = 700;                    // a box lower than this (iDrive 7) is laid out at scale 1
+const DESIGN_H = 632;                     // a higher one (iDrive 8) as this high, scaled up
+/* The layout when a caller gives none (tests, sizes alone): iDrive 7's. */
+let baseLayout = null;
+const base = () => baseLayout || (baseLayout = compact(1796, 632));
+// a rectangle's colour by the look's name for it (src/bcs_look.js ui)
+const SURFACES = { surf: () => look.get().ui.surf, surf2: () => look.get().ui.surf2, seg: () => look.get().ui.surfSolid, panelTop: () => look.get().ui.surf2 };
 const FOCUS = '#ffffff';
 const EPS = 1e-6;                         // rows: a scrolled row this close to the edge counts as shown
 const SIZES = ['rowH', 'tileH', 'size'];  // a layout's own sizes: kept over the values' (made for the design)
@@ -50,18 +51,16 @@ const measure = new Recorder(1, 1);       // text widths, as drawn
 const WORDS = ['text', 'title', 'label', 'empty', 'items'];   // a layout's own words, in the display language
 const AFTER_GAP = 24;                     // a text placed after another (opts.after): the room between them
 
-/* The layout for box w x h and its placement: the scale and offset
- * (device = logical * scale + o) and the part of the layout it shows
- * (viewport, logical px). A box under COMPACT_H high (iDrive 7) gets the
- * compact layout made for it at scale 1; a higher one (iDrive 8) the
- * design's VIEWPORT fitted in, centred, on whole device pixels. */
+/* The layout for box w x h and its placement: the scale and offset (device = logical * scale + o) and the part of the layout it
+ * shows (viewport, logical px). One layout for both head units (src/store_compact.js): iDrive 7's box at scale 1, iDrive 8's
+ * higher one as DESIGN_H high and as wide as that leaves, scaled up. */
 function placement(w, h) {
     if (h < COMPACT_H) {
         return { scale: 1, ox: 0, oy: 0, viewport: { x: 0, y: 0, w, h }, layout: compact(w, h) };
     }
-    const scale = Math.min(w / VIEWPORT.w, h / VIEWPORT.h);
-    return { scale, ox: Math.round((w - VIEWPORT.w * scale) / 2 - VIEWPORT.x * scale),
-        oy: Math.round((h - VIEWPORT.h * scale) / 2 - VIEWPORT.y * scale), viewport: VIEWPORT, layout: null };
+    const scale = h / DESIGN_H;
+    const lw = Math.floor(w / scale);
+    return { scale, ox: Math.round((w - lw * scale) / 2), oy: 0, viewport: { x: 0, y: 0, w: lw, h: DESIGN_H }, layout: compact(lw, DESIGN_H) };
 }
 
 /* The components in focus order: on a tab its side menu first; on a page
@@ -106,26 +105,26 @@ function itemsOf(st, page) {
         } else if (c.gpu === 'appGrid') {
             const g = gridView(b, o);
             const key = `${st.name}.${c.name}`;
-            regions.push({ key, x: b.x, y: b.y, w: b.w, h: b.h, step: g.th, max: g.max });
+            regions.push({ key, x: b.x, y: b.y, w: b.w, h: b.h, step: g.step, max: g.max, across: g.across });
             g.all.forEach((it, k) => {
                 const row = Math.floor(k / g.cols);
-                const item = { x: b.x + (k % g.cols) * g.tw + 8, y: b.y + (row - g.top) * g.th, w: g.tw - 16, h: g.th - 8, r: 24,
-                    label: it.title, act: it.act, box: b };
+                const cb = cardBox(b, g, k);
+                const item = Object.assign({}, cb, { r: o.cardStyle === 'swatch' ? 16 : 22, label: it.title, act: it.act, box: b });
                 if (row < g.top || row + 1 > g.top + g.shown + EPS) {
                     item.reveal = { key, top: row < g.top ? row : row + 1 - g.shown };
                 }
                 items.push(item);
                 // the card's Install now / Update now button: its own item, after the card so a press on it wins
-                const L = it.btn && it.btnAct ? cardLayout(cardBox(b, g, k), it) : null;
-                if (L && L.btn) {
-                    items.push({ x: L.btn.x, y: L.btn.y, w: L.btn.w, h: L.btn.h, r: L.btn.h / 2, label: it.btn, act: it.btnAct, box: b,
-                        reveal: item.reveal });
+                const q = it.btn && it.btnAct ? cardButton(cb, it, o.cardStyle) : null;
+                if (q) {
+                    items.push({ x: q.x, y: q.y, w: q.w, h: q.h, r: 14, label: it.btn, act: it.btnAct, box: b, reveal: item.reveal });
                 }
             });
             // the footer row (o.more): pressing it, or the controller on it, loads the next tiles like a scroll to the end
             if (o.more && o.moreAct) {
-                const fr = Math.ceil(g.all.length / g.cols);
-                const item = { x: b.x + 8, y: b.y + (fr - g.top) * g.th, w: b.w - 16, h: g.th - 8, r: 24, label: '', act: o.moreAct, box: b };
+                const fr = g.rows - 1;
+                const item = g.across ? Object.assign(cardBox(b, g, fr), { r: 22, label: 'More', act: o.moreAct, box: b })
+                    : { x: b.x, y: b.y + (fr - g.top) * g.th, w: b.w - g.gap, h: g.th - g.gap, r: 22, label: 'More', act: o.moreAct, box: b };
                 if (fr < g.top || fr + 1 > g.top + g.shown + EPS) {
                     item.reveal = { key, top: fr < g.top ? fr : fr + 1 - g.shown };
                 }
@@ -156,6 +155,12 @@ function itemsOf(st, page) {
                 const key = shown(k, o);
                 items.push({ x: k.x, y: k.y, w: k.w, h: k.h, r: 18, label: key, act: { do: 'key', key } });
             });
+        } else if (c.gpu === 'hero') {
+            if (o.act && o.btn) {           // the whole banner is the button
+                items.push({ x: b.x, y: b.y, w: b.w, h: b.h, r: 22, label: o.btn, act: o.act });
+            }
+        } else if (c.gpu === 'statTile' || c.gpu === 'newsTile') {
+            items.push({ x: b.x, y: b.y, w: b.w, h: b.h, r: 22, label: o.title || c.name, act: o.act });
         } else if ((c.gpu === 'image' || c.gpu === 'appIcon') && o.act) {
             // the lock screen's BCS logo and lock picture (store_ui.js lockedView): the backdoor's taps (bcs_lock.js)
             items.push({ x: b.x, y: b.y, w: b.w, h: b.h, r: 0, label: 'BCS', act: o.act });
@@ -177,7 +182,7 @@ function translated(opts) {
  * end of that one's text, one with opts.below under that text's last line. A shown component with opts.shift ({ name: [dx,
  * dw] }) moves those components right by dx and widens them by dw. */
 function screenOf(v, scroll, layout) {
-    const def = (layout || SCREENS).screens.find((s) => s.name === v.screen);
+    const def = (layout || base()).screens.find((s) => s.name === v.screen);
     const components = [];
     def.components.filter((c) => c.name !== 'bgPhoto' || look.get().photo).forEach((c) => {
         const opts = look.paint(Object.assign(translated(c.opts), v.values[c.name] || {}));
@@ -185,9 +190,12 @@ function screenOf(v, scroll, layout) {
             const key = look.get().photo || 'red';
             const embedded = key === 'xmas' ? XMAS : key === 'carbon' ? CARBON : BG;
             opts.src = customBg.get(key, embedded);        // a live override file for this look, else its own picture
+            opts.scrim = look.get().ui.scrim;              // darkened, so the words on it read
+            opts.scrimColor = look.get().ui.bg;
         }
-        if (layout) {
-            SIZES.filter((k) => c.opts[k] !== undefined).forEach((k) => { opts[k] = c.opts[k]; });
+        SIZES.filter((k) => c.opts[k] !== undefined).forEach((k) => { opts[k] = c.opts[k]; });
+        if (c.gpu === 'rect' && SURFACES[opts.color]) {
+            opts.color = SURFACES[opts.color]();
         }
         if (c.gpu === 'appGrid' || c.gpu === 'appList') {
             opts.top = scroll[`${def.name}.${c.name}`] || 0;
@@ -205,13 +213,6 @@ function screenOf(v, scroll, layout) {
             }
         }
     });
-    // White Christmas: the logo sits on the side menu's own panel, so the menu draws it (its box still takes the tap)
-    const logo = components.find((c) => c.name === 'headerLogo');
-    const menu = components.find((c) => c.name === 'nav');
-    if (look.get().id === 'xmas' && layout && logo && menu) {       // (iDrive 8's box starts below the logo)
-        menu.opts.logo = { src: logo.opts.src, x: logo.x, y: logo.y, w: logo.w, h: logo.h };
-        logo.opts.skip = true;
-    }
     const shift = Object.assign({}, ...components.filter((c) => c.opts.shift && !c.opts.hidden).map((c) => c.opts.shift));
     const placed = components.map((c) => (!shift[c.name] ? c
         : Object.assign({}, c, { x: c.x + shift[c.name][0], w: c.w + shift[c.name][1] })));
@@ -230,8 +231,10 @@ function screenOf(v, scroll, layout) {
 }
 
 /* record()'s options for a layout (null: the iDrive 8 design). */
-const recordOpts = (layout, textScale) => (layout ? { textScale: textScale || 1, design: layout.design,
-    area: { x: 0, y: 0, w: layout.design.w, h: layout.design.h } } : { textScale: textScale || 1, view: 'id8' });
+const recordOpts = (layout, textScale) => {
+    const d = (layout || base()).design;
+    return { textScale: textScale || 1, design: d, area: { x: 0, y: 0, w: d.w, h: d.h } };
+};
 
 /* A drag of grid or list key, so a drag frame moves its rows without the
  * frame built again: rec, the frame as it is without the grid's or list's
@@ -254,15 +257,17 @@ function dragOf(m, opts, key) {
     if (g.max <= 0) {
         return null;
     }
-    const step = grid ? g.th : g.rh;
+    const step = grid ? g.step : g.rh;
+    const across = !!g.across;
     const ro = recordOpts(layout, o.textScale);
     const without = Object.assign({}, st, { components: st.components.map((x) => (x === c
         ? Object.assign({}, c, { opts: Object.assign({}, c.opts, { hidden: true }) }) : x)) });
     const draw = (from, n) => record({ kind: 'gpu', name: st.name, theme: st.theme, bg: 'none',
-        components: [Object.assign({}, c, { x: 0, y: 0, h: n * step, opts: Object.assign({}, c.opts, { top: from, bar: false }) })] },
-    Object.assign({}, ro, { design: { w: b.w, h: n * step }, area: { x: 0, y: 0, w: b.w, h: n * step } }));
-    return { rec: record(without, ro), box: b, step, rows: grid ? g.rows : g.all.length, shown: grid ? g.shown : g.n, max: g.max,
-        bar: grid ? withAlpha(kitTheme(st.theme).text, 0.25) : null, draw };
+        components: [Object.assign({}, c, { x: 0, y: 0, [across ? 'w' : 'h']: n * step,
+            opts: Object.assign({}, c.opts, { top: from, bar: false }, across ? { tileW: step, fixed: true } : {}) })] },
+    Object.assign({}, ro, { design: { w: across ? n * step : b.w, h: across ? b.h : n * step }, area: { x: 0, y: 0, w: across ? n * step : b.w, h: across ? b.h : n * step } }));
+    return { rec: record(without, ro), box: b, step, across, rows: grid ? g.rows : g.all.length, shown: grid ? g.shown : g.n, max: g.max,
+        bar: grid && !across && c.opts.bar !== false ? withAlpha(look.get().ui.text, 0.25) : null, draw };
 }
 
 /* A frame of a drag (dragOf's d): baseLayer, the layer of d.rec, and
@@ -274,7 +279,11 @@ function dragFrame(d, baseLayer, rowsLayer, from, top, textScale) {
     r.clear([0, 0, 0, 0]);
     r.blit(baseLayer, 0, 0);
     r.clip(b.x, b.y, b.w, b.h);
-    r.blit(rowsLayer, b.x, b.y + (from - top) * d.step);
+    if (d.across) {
+        r.blit(rowsLayer, b.x + (from - top) * d.step, b.y);
+    } else {
+        r.blit(rowsLayer, b.x, b.y + (from - top) * d.step);
+    }
     r.noclip();
     if (d.bar && d.max > 0) {
         const h = b.h * d.shown / d.rows;

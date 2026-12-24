@@ -47,13 +47,15 @@ const DRAG_PX = 14;
 const OVER_ROWS = 0.45;                 // how far a drag may pull the list past its end (rows) before it springs back
 const BOUNCE_MS = 36;                   // one step of the spring back
 const BOUNCE = [0.62, 0.3, 0.1, -0.06, 0.02, 0];   // the share of the pull left after each step (a small give past the end)
+const LAYER_PX = 4096;
 const DRAG_ROWS_PX = 2048;                // a drag's cached rows: at most this high on the device (mgu-render takes 4096)
 const PREBUILD_MS = 300;                  // a drag's layers made ahead once the page has stayed this long
 const PICTURES_MS = 100;                  // a new page's first frame waits at most this long for its pictures
+const { ID: APP_ID } = require('./bcs_id.js');
 const STATS_LOG = '/run/mgu-render/stats-log';  // mgu-render's per-second stats switch: the Store's own then too
-const STATS_OUT = '/dev/shm/bcs_store-stats.log';   // where they go (an OAP app's own log goes to DLT)
+const STATS_OUT = `/dev/shm/${APP_ID}-stats.log`;   // where they go (an OAP app's own log goes to DLT)
 const STATS_OUT_MAX = 1024 * 1024;              // bytes kept; past it the file starts again
-const TRACE_OUT = '/dev/shm/bcs_store-trace.log';   // the per-frame trace beside mgu-render's (tools/car-test/trace.js)
+const TRACE_OUT = `/dev/shm/${APP_ID}-trace.log`;   // the per-frame trace beside mgu-render's (tools/car-test/trace.js)
 const TRACE_MAX = 8 * 1024 * 1024;
 // FrontCCU frontRotaryEncoderPushButton pushed (short, long): by name or ordinal
 const PUSHED = ['DREHGEBER_KURZ_GEDRUECKT', 'DREHGEBER_LANG_GEDRUECKT', 1, 2];
@@ -145,7 +147,7 @@ class Drawn extends EventEmitter {
         super();
         this.host = host;
         this.log = host.log;
-        this.gpu = (opts && opts.client) || new RenderClient('bcs_store', this.log, { kit, mode: 'layer' });
+        this.gpu = (opts && opts.client) || new RenderClient(APP_ID, this.log, { kit, mode: 'layer' });
         this.gpu.fps(FPS);
         this.timing = new Timing((opts && opts.statsLog) || STATS_LOG, (opts && opts.statsOut) || STATS_OUT, (opts && opts.traceOut) || TRACE_OUT);
         this.mode = null;
@@ -154,9 +156,9 @@ class Drawn extends EventEmitter {
         this.layout = null;
         this.viewport = null;
         this.stack = [{ name: 'main' }];
-        this.tab = 'store';
+        this.tab = 'home';
         this.filter = 'app';
-        this.view = 'all';                  // Apps and Tools: all, or only what is installed
+        this.view = 'all';                  // the open half of a two-way switch: Apps 'all' (BCS's) or 'community', Installed 'all' (apps) or 'tools'
         this.focus = 0;
         this.scroll = {};
         this.items = [];
@@ -353,22 +355,19 @@ class Drawn extends EventEmitter {
     }
 
     setTab(tab) {
-        // tapping the tab you're already on (nothing pushed over it) is "take me back to the top", not a no-op
-        const toTop = tab === this.tab && this.stack.length === 1;
         while (this.stack.length > 1) {
             this.pop();
         }
         this.tab = tab;
         this.view = 'all';
         this._page();
-        if (toTop) {
-            this.scroll = {};
-        }
+        this.scroll = {};                   // a tab opens at its top
         this.render();
     }
 
     setView(view) {
-        this.view = view === 'installed' ? 'installed' : 'all';
+        this.view = view || 'all';
+        this.scroll = {};
         this._page();
         this.render();
     }
@@ -510,8 +509,7 @@ class Drawn extends EventEmitter {
         this.items = r.items;
         this.regions = r.regions;
         if (r.screen === 'installed') {
-            this.lists = { apps: r.values.apps.items.map((i) => i.id), services: r.values.services.items.map((i) => i.id),
-                restart: !r.values.restartNow.hidden };
+            this.lists = { apps: r.values.apps.items.map((i) => i.id), restart: !r.values.restartNow.hidden };
             this.listsItems = r.items;
         } else if (this.stack.length === 1) {
             this.lists = null;
@@ -627,7 +625,11 @@ class Drawn extends EventEmitter {
     _sigOf(m) {
         // an announcement's photo (up to 170 KB as text) counts by its length: its id and file are in the signature
         const it = m.news && m.news.item;
-        const news = it && it.src ? Object.assign({}, m.news, { item: Object.assign({}, it, { src: it.src.length }) }) : m.news;
+        let news = it && it.src ? Object.assign({}, m.news, { item: Object.assign({}, it, { src: it.src.length }) }) : m.news;
+        const first = news && news.latest;
+        if (first && first.src) {
+            news = Object.assign({}, news, { latest: Object.assign({}, first, { src: first.src.length }) });
+        }
         return `${JSON.stringify(Object.assign({}, m, { st: undefined, news }))}|${this._stSig(m.st)}`;
     }
 
@@ -721,13 +723,15 @@ class Drawn extends EventEmitter {
     _dragRows(d, top) {
         const v = d.view;
         const whole = Math.ceil(v.shown) + 1;
-        const n = Math.min(v.rows, Math.max(whole, Math.floor(DRAG_ROWS_PX / (v.step * this.scale))));
+        // (cards that go sideways are wide: as many as a layer of the renderer's largest side holds, the ones shown at least)
+        const n = Math.min(v.rows, v.across ? Math.max(Math.ceil(v.shown), Math.min(whole, Math.floor(LAYER_PX / (v.step * this.scale))))
+            : Math.max(whole, Math.floor(DRAG_ROWS_PX / (v.step * this.scale))));
         const from = Math.max(0, Math.min(v.rows - n, Math.floor(top) - Math.floor((n - whole) / 2)));
         const rec = v.draw(from, n);
         if (d.rowsLayer) {
             this.retired.push(d.rowsLayer);
         }
-        d.rowsLayer = kit.makeLayer(v.box.w, n * v.step, (r) => r.append(rec), this.scale);
+        d.rowsLayer = kit.makeLayer(v.across ? n * v.step : v.box.w, v.across ? v.box.h : n * v.step, (r) => r.append(rec), this.scale);
         d.rowsStale = false;
         d.from = from;
         d.n = n;
@@ -847,12 +851,13 @@ class Drawn extends EventEmitter {
             }
         } else if (this.touch && phase === 'move') {
             const t = this.touch;
-            if (!t.drag && t.region && Math.abs(y - t.y) > DRAG_PX) {
+            const moved = t.region && t.region.across ? t.x - x : t.y - y;     // how far the list follows the finger
+            if (!t.drag && t.region && Math.abs(moved) > DRAG_PX) {
                 t.drag = true;
             }
             if (t.drag) {
                 const step = t.region.step;     // whole pixels: the rows' layer lands where the frame built whole draws them
-                let top = Math.max(0, Math.round(t.from * step + t.y - y) / step);
+                let top = Math.max(0, Math.round(t.from * step + moved) / step);
                 if (top > t.region.max) {       // pulled past the end: it follows the finger less and less
                     const pull = top - t.region.max;
                     top = t.region.max + Math.round(OVER_ROWS * step * pull / (pull + OVER_ROWS)) / step;

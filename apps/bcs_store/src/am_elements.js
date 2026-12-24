@@ -171,6 +171,10 @@
             F('layout', 'Keys', 'select', 'url', ['url', 'text']), F('go', 'Enter key text (it types that)', 'text', 'Next'),
             F('symbols', 'Symbols key #+= (word keys only)', 'bool', false), F('sym', 'Showing the symbols', 'bool', false)] },
         // the Store's own (src/store_elements.js)
+        hero: { label: 'Home banner', icon: '▭', store: true, box: [1068, 316], fields: [F('title', 'Name', 'text', ''), F('tag', 'Line', 'text', ''), F('btn', 'Button', 'text', '')] },
+        statTile: { label: 'Count tile', icon: '▣', store: true, box: [440, 134], fields: [F('count', 'Count', 'int', 0), F('title', 'Title', 'text', ''), F('sub', 'Small line', 'text', '')] },
+        newsTile: { label: 'News tile', icon: '▤', store: true, box: [440, 162], fields: [F('src', 'Photo', 'image', ''), F('title', 'Title', 'text', '')] },
+        appArt: { label: 'App picture', icon: '▨', store: true, box: [640, 300], fields: [] },
         qr: { label: 'QR code', icon: '▦', store: true, box: [400, 400], fields: [F('text', 'Text', 'text', '')] },
         sheet: { label: 'Sheet (dims the screen)', icon: '▢', store: true, box: [1500, 520], fields: [F('dim', 'Dim (0-1)', 'num', 0.55), F('radius', 'Corner radius', 'num', 32)] },
     };

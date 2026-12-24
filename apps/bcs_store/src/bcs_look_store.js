@@ -22,7 +22,7 @@ const os = require('os');
 const path = require('path');
 const { writeFileDurable } = require('./bcs_fs.js');
 
-const RAM_PREFIX = 'bcs_store_look_';       // + the app's uid: another uid's file cannot be replaced there
+const RAM_PREFIX = `${require('./bcs_id.js').ID}_look_`;       // + the app's uid: another uid's file cannot be replaced there
 const SIDE_FOLDERS = ['share', 'kvs'];
 const SIDE_NAME = 'bcs_store_look';
 

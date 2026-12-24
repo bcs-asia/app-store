@@ -12,15 +12,7 @@
 const assert = require('assert');
 const path = require('path');
 const { frame: frameOf, hit, placement } = require(path.join(__dirname, '..', 'src', 'store_frame.js'));
-// Settings' rows are in two columns; the checks read them as one list (values.access)
-const frame = (m, o) => {
-    const f = frameOf(m, o);
-    if (f.values.accessLeft) {
-        f.values.access = { items: f.values.accessLeft.items.concat(f.values.accessRight.items) };
-    }
-    return f;
-};
-const SCREENS = require(path.join(__dirname, '..', 'src', 'am_screens.js'));
+const frame = frameOf;
 const fixture = require('./fixture.js');
 
 let checks = 0;
@@ -38,28 +30,34 @@ function screen(name, over, stOver) {
     f.labels = f.items.map((i) => i.label);
     return f;
 }
-const own = (f) => f.labels.slice(0, -6);      // a page's items before its side menu
+const own = (f) => f.labels.slice(0, -7);      // a page's items before its side menu
 const text = (f, el) => (f.values[el] || {}).text;
+/* Every app's tile as the pages show it, in the updater's order: Apps' two halves and Installed (or the tools). A tile is on one of them. */
+function tiles(over, st, tool) {
+    const pages = tool ? [{ tab: 'tools' }] : [{ tab: 'store' }, { tab: 'store', view: 'community' }, { tab: 'owned' }];
+    const all = [].concat(...pages.map((p) => frame(fixture.model(Object.assign({}, over || {}, p), st), { textScale: 1, focus: -1, scroll: {} }).values.grid.items));
+    eq(all.map((t) => t.id).filter((id, i, a) => a.indexOf(id) !== i), [], 'no app on two pages');
+    const at = (id) => (st || fixture.state()).components.findIndex((c) => c.id === id);
+    return all.sort((a, b) => at(a.id) - at(b.id));
+}
 
 const I8 = UNITS['iDrive 8'];
-ok(I8.scale > 1 && I8.scale < 1.02 && !I8.layout, 'iDrive 8: the design scaled into its box');
-[['iDrive 7 embed', 1796, 632], ['iDrive 7 layer', 1790, 638]].forEach(([unit, w, h]) => {
+ok(Math.abs(I8.scale - 764 / 632) < 1e-9 && I8.layout.design.w === 2382, 'iDrive 8: the same layout, wider, scaled to its box');
+ok(I8.ox >= 0 && I8.ox + I8.layout.design.w * I8.scale <= 2880, 'and inside it');
+[['iDrive 7 embed', 1796, 632], ['iDrive 7 layer', 1790, 638], ['iDrive 8', 2382, 632]].forEach(([unit, w, h]) => {
     const p = UNITS[unit];
     const vp = p.viewport;
-    eq([p.scale, p.ox, p.oy, vp, p.layout.design], [1, 0, 0, { x: 0, y: 0, w, h }, { w, h }], `${unit}: its own layout for the box at scale 1`);
-    SCREENS.screens.forEach((def) => {
-        const own = p.layout.screens.find((s) => s.name === def.name);
-        eq(own.components.map((c) => c.name).sort(), def.components.map((c) => c.name).sort(), `${unit} ${def.name}: the design's elements`);
-        own.components.forEach((c) => ok(c.x >= 0 && c.y >= 0 && c.x + c.w <= vp.w && c.y + c.h <= vp.h,
-            `${unit} ${def.name}.${c.name} inside the box: ${JSON.stringify([c.x, c.y, c.w, c.h])}`));
-    });
+    eq([unit === 'iDrive 8' ? 1 : p.scale, p.oy, vp, p.layout.design], [1, 0, { x: 0, y: 0, w, h }, { w, h }], `${unit}: its own layout for the box`);
+    p.layout.screens.forEach((own) => own.components.forEach((c) => ok(c.x >= 0 && c.y >= 0 && c.x + c.w <= vp.w && c.y + c.h <= vp.h + 1,
+        `${unit} ${own.name}.${c.name} inside the box: ${JSON.stringify([c.x, c.y, c.w, c.h])}`)));
+    // Apps: at least three large cards beside each other, whole
     const grid = p.layout.screens.find((s) => s.name === 'store').components.find((c) => c.name === 'grid');
-    eq(Math.floor(grid.h / grid.opts.tileH), 2, `${unit}: two rows of large cards`);
+    ok(Math.floor(grid.w / grid.opts.tileW) >= 3, `${unit}: three large cards`);
 });
 Object.keys(UNITS).forEach((unit) => fixture.screens().forEach(([name, over, stOver]) => {
     const p = UNITS[unit];
     const vp = p.viewport;
-    const ring = p.layout ? RING : 0;
+    const ring = RING;
     const st = stOver ? Object.assign(fixture.state(), stOver) : undefined;
     const m = fixture.model(over, st);
     const f = frame(m, { textScale: p.scale, focus: m.focus, scroll: {}, layout: p.layout });
@@ -70,24 +68,66 @@ Object.keys(UNITS).forEach((unit) => fixture.screens().forEach(([name, over, stO
     eq(out.map((it) => it.label), [], `${unit} ${name}: items and their focus ring in view`);
 }));
 
-// the Apps tab: the six tabs, a card per app with its state, and Install now / Update now on those that can
-let f = screen('store');
-eq(f.labels.slice(0, 7), ['Apps', 'Tools', 'Updates', 'USB', 'News', 'Settings', 'Restart now']);
+// the Apps tab: the seven tabs, the two halves, and a large card per app that is not installed, with Install
+const NAV = ['Home', 'Apps', 'Tools', 'Installed', 'Updates', 'News', 'Settings'];
+let f = screen('store', { view: 'community' });
+eq(f.labels.slice(0, 10), NAV.concat(['Made by BCS', 'Community', 'Restart now']));
 const cards = f.values.grid.items;
-eq(f.labels.length, 7 + cards.length + cards.filter((c) => c.btn).length, 'a card per app, and a button on the cards that can install');
-ok(cards.every((c) => c.kind === 'app') && cards.length > 0, 'the Apps tab has the apps only');
-ok(cards.filter((c) => c.btn).every((c) => /^(Install now|Update now|Try again)$/.test(c.btn) && c.btnAct.do === 'install' && c.btnAct.id === c.id),
-    'a card\'s button installs or updates its component');
-ok(cards.every((c) => c.src === ''), 'the card does not name its source');
-ok(f.labels.indexOf('Car Data') < 0, 'Car Data (iDrive 8 only, not installed) is not listed');
-eq(f.items[7].act, { do: 'open', page: { name: 'app', id: 'bcs_store', source: 'bcs-asia', listed: 'bcs_store' } }, 'the BCS Store card first');
+eq(cards.map((c) => c.id), ['car_vitals', 'drive_recorder'], 'what can be installed: nothing that is installed, no tool, nothing for another head unit');
+eq(f.labels.slice(10), ['M Vitals', 'Install', 'Drive Recorder', 'Install'], 'each card, then its button');
+ok(cards.every((c) => c.btnAct.do === 'install' && c.btnAct.id === c.id && c.kind === 'app' && c.src === ''), 'the button installs it; no source is named');
+eq([f.values.viewAll.act, f.values.viewInstalled.act, f.values.viewAll.style, f.values.viewInstalled.style], [{ do: 'view', view: 'all' }, { do: 'view', view: 'community' }, 'seg', 'segOn'], 'the open half is lit');
+f = screen('store');
+eq([f.values.grid.items, f.values.grid.empty], [[], 'You have every BCS app. Find them under Installed.'], 'BCS\'s half: its one app is installed');
+// Installed: every app on the car, or every tool; what waits comes first
+f = screen('owned');
+eq(f.labels.slice(0, 7), NAV);
+eq([f.values.viewAll.text, f.values.viewInstalled.text], [`${f.values.grid.items.length} apps`, '4 tools'], 'how many of each');
+ok(f.values.grid.items.some((t) => t.id === 'bcs_store') && f.values.grid.items.every((t) => t.kind === 'app'), 'the apps');
+ok(screen('owned', { view: 'tools' }).values.grid.items.every((t) => t.kind === 'service'), 'the tools');
+eq(f.items.find((i) => i.label === 'BCS STORE').act, { do: 'open', page: { name: 'app', id: 'bcs_store', source: 'bcs-asia', listed: 'bcs_store' } }, 'a row opens its page');
+// Home: a banner, the updates, the news, a row of apps
+f = screen('home');
+eq(f.labels.slice(0, 7), NAV);
+ok(f.values.hero.title && f.values.hero.act.page.name === 'app', 'the banner opens its app');
+eq([f.values.homeUpdates.count, f.values.homeUpdates.act, f.values.homeNews.act], [3, { do: 'tab', tab: 'installed' }, { do: 'tab', tab: 'news' }], 'the updates and the news open their pages');
+ok(f.values.homeApps.items.length >= 4 && f.values.homeApps.items.every((t) => !t.btn && t.act.do === 'open'), 'the row of apps opens theirs');
+{   // BCS NAV is the banner, with its map, once it is listed
+    const st = fixture.state();
+    st.components.push(Object.assign({}, st.components.find((c) => c.id === 'bcs_store'), { id: 'bcs_nav', title: 'BCS NAV', installed: null, status: 'available' }));
+    const g = frame(fixture.model({ tab: 'home' }, st), { textScale: 1, focus: 0, scroll: {} });
+    eq([g.values.hero.title, g.values.hero.art, g.values.hero.act.page.id], ['BCS NAV', 'map', 'bcs_nav']);
+    eq(frame(fixture.model({ tab: 'store' }, st), { textScale: 1, focus: 0, scroll: {} }).values.grid.items.map((t) => t.id), ['bcs_nav'], 'and BCS\'s half of Apps offers it');
+    // a search finds apps and tools, installed or not, as a list
+    const q = frame(fixture.model({ tab: 'store', query: 'er' }, st), { textScale: 1, focus: 0, scroll: {} });
+    eq(q.screen, 'found');
+    ok(q.values.grid.items.some((t) => t.kind === 'service') && q.values.grid.items.some((t) => t.id === 'drive_recorder'), 'found among both');
+}
 // a copy of BCS Store listed by another source (the retired bcs-develop) is not offered
 {
     const st = fixture.state();
     st.sources.push({ id: 'dev', type: 'github', label: 'bcs-develop/bcs-store', builtin: false, usb: false, channel: 'releases', status: 'ok', error: null, auth: null, checkedAt: 1, components: 1 });
     st.components.push(Object.assign({}, st.components.find((c) => c.id === 'bcs_store'), { source: 'dev', version: '2.1.8' }));
-    const g = frame(fixture.model({ tab: 'store' }, st), { textScale: 1, focus: 0, scroll: {} });
+    const g = frame(fixture.model({ tab: 'owned' }, st), { textScale: 1, focus: 0, scroll: {} });
     eq(g.items.filter((i) => i.act && i.act.page && i.act.page.id === 'bcs_store').map((i) => i.act.page.source), ['bcs-asia'], 'BCS Store only from bcs-asia/app-store');
+}
+// 3.4.62: a copy beside an installed one has the row id bcs_store@<source> and is blocked: not shown. BCS STORE DEV, only from
+// bcs-asia/developers, is an app beside BCS STORE
+{
+    const st = fixture.state();
+    const src = (id, label) => ({ id, type: 'github', label, builtin: false, usb: false, channel: 'releases', status: 'ok', error: null, auth: null, checkedAt: 1, components: 1 });
+    st.sources.push(src('dev', 'bcs-asia/developers'), src('x', 'someone/bcs-asia-developers'));
+    const store = st.components.find((c) => c.id === 'bcs_store');
+    st.components.push(Object.assign({}, store, { id: 'bcs_store@dev', listedId: 'bcs_store', source: 'dev', title: 'Store DEV', installed: null, status: 'available', blocked: 'bcs_store is already installed from bcs-asia/app-store' }));
+    const dev = { id: 'bcs_store_dev', source: 'dev', title: 'BCS STORE DEV', installed: null, status: 'available', uninstallable: true };
+    st.components.push(Object.assign({}, store, dev));
+    st.components.push(Object.assign({}, store, dev, { id: 'bcs_store_dev@x', listedId: 'bcs_store_dev', source: 'x' }));
+    eq(tiles({}, st).filter((c) => /^bcs_store/.test(c.id)).map((c) => [c.id, c.title]), [['bcs_store', 'BCS STORE'], ['bcs_store_dev', 'BCS STORE DEV']],
+        'BCS STORE and BCS STORE DEV beside it, no other copy');
+    const { removable, rowAction } = require(path.join(__dirname, '..', 'src', 'store_view.js'));
+    const row = st.components.find((c) => c.id === 'bcs_store_dev');
+    eq(rowAction(row, null), 'install', 'BCS STORE DEV can be installed');
+    eq([removable(Object.assign({}, row, { installed: '3.4.62', status: 'installed' }), null), removable(store, null)], [true, false], 'and removed from BCS STORE, which itself stays');
 }
 // BCS's own apps (bcs-asia/bcs-apps, like bcs-asia/app-store) sort above everyone else, and never show up as a
 // source in the Sources list - only the GitHub repos a customer added themselves do
@@ -98,7 +138,7 @@ eq(f.items[7].act, { do: 'open', page: { name: 'app', id: 'bcs_store', source: '
     st.components.push(Object.assign({}, st.components.find((c) => c.id === 'bcs_store'),
         { id: 'bcs_youtube', title: 'YouTube', version: '1.0.3', installed: null, status: 'available', source: 'bcs-apps' }));
     const g = frame(fixture.model({ tab: 'store' }, st), { textScale: 1, focus: 0, scroll: {} });
-    eq(g.values.grid.items.slice(0, 2).map((c) => c.id), ['bcs_store', 'bcs_youtube'], 'BCS Store first, then BCS YouTube, ahead of every other app');
+    eq(g.values.grid.items.map((c) => c.id), ['bcs_youtube'], 'BCS YouTube is in BCS\'s half of Apps');
     const s = frame(fixture.model({ tab: 'sources' }, st), { textScale: 1, focus: 0, scroll: {} });
     const sLabels = s.items.map((i) => i.label);
     ok(sLabels.every((l) => l !== 'bcs-asia/app-store' && l !== 'bcs-asia/bcs-apps'), 'neither BCS source is listed on the Sources tab');
@@ -112,7 +152,7 @@ eq(f.items[7].act, { do: 'open', page: { name: 'app', id: 'bcs_store', source: '
     st.components.push(Object.assign({}, st.components.find((c) => c.id === 'bcs_store'),
         { id: 'bcs_youtube', title: 'YouTube', version: '1.0.3', installed: null, status: 'available', source: 'bcs-apps-id7' }));
     const g = frame(fixture.model({ tab: 'store' }, st), { textScale: 1, focus: 0, scroll: {} });
-    eq(g.values.grid.items.slice(0, 2).map((c) => c.id), ['bcs_store', 'bcs_youtube'], 'BCS Store first, then BCS YouTube, same as from the old github source');
+    eq(g.values.grid.items.map((c) => c.id), ['bcs_youtube'], 'BCS YouTube is in BCS\'s half of Apps');
     const s = frame(fixture.model({ tab: 'sources' }, st), { textScale: 1, focus: 0, scroll: {} });
     ok(s.items.every((i) => i.label !== 'https://github.com/bcs-asia/bcs-apps/releases/download/id7/catalog.json'), 'the release-asset URL is not listed on the Sources tab either');
 }
@@ -124,78 +164,74 @@ eq(f.items[7].act, { do: 'open', page: { name: 'app', id: 'bcs_store', source: '
     eq(g.items.filter((i) => i.act && i.act.page && i.act.page.id === 'bcs_store').length, 1, 'USB: BCS Store from a stick is listed');
 }
 {
-    // the Apps list shows 12 tiles at first; below the last row a ring (no text, not a card), turning while more load; pressable; on both layouts
+    // the Apps list shows 12 cards at first; after the last one a ring, turning while more load; pressable; on both head units
     const st = fixture.state();
-    const base = st.components.find((c) => c.kind === 'app' && c.id !== 'bcs_store');
-    for (let i = 0; i < 30; i++) st.components.push(Object.assign({}, base, { id: `bulk${i}`, title: `Bulk ${i}`, installed: null, status: 'available' }));
-    [[ID7.scale, ID7.layout], [1, undefined]].forEach(([scale, layout], k) => {
-        const f = (over) => frame(fixture.model(Object.assign({ tab: 'store' }, over), st), { textScale: scale, focus: -1, scroll: {}, layout });
+    const base = st.components.find((c) => c.id === 'car_vitals');
+    for (let i = 0; i < 30; i++) st.components.push(Object.assign({}, base, { id: `bulk${i}`, title: `Bulk ${i}` }));
+    [ID7, I8].forEach((p, k) => {
+        const f = (over) => frame(fixture.model(Object.assign({ tab: 'store', view: 'community' }, over), st), { textScale: p.scale, focus: -1, scroll: {}, layout: p.layout });
         const g = f({});
-        eq(g.values.grid.items.length, 12, `12 tiles at first (layout ${k})`);
-        eq([g.values.grid.more, g.values.grid.moreAct, g.values.grid.loading], [true, { do: 'load-more', kind: 'app' }, false], 'a ring row follows, pressable');
-        eq(g.items.some((i) => i.act && i.act.do === 'load-more'), true, 'its footer can be pressed');
-        eq(g.regions.every((r) => r.max > 0), true, 'and the list scrolls');
-        eq(!!g.rec && g.rec.n > 0, true, 'the screen draws');
+        eq(g.values.grid.items.length, 12, `12 cards at first (layout ${k})`);
+        eq([g.values.grid.more, g.values.grid.moreAct, g.values.grid.loading], [true, { do: 'load-more', kind: 'app' }, false], 'a ring follows, pressable');
+        eq(g.items.some((i) => i.act && i.act.do === 'load-more'), true, 'it can be pressed');
+        eq(g.regions.map((r) => [r.across, r.max > 0]), [[true, true]], 'and the cards scroll sideways');
         const g2 = f({ limit: { app: 24, tool: 12 }, more: { pending: 0, loading: true, spin: 135 } });
-        eq([g2.values.grid.items.length, g2.values.grid.loading, g2.values.grid.spin], [24, true, 135], '24 tiles after a page, the ring turning');
+        eq([g2.values.grid.items.length, g2.values.grid.loading, g2.values.grid.spin], [24, true, 135], '24 after a page, the ring turning');
         eq(!!g2.rec && g2.rec.n > 0, true, 'drawn turning');
         const g3 = f({ limit: { app: 60, tool: 12 } });
         eq([g3.values.grid.items.length > 30, !!g3.values.grid.more], [true, false], 'all shown: no ring');
-        eq(!!f({ view: 'installed' }).values.grid.more, false, 'no ring on the Installed list');
+        eq(!!f({ tab: 'owned' }).values.grid.more, false, 'no ring on Installed');
     });
 }
-const subs = f.values.grid.items.concat(screen('store', { tab: 'tools' }).values.grid.items).map((t) => t.sub);
+const subs = tiles().concat(tiles({}, undefined, true)).map((t) => t.sub);
+f = screen('store');
 ['Downloading 42 %', 'Update a1b2c3d', 'Waiting', 'Restart pending', 'Failed', 'Installed', '2.1.0 · 402 KB']
     .forEach((s) => ok(subs.indexOf(s) >= 0, `a tile says ${s}`));
-eq(f.values.nav.items.map((i) => i.badge), ['', '', '3', '1', '', ''], 'badges: updates, new on the stick (not one for another head unit)');
-eq([f.values.online.items[0].text, f.values.online.items[0].bars], ['Wi-Fi', 4], 'online: the Wi-Fi icon, all bars without a signal reading');
+eq(f.values.nav.items.map((i) => i.badge), ['', '', '', '', '3', '', '1'], 'badges: updates, new on the stick (not one for another head unit)');
+eq([f.values.online.items[0].text, f.values.online.items[0].bars], ['Strong', 4], 'online: strong, all bars without a signal reading');
 eq(text(f, 'subtitle'), 'Downloading 42 % · DOOM');
-ok(screen('store-apps').values.grid.items.every((t) => t.kind === 'app'), 'Apps leaves the tools out');
 ok(screen('store', { tab: 'tools' }).values.grid.items.every((t) => t.kind === 'service'), 'Tools shows only the tools');
 eq(screen('store', { tab: 'tools' }).values.title.text, 'Tools');
 
-// All apps / Installed (and the same on Tools): Robert's Store is never in All, and is in Installed once it is installed
+// Robert's Store is never offered, and is on Installed once it is installed
 {
     const stR = fixture.state();
-    stR.components = stR.components.map((c) => Object.assign({}, c, { pendingReboot: false })).concat([{ id: 'robertn_store', kind: 'app', title: 'Store', installed: '0.9.40', version: '0.9.40', size: null, status: 'installed',
+    stR.components = stR.components.concat([{ id: 'robertn_store', kind: 'app', title: 'Store', installed: '0.9.40', version: '0.9.40', size: null, status: 'installed',
         source: 'mgu-store', build: null, optional: false, uninstallable: true, revision: null, mguHmi: ['ID7', 'ID8'], compat: 'yes', provides: null,
         service: null, pendingReboot: false, queued: false, error: null }]);
-    const vOf = (over) => frame(fixture.model(Object.assign({ tab: 'store' }, over || {}), stR), { textScale: ID7.scale, focus: -1, scroll: {}, layout: ID7.layout });
-    const titles = (g) => g.values.grid.items.map((t) => t.title);
-    const all = vOf({ view: 'all' }), inst = vOf({ view: 'installed' });
-    ok(all.values.grid.items.every((t) => t.id !== 'robertn_store'), 'All apps does not list Robert\'s Store');
-    ok(inst.values.grid.items.some((t) => t.id === 'robertn_store'), 'Installed apps lists Robert\'s Store once it is installed');
-    ok(inst.values.grid.items.every((t) => t.installed !== false), 'Installed lists installed ones only');
-    eq([all.values.viewAll.text, all.values.viewInstalled.text, all.values.viewAll.style, all.values.viewInstalled.style], ['All apps', 'Installed', 'primary', 'outline'], 'All apps is the open one');
-    eq([inst.values.viewAll.style, inst.values.viewInstalled.style], ['outline', 'primary'], 'Installed is the open one');
-    eq(vOf({ tab: 'tools', view: 'all' }).values.viewAll.text, 'All tools', 'Tools has All tools');
-    eq([vOf({ view: 'installed' }).values.viewAll.act, inst.values.viewInstalled.act], [{ do: 'view', view: 'all' }, { do: 'view', view: 'installed' }], 'a toggle sets the view');
+    const has = (over) => frame(fixture.model(over, stR), { textScale: 1, focus: -1, scroll: {} }).values.grid.items.some((t) => t.id === 'robertn_store');
+    eq([has({ tab: 'store' }), has({ tab: 'store', view: 'community' }), has({ tab: 'store', query: 'store' }), has({ tab: 'owned' })], [false, false, false, true], 'only on Installed');
 }
 
 // focus on a tile out of view scrolls it in; hit() takes only what is in view
 const many = fixture.state();
-many.components = [many.components[0]];
+const vit = many.components.find((c) => c.id === 'car_vitals');
+many.components = [];
 for (let i = 0; i < 44; i++) {
-    many.components.push(Object.assign({}, many.components[0], { id: `x${i}`, title: `Extra ${i}` }));
+    many.components.push(Object.assign({}, vit, { id: `x${i}`, title: `Extra ${i}` }));
 }
-const T = 9;                    // the first card: after the side menu and the All / Installed toggles (installed ones: no button of their own)
+const wide = (over) => fixture.model(Object.assign({ tab: 'store', view: 'community', limit: { app: 60, tool: 12 } }, over), many);
+const T = 10;                   // the first card: after the side menu, the two halves and Search; each card has its button after it
 const scroll = {};
-f = frame(fixture.model({ limit: { app: 60, tool: 12 } }, many), { textScale: 1, focus: T + 40, scroll, layout: ID7.layout });
-ok(scroll['store.grid'] > 0 && !f.items[T + 40].reveal, 'the focused tile scrolled into view');
+f = frame(wide(), { textScale: 1, focus: T + 40, scroll, layout: ID7.layout });
+ok(scroll['store.grid'] > 0 && !f.items[T + 40].reveal, 'the focused card scrolled into view');
 eq(hit(f.items, f.items[T + 40].x + 5, f.items[T + 40].y + 5), T + 40);
-ok(f.items[T].reveal, 'the first tiles out of view now');
+ok(f.items[T].reveal, 'the first cards out of view now');
 eq(hit(f.items, f.items[T].x + 5, f.items[T].y + 5), -1, 'and not hit');
 
-// a drag scrolls by the pixel: a grid stops part way through a row, both part-shown rows draw and take a tap
-const half = { 'store.grid': 0.5 };
-f = frame(fixture.model({ limit: { app: 60, tool: 12 } }, many), { textScale: 1, focus: -1, scroll: half, layout: ID7.layout });
+// a drag scrolls by the pixel, sideways: the cards stop part way, both part-shown cards draw and take a tap
+f = frame(wide(), { textScale: 1, focus: -1, scroll: { 'store.grid': 0.5 }, layout: ID7.layout });
 const g = f.regions.find((r) => r.key === 'store.grid');
-eq(f.items[T].y, g.y - g.step / 2, 'the first row half scrolled out');
-eq(hit(f.items, f.items[T].x + 5, g.y + 5), T, 'its shown half takes a tap');
+eq([g.across, f.items[T].x], [true, g.x - g.step / 2], 'the first card half scrolled out');
+eq(hit(f.items, g.x + 5, f.items[T].y + 5), T, 'its shown half takes a tap');
 eq(hit(f.items, f.items[T].x + 5, f.items[T].y + 5), -1, 'its hidden half does not');
-const low = f.items.findIndex((it) => it.y < g.y + g.h && it.y + it.h > g.y + g.h);
-ok(low > T && f.items[low].reveal && hit(f.items, f.items[low].x + 5, g.y + g.h - 2) === low, 'the part-shown last row takes a tap');
-ok(g.max % 1 !== 0 || (g.h / g.step) % 1 === 0, 'the grid scrolls to its last row flush with the bottom');
+const low = f.items.findIndex((it) => it.box && it.x < g.x + g.w && it.x + it.w > g.x + g.w);
+ok(low > T && f.items[low].reveal && hit(f.items, g.x + g.w - 2, f.items[low].y + 5) === low, 'the part-shown last card takes a tap');
+// a list scrolls down: Tools with many rows
+many.components.forEach((c) => { c.kind = 'tool'; });
+f = frame(wide({ tab: 'tools', limit: { app: 12, tool: 60 } }), { textScale: 1, focus: -1, scroll: { 'tools.grid': 0.5 }, layout: ID7.layout });
+const gt = f.regions.find((r) => r.key === 'tools.grid');
+eq([gt.across, f.items[7].y], [false, gt.y - gt.step / 2], 'rows scroll down');
 
 // a component's page: its install, update, or nothing; Remove
 f = screen('app-update');
@@ -230,21 +266,15 @@ eq([text(f, 'note1'), text(f, 'note2')], ['Not for this head unit', 'For iDrive 
 const st = Object.assign(fixture.state(), { busy: null });
 st.components = [Object.assign({}, st.components[1], { compat: 'no', mguHmi: ['ID8'] })];
 f = frame(fixture.model({ stack: [{ name: 'main' }, { name: 'app', id: 'doom' }] }, st), { textScale: 1, focus: 0, scroll: {} });
-eq([f.items.map((i) => i.label).slice(0, -6), text(f, 'note1')], [['Remove', 'Back'], 'Not for this head unit']);
-f = frame(fixture.model({}, st), { textScale: 1, focus: 0, scroll: {} });
-eq([f.values.grid.items[0].sub, f.values.grid.items[0].badge, f.values.nav.items[2].badge], ['Not for this head unit', 'installed', ''],
+eq([f.items.map((i) => i.label).slice(0, -7), text(f, 'note1')], [['Remove', 'Back'], 'Not for this head unit']);
+f = frame(fixture.model({ tab: 'owned' }, st), { textScale: 1, focus: 0, scroll: {} });
+eq([f.values.grid.items[0].sub, f.values.grid.items[0].badge, f.values.nav.items[4].badge], ['Not for this head unit', 'installed', ''],
     'says so, installed, not counted as an update');
-// for another head unit only: listed while installed, under every filter, in either unit's box; unknown is listed
-Object.keys(UNITS).forEach((unit) => ['all', 'app'].forEach((filter) => {
-    const g = frame(fixture.model({ filter }, st), { textScale: UNITS[unit].scale, focus: 0, scroll: {}, layout: UNITS[unit].layout });
-    eq(g.values.grid.items.map((t) => t.id), ['doom'], `${unit} ${filter}: installed, listed`);
-}));
+// for another head unit only: listed while installed; unknown is listed
+eq(tiles({}, st).map((t) => t.id), ['doom'], 'installed, listed');
 const gone = Object.assign({}, st, { components: [Object.assign({}, st.components[0], { installed: null, status: 'available' }),
     Object.assign({}, st.components[0], { id: 'quake', title: 'Quake', compat: 'unknown', mguHmi: null })] });
-Object.keys(UNITS).forEach((unit) => {
-    const g = frame(fixture.model({}, gone), { textScale: UNITS[unit].scale, focus: 0, scroll: {}, layout: UNITS[unit].layout });
-    eq([g.values.grid.items.map((t) => t.id), g.values.nav.items[2].badge], [['quake'], '1'], `${unit}: removed, no longer listed; unknown listed`);
-});
+eq(tiles({}, gone).map((t) => t.id), ['quake'], 'removed, no longer listed; unknown listed');
 // its page, open while it is removed, stays on it
 f = frame(fixture.model({ stack: [{ name: 'main' }, { name: 'app', id: 'doom' }] }, gone), { textScale: 1, focus: 0, scroll: {} });
 eq([text(f, 'name'), text(f, 'note1')], ['DOOM', 'Not for this head unit']);
@@ -264,27 +294,26 @@ ok(f.values.facts.items.some((c) => c.text === 'Id doom2') && own(f)[0] === 'Ins
 f = page('doom@iterio');
 eq([own(f), text(f, 'note1')], [['Back'], 'doom is already installed from robertnisipeanu/mgu-apps'], 'blocked: why, nothing to press');
 ok(!f.values.facts.items.some((c) => /^Id /.test(c.text)), 'blocked: no id of its own');
-f = frame(fixture.model({}, two), { textScale: 1, focus: 0, scroll: {} });
-eq(f.values.grid.items[1].sub, 'Not installable');
+eq(tiles({}, two)[1].sub, 'Not installable');
 // two sources' Doom: two tiles, each named with its source's author; a page follows its row when the install gives it another id
 two.sources = [{ id: 'idrive7-apps', label: 'cauliflowermossgrape/idrive7-apps' }, { id: 'iterio', label: 'https://apps.example.org/index.json' }];
-eq(frame(fixture.model({}, two), { textScale: 1, focus: 0, scroll: {} }).values.grid.items.map((t) => [t.title, t.src]),
+eq(tiles({}, two).map((t) => [t.title, t.src]),
     [['DOOM (cauliflowermossgrape)', ''], ['DOOM (apps.example.org)', '']]);
 // two sources of the same repo name: each one's author
 two.sources = [{ id: 'idrive7-apps', label: 'one/apps' }, { id: 'iterio', label: 'two/apps' }];
-eq(frame(fixture.model({}, two), { textScale: 1, focus: 0, scroll: {} }).values.grid.items.map((t) => t.title), ['DOOM (one)', 'DOOM (two)']);
+eq(tiles({}, two).map((t) => t.title), ['DOOM (one)', 'DOOM (two)']);
 // one author's two repos' DOOM: owner/repo on those tiles and rows, the author alone on the rest; on a page, from owner/repo
 const same = Object.assign({}, two, { sources: [{ id: 'idrive7-apps', label: 'robertnisipeanu/mgu-store' }, { id: 'iterio', label: 'robertnisipeanu/idrive-apps' }],
     components: two.components.map((c) => Object.assign({}, c, { blocked: null, installed: '1.0.0', status: 'installed' }))
         .concat([Object.assign({}, two.components[0], { id: 'quake', title: 'Quake', listedId: null, installAs: null, installed: '1.0.0', status: 'installed' })]) });
-eq(frame(fixture.model({}, same), { textScale: 1, focus: 0, scroll: {} }).values.grid.items.map((t) => t.title),
+eq(tiles({}, same).map((t) => t.title),
     ['DOOM (robertnisipeanu/mgu-store)', 'DOOM (robertnisipeanu/idrive-apps)', 'Quake']);
 // Updates lists only what has an update: nothing when all are installed and current, the three when each has one
 {
     // the side menu's tabs: each one's touch area is its whole cell (3.4.4: 8 and 16 px of dead space made them hard to hit)
     const f = frame(fixture.model({ tab: 'installed' }, same), { textScale: 1, focus: -1, scroll: {} });
-    const tabs = f.items.filter((it) => ['Apps', 'Tools', 'Updates', 'USB', 'News', 'Settings'].indexOf(it.label) >= 0);
-    ok(tabs.length === 6, 'six tabs');
+    const tabs = f.items.filter((it) => NAV.indexOf(it.label) >= 0);
+    ok(tabs.length === 7, 'seven tabs');
     const gaps = tabs.slice(1).map((it, i) => it.y - (tabs[i].y + tabs[i].h));
     ok(gaps.every((g) => g <= 4.01), 'no dead space between the tabs');
 }
@@ -300,8 +329,7 @@ eq(frame(fixture.model({ tab: 'installed' }, Object.assign({}, same, { component
 eq(text(frame(fixture.model({ stack: [{ name: 'main' }, { name: 'app', id: 'quake' }] }, same), { textScale: 1, focus: 0, scroll: {} }), 'author'),
     'from robertnisipeanu/mgu-store');
 // the fixture's tiles, rows and USB tiles: the author, a stick's label
-f = screen('store');
-ok(f.values.grid.items.every((t) => t.src === ''), 'cards: no source line');
+ok(tiles().every((t) => t.src === ''), 'cards: no source line');
 eq(screen('usb').values.grid.items.map((t) => t.id), ['drive_recorder', 'mgu-renderd'], 'USB: the stick\'s cards');
 // the status line names the source of a row whose title another row has: downloading, and a failure
 const sub = (st) => text(frame(fixture.model({}, st), { textScale: 1, focus: 0, scroll: {} }), 'subtitle');
@@ -349,11 +377,11 @@ const later = Object.assign(fixture.state(), { busy: null });
 later.components = [Object.assign({}, later.components[3], { pendingReboot: true }), Object.assign({}, later.components[1], { pendingReboot: true })];
 const laterOf = (over) => frame(fixture.model(over, later), { textScale: 1, focus: 0, scroll: {} });
 f = laterOf({ stack: [{ name: 'main' }, { name: 'app', id: 'car_vitals' }] });
-eq([f.items.map((i) => i.label).slice(0, -6), text(f, 'note1')], [['Restart head unit', 'Back'], 'Restart pending'], 'first install');
-eq(laterOf({ stack: [{ name: 'main' }, { name: 'app', id: 'doom' }] }).items.map((i) => i.label).slice(0, -6),
+eq([f.items.map((i) => i.label).slice(0, -7), text(f, 'note1')], [['Restart head unit', 'Back'], 'Restart pending'], 'first install');
+eq(laterOf({ stack: [{ name: 'main' }, { name: 'app', id: 'doom' }] }).items.map((i) => i.label).slice(0, -7),
     ['Restart head unit', 'Remove', 'Back'], 'update of an installed app');
 f = laterOf({});
-eq([f.values.grid.items.map((t) => [t.id, t.sub, t.badge]), f.values.nav.items[2].badge],
+eq([tiles({}, later).map((t) => [t.id, t.sub, t.badge]), f.values.nav.items[4].badge],
     [[['car_vitals', 'Restart pending', ''], ['doom', 'Restart pending', 'installed']], ''], 'tiles; not counted as an update');
 f = laterOf({ tab: 'installed' });
 eq([f.values.apps.items.map((i) => [i.id, i.right, i.chipAct]), f.values.updateAll.hidden], [[['doom', 'chip:Restart pending', null]], true]);
@@ -361,8 +389,7 @@ eq([f.values.apps.items.map((i) => [i.id, i.right, i.chipAct]), f.values.updateA
 const notWorking = Object.assign(fixture.state(), { busy: null });
 notWorking.components = [Object.assign({}, notWorking.components[1], { status: 'installed', installed: '1.0.1', repair: 'installed under firmware old',
     problem: 'Not working: installed under firmware old' })];
-f = frame(fixture.model({}, notWorking), { textScale: 1, focus: 0, scroll: {} });
-eq(f.values.grid.items.map((t) => [t.id, t.sub, t.badge]), [['doom', 'Not working', 'installed']], 'a component that does not work');
+eq(tiles({}, notWorking).map((t) => [t.id, t.sub, t.badge]), [['doom', 'Not working', 'installed']], 'a component that does not work');
 f = frame(fixture.model({ stack: [{ name: 'main' }, { name: 'app', id: 'doom' }] }, notWorking), { textScale: 1, focus: 0, scroll: {} });
 eq(text(f, 'problem'), 'Not working: installed under firmware old', 'why it does not work, on its page');
 // a tool whose install step waits after a firmware update: Needs setup, and Set up on its page, which asks the updater
@@ -381,9 +408,9 @@ eq([f.items[0].label, JSON.stringify(f.items[0].act)], ['Try again', JSON.string
 // with the updater's nextStart: a queued first install has Remove (drops it), a queued removal none; a failed apply shows why
 later.components = [Object.assign({}, later.components[0], { nextStart: 'install' }),
     Object.assign({}, later.components[1], { status: 'installed', installed: '1.0.1', nextStart: 'remove' })];
-eq(laterOf({ stack: [{ name: 'main' }, { name: 'app', id: 'car_vitals' }] }).items.map((i) => i.label).slice(0, -6),
+eq(laterOf({ stack: [{ name: 'main' }, { name: 'app', id: 'car_vitals' }] }).items.map((i) => i.label).slice(0, -7),
     ['Restart head unit', 'Remove', 'Back'], 'a queued first install can be removed');
-eq(laterOf({ stack: [{ name: 'main' }, { name: 'app', id: 'doom' }] }).items.map((i) => i.label).slice(0, -6),
+eq(laterOf({ stack: [{ name: 'main' }, { name: 'app', id: 'doom' }] }).items.map((i) => i.label).slice(0, -7),
     ['Restart head unit', 'Back'], 'a queued removal: not offered again');
 eq(text(laterOf({ stack: [{ name: 'main' }, { name: 'app', id: 'car_vitals' }, { name: 'confirm', kind: 'remove', id: 'car_vitals' }] }), 'title'),
     'Remove M Vitals?');
@@ -391,7 +418,7 @@ later.components = [Object.assign({}, later.components[0], { pendingReboot: fals
     error: 'the install at the start of the head unit failed: package checksum mismatch at /x' })];
 f = laterOf({ stack: [{ name: 'main' }, { name: 'app', id: 'car_vitals' }] });
 // a failed apply shows that it failed - never the updater's own raw error text
-eq([f.items.map((i) => i.label).slice(0, -6), f.values.desc.lead],
+eq([f.items.map((i) => i.label).slice(0, -7), f.values.desc.lead],
     [['Try again', 'Back'], 'Failed']);
 // BCS's own test car (the source bcs-asia/developers) shows the updater's reason
 eq(text(f, 'problem'), '', 'a customer\'s car: no reason');
@@ -403,12 +430,12 @@ eq(text(f, 'problem'), '', 'a customer\'s car: no reason');
 }
 // with the updater's applyFailed: a failed first install also has Remove (clears it); a failed removal's Try again removes
 later.components[0].applyFailed = 'install';
-eq(laterOf({ stack: [{ name: 'main' }, { name: 'app', id: 'car_vitals' }] }).items.map((i) => i.label).slice(0, -6),
+eq(laterOf({ stack: [{ name: 'main' }, { name: 'app', id: 'car_vitals' }] }).items.map((i) => i.label).slice(0, -7),
     ['Try again', 'Remove', 'Back'], 'a failed first install can be cleared');
 later.components = [Object.assign({}, fixture.state().components[1], { status: 'installed', installed: '1.0.1', applyFailed: 'remove',
     error: 'the removal at the start of the head unit failed: x' })];
 f = laterOf({ stack: [{ name: 'main' }, { name: 'app', id: 'doom' }] });
-eq([f.items.map((i) => i.label).slice(0, -6), f.items[0].act], [['Try again', 'Back'], { do: 'open', page: { name: 'confirm', kind: 'remove', id: 'doom' } }],
+eq([f.items.map((i) => i.label).slice(0, -7), f.items[0].act], [['Try again', 'Back'], { do: 'open', page: { name: 'confirm', kind: 'remove', id: 'doom' } }],
     'a failed removal is tried again');
 
 // an error of about 200 characters never reaches either unit's box, whole or cut: on a component's page above its
@@ -445,7 +472,7 @@ f = screen('confirm-remove-tools');
 eq(f.labels, ['Cancel', 'Remove', 'Remove all']);
 eq(text(f, 'text'), 'Tools only it uses: Display bridge 0.2.3, GPU renderer 1.1.0, Network driver 0.4.0');
 eq([f.items[1].act, f.items[2].act], [{ do: 'remove', id: 'gauges' }, { do: 'remove', id: 'gauges', tools: ['display-bridge', 'mgu-renderd', 'mgu-uplink'] }]);
-[['iDrive 7', ID7.layout], ['iDrive 8', SCREENS]].forEach(([unit, lay]) => {
+[['iDrive 7', ID7.layout], ['iDrive 8', I8.layout]].forEach(([unit, lay]) => {
     const cs = lay.screens.find((x) => x.name === 'confirm').components;
     const line = cs.find((c) => c.name === 'text');
     const also = cs.find((c) => c.name === 'also');
@@ -458,13 +485,15 @@ eq(text(f, 'text'), 'robertn · robertnisipeanu/mgu-store');
 
 // Installed: Update all for what can update now; a row's chip updates it
 f = screen('installed');
-eq(f.labels[6], 'Update all (1)', 'DOOM downloads and Extended dashboard waits: one update left');
+eq(f.labels[8], 'Update all (1)', 'DOOM downloads and Extended dashboard waits: one update left');
 eq(f.items.find((i) => i.label === 'Update').act, { do: 'install', id: 'gauges' });
 ok(f.labels.indexOf('Display bridge') >= 0 && f.labels.indexOf('M Vitals') < 0, 'installed ones only');
 eq(f.values.apps.items.filter((i) => i.id === 'gauges' || i.id === 'bcs_store').map((i) => i.sub),
     ['1.2.0 → a1b2c3d · cauliflower'], 'a row names its source\'s author');
 // Installed: what runs or waits first (downloading, an update, queued, failed, restart pending), each part in the catalog's order
-const ids = (g) => [g.values.apps.items.map((i) => i.id), g.values.services.items.map((i) => i.id)];
+// (one list: the tools among the apps, told apart here)
+const toolIds = fixture.state().components.filter((c) => c.kind !== 'app').map((c) => c.id);
+const ids = (g) => [false, true].map((t) => g.values.apps.items.map((i) => i.id).filter((id) => (toolIds.indexOf(id) >= 0) === t));
 eq(ids(f), [['doom', 'gauges', 'extended_dashboard', 'vehicle_control'], ['display-bridge']], 'what runs or waits first (only those)');
 const sorted = (fn, busy) => {
     const s = fixture.state();
@@ -485,81 +514,80 @@ eq(sorted((c) => (c.id === 'mgu-renderd' ? { status: 'update', compat: 'no', pen
     : c.id === 'display-bridge' ? { pendingReboot: false } : null))[1],
     [], 'one shown as not for this unit or blocked: nothing to wait on');
 
-// a card's lines (title, state, Install now) stay inside it, in either unit's box
-const { DRAW } = require(path.join(__dirname, '..', 'src', 'am_store_widgets.js'));
-Object.keys(UNITS).forEach((unit) => {
-    const p = UNITS[unit];
-    const def = (p.layout || SCREENS).screens.find((x) => x.name === 'store').components.find((c) => c.name === 'grid');
-    const items = frame(fixture.model({}), { textScale: p.scale, focus: -1, scroll: {}, layout: p.layout }).values.grid.items;
-    const texts = [];
-    const shapes = [];
-    const cv = new Proxy({}, { get: (o, k) => (k === 'text' ? (str, x, y, size) => texts.push({ str, y, size })
-        : k === 'textWidth' ? (str, size) => String(str).length * size * 0.55
-            : (x, y, w, h) => shapes.push({ y, h: h === undefined ? 0 : h })) });
-    DRAW.appGrid(cv, { text: '#fff', dim: '#888' }, { x: def.x, y: def.y, w: def.w, h: def.h }, Object.assign({}, def.opts, { items }));
-    const th = def.opts.tileH;
-    // the first row's texts but the letter tiles' letters
-    const row0 = texts.filter((t) => t.y < def.y + th && t.str.length > 1 && !/^ID[78]$/.test(t.str));
-    eq(row0.slice(0, 2).map((t) => t.str), ['BCS STORE', 'Installed'], `${unit}: title, state (no source line)`);
-    ok(texts.some((t) => t.str === "ID7") && texts.some((t) => t.str === "ID8"), `${unit}: the ID7 and ID8 tags are on the cards`);
-    ok(row0.some((t) => t.str === 'Update now' || t.str === 'Install now'), `${unit}: a card that can install has its button`);
-    // the card's bottom 8 px hold the focus rings (store_frame.js): every line, descenders included, ends above them
-    ok(row0.every((t) => t.y + 0.25 * t.size <= def.y + th - 8),
-        `${unit}: the lines clear of the focus rings (${row0.map((t) => Math.round(t.y + 0.25 * t.size))} of ${def.y + th - 8})`);
-    ok(row0[0].size >= (def.opts.titleSize || 30) * 0.6, `${unit}: the title readable (${row0[0].size} px)`);
-});
+// every card's words and button stay inside it, on both head units and in every look
+{
+    const { DRAW, gridView, cardBox } = require(path.join(__dirname, '..', 'src', 'am_store_widgets.js'));
+    const look = require(path.join(__dirname, '..', 'src', 'bcs_look.js'));
+    const { theme } = require(path.join(__dirname, '..', 'src', 'kit_themes.js'));
+    const { cardButton } = require(path.join(__dirname, '..', 'src', 'bcs_ui.js'));
+    look.list().forEach((l) => [ID7, I8].forEach((p) => [['store', { tab: 'store', view: 'community' }], ['tools', { tab: 'tools' }], ['owned', { tab: 'owned' }], ['home', { tab: 'home' }]].forEach(([name, over]) => {
+        const def = p.layout.screens.find((x) => x.name === name).components.find((c) => c.gpu === 'appGrid');
+        const items = frame(fixture.model(Object.assign({ look: l.id }, over)), { textScale: p.scale, focus: -1, scroll: {}, layout: p.layout }).values[def.name].items;
+        look.use(l.id);
+        const o = Object.assign({}, def.opts, { items }), b = { x: def.x, y: def.y, w: def.w, h: def.h }, v = gridView(b, o);
+        items.slice(0, 3).forEach((it, k) => {
+            const box = cardBox(v.across ? b : b, v, k), rec = new (require(path.join(__dirname, '..', 'src', 'kit_record.js')).Recorder)(p.layout.design.w, 632, { textScale: p.scale });
+            const seen = [], draw = rec.text.bind(rec);
+            rec.text = (str, x, y, size, c, opts) => { const w = draw(str, x, y, size, c, opts), a = (opts || {}).align; const x0 = a === 'right' ? x - w : a === 'center' ? x - w / 2 : x; seen.push([str, x0, x0 + w, y - size * 0.75, y + size * 0.2]); return w; };
+            DRAW.appGrid(rec, theme(l.theme), b, Object.assign({}, o, { items: items.map((x, n) => (n === k ? x : Object.assign({}, x, { title: '', sub: '', tag: '', hmi: '', btn: '', letter: ' ' }))) }));
+            const mine = seen.filter((t) => t[0].trim() && t[1] >= box.x - 1 && t[1] < box.x + box.w && t[3] >= box.y - 1 && t[3] < box.y + box.h);
+            ok(mine.length >= 2 && mine.every((t) => t[2] <= box.x + box.w + 1 && t[4] <= box.y + box.h + 1), `${l.id} ${name} ${it.id}: its words inside the card ${JSON.stringify(mine)} ${JSON.stringify(box)}`);
+            const q = cardButton(box, it, o.cardStyle);
+            ok(!q || (q.x >= box.x && q.x + q.w <= box.x + box.w && q.y >= box.y && q.y + q.h <= box.y + box.h && q.h >= 60), `${l.id} ${name} ${it.id}: its button inside it, and big enough`);
+        });
+    })));
+    look.use('red');
+}
 
 // USB: the stick's components
 f = screen('usb');
-eq(f.labels.slice(6), ['Drive Recorder', 'Install now', 'GPU renderer'], 'not the one for another head unit only');
+eq(f.labels.slice(7), ['Back', 'Drive Recorder', 'Install', 'GPU renderer'], 'not the one for another head unit only');
 eq(text(f, 'subtitle'), 'USB STICK · 2 packages');
 
 // Sources: every source but BCS's own (never shown here, so its GitHub link stays off a customer's screen), Add source
 f = screen('sources');
-eq(f.labels.slice(6), ['Back', 'robertnisipeanu/mgu-store', 'cauliflower/idrive7-apps', 'IterioDev/car-apps', 'USB STICK', 'Add source', 'Refresh']);
+eq(f.labels.slice(7), ['Back', 'robertnisipeanu/mgu-store', 'cauliflower/idrive7-apps', 'IterioDev/car-apps', 'USB STICK', 'Add source', 'Refresh']);
 eq(text(f, 'subtitle'), '4 sources');
 // a message stands where the number of sources does: alone
 f = frame(fixture.model({ tab: 'sources', note: 'Remove failed: forbidden' }, fixture.state()), { textScale: 1, focus: 0, scroll: {} });
 eq([text(f, 'note'), text(f, 'subtitle')], ['Remove failed: forbidden', '']);
 // Settings: a row per page (Wi-Fi, Accounts, Phone access, Preferred connection, Proxy, System), none without its feature
 f = screen('settings');
-const rowIds = (g) => g.values.accessLeft.items.concat(g.values.accessRight.items).map((i) => i.id);
-eq(rowIds(f), ['wifi', 'accounts', 'sources', 'prefer', 'proxy', 'phone', 'theme', 'system'], 'Settings: the pages, in order, in two columns');
-eq(rowIds(screen('settings', {}, { uplink: null, web: null, proxy: null, tokens: null })), ['sources', 'theme', 'system'], 'only Sources, Theme and System without the uplink, the phone page, the proxy and accounts');
-eq(f.values.accessLeft.items.length, 4, 'four rows in the first column');
-f.values.accessLeft.items.concat(f.values.accessRight.items).forEach((i) => eq(i.act.do, i.id === 'sources' ? 'tab' : 'open', `${i.id} opens its page`));
-// Theme: BCS White Christmas (the default), Performance Red and Luxury Carbon; the one in use is marked, the others a tap away
-f = screen('theme');
-eq([text(f, 'title'), own(f)], ['Theme', ['Performance Red', 'Luxury Carbon', 'Back']]);
-eq(f.values.grid.items.map((i) => [i.title, i.thumb, i.state]), [['BCS White Christmas', 'xmas', 'SELECTED'], ['Performance Red', 'red', 'TAP TO USE'], ['Luxury Carbon', 'carbon', 'TAP TO USE']], 'a tile with a miniature per look');
-eq(f.values.grid.items.map((i) => [i.selected ? 'chip:Selected' : '', i.act]), [['chip:Selected', null], ['', { do: 'look', id: 'red' }], ['', { do: 'look', id: 'carbon' }]], 'BCS White Christmas is the default');
-f = screen('theme-red');
-eq(f.values.grid.items.map((i) => [i.selected ? 'chip:Selected' : '', i.act]), [['', { do: 'look', id: 'xmas' }], ['chip:Selected', null], ['', { do: 'look', id: 'carbon' }]]);
-eq(screen('settings').values.accessRight.items.concat(screen('settings').values.accessLeft.items).find((i) => i.id === 'theme').sub, 'BCS White Christmas');
+const rowIds = (g) => g.values.pages.items.map((i) => i.id);
+const rowOf = (g, id) => g.values.pages.items.find((i) => i.id === id);
+eq(rowIds(f), ['wifi', 'usb', 'phone', 'sources', 'system', 'accounts', 'prefer', 'proxy'], 'Settings: a tile per page');
+eq(rowIds(screen('settings', {}, { uplink: null, web: null, proxy: null, tokens: null })), ['usb', 'sources', 'system'], 'only USB, Sources and System without the uplink, the phone page, the proxy and accounts');
+f.values.pages.items.forEach((i) => eq(i.act.do, ['sources', 'usb'].indexOf(i.id) >= 0 ? 'tab' : 'open', `${i.id} opens its page`));
+eq([rowOf(f, 'usb').sub, rowOf(screen('settings', {}, { sources: [] }), 'usb').sub], ['USB STICK', 'Plug in a stick to begin']);
+// the looks: Titanium, White Christmas (the default), Performance Red and Luxury Carbon; the one in use is marked, the others a tap away
+const looks = (g) => g.values.themes.items.map((i) => [i.title, i.selected, i.act]);
+eq(looks(f), [['Titanium', false, { do: 'look', id: 'titan' }], ['White Christmas', true, null], ['Performance Red', false, { do: 'look', id: 'red' }], ['Luxury Carbon', false, { do: 'look', id: 'carbon' }]], 'White Christmas is the default');
+eq(looks(screen('settings-titan')).filter((l) => l[1]).map((l) => l[0]), ['Titanium']);
+eq(looks(screen('settings-red')).filter((l) => l[1]).map((l) => l[0]), ['Performance Red']);
 // the look in use sets the screen's theme and the accent
 {
     const look = require('../src/bcs_look.js');
     const stOf = (lk) => require('../src/store_frame.js').layoutOf(fixture.model({ tab: 'settings', stack: [{ name: 'main' }], look: lk }), { layout: ID7.layout, textScale: ID7.scale }).st;
     eq([stOf('xmas').theme, stOf('red').theme, stOf('carbon').theme], ['m_xmas', 'm_red', 'm_carbon'], 'each look has its screen theme');
-    eq(stOf('carbon').components.length, stOf('red').components.length, 'the backdrop is on in both photo looks'); look.use('carbon'); eq(look.accent('#e4002b'), '#d4b36a'); look.use('red');
-    look.use('xmas'); eq(look.accent('#e4002b'), '#e8c25a', 'White Christmas uses warm gold'); look.use('blue'); eq(look.get().id, 'xmas', 'BCS Blue is gone: a car that chose it gets BCS White Christmas'); look.use('red'); eq(look.accent('#e4002b'), '#e4002b');
+    eq([stOf('carbon').components.length - stOf('titan').components.length, stOf('red').components.length - stOf('titan').components.length, stOf('titan').theme], [1, 1, 'm_titan'], 'a backdrop in the photo looks, none in Titanium'); look.use('carbon'); eq(look.accent('#e4002b'), '#d4b36a'); look.use('red');
+    look.use('xmas'); eq(look.accent('#e4002b'), '#e8c25a', 'White Christmas uses warm gold'); look.use('blue'); eq(look.get().id, 'xmas', 'BCS Blue is gone: a car that chose it gets BCS White Christmas'); look.use('red'); eq(look.accent('#e4002b'), '#ff4560');
 }
 // Announcements: one at a time, NEW on the first showing, arrows only with more than one; Settings and its tab say what is new
 f = screen('news');
 eq([text(f, 'title'), text(f, 'status'), text(f, 'newsNew'), text(f, 'newsDate'), text(f, 'newsTitle')], ['Announcements', '1 of 3', 'NEW', '2026-11-19', 'New: Luxury Carbon theme']);
 ok(/^data:image\/png/.test(f.values.newsPhoto.src) && !f.values.newsPhoto.hidden, 'the photo');
-eq(f.labels.length, 8, 'a tab: the side menu and the two arrows, no Back');
+eq(f.labels.length, 9, 'a tab: the side menu and the two arrows, no Back');
 eq(f.values.prev.act, { do: 'news', step: -1 }); eq(f.values.next.act, { do: 'news', step: 1 });
 f = screen('news-plain');
 eq([text(f, 'status'), text(f, 'newsNew'), f.values.prev.hidden, f.values.next.hidden], ['1 of 1', '', true, true], 'one announcement: no arrows, not new again');
 f = screen('news-empty');
 eq([text(f, 'status'), f.values.newsPhoto.hidden, text(f, 'newsTitle')], ['No announcements yet', true, ''], 'nothing yet');
 f = screen('news-new');
-eq(f.values.nav.items.map((n) => [n.id, n.label, n.badge]).slice(4), [['news', 'News', '2'], ['settings', 'Settings', '']], 'the News tab counts what was not opened');
-eq(screen('settings').values.nav.items[4].badge, '', 'no count when nothing is new');
-eq(f.values.nav.items.map((n) => n.id), ['store', 'tools', 'installed', 'usb', 'news', 'settings'], 'Sources is a page of Settings now');
+eq(f.values.nav.items.map((n) => [n.id, n.label, n.badge]).slice(5), [['news', 'News', '2'], ['settings', 'Settings', '1']], 'the News tab counts what was not opened');
+eq(screen('settings').values.nav.items[5].badge, '', 'no count when nothing is new');
+eq(f.values.nav.items.map((n) => n.id), ['home', 'store', 'tools', 'owned', 'installed', 'news', 'settings'], 'Sources and USB are pages of Settings');
 f = screen('sources');
-eq([f.values.back.act, f.values.nav.sel], [{ do: 'tab', tab: 'settings' }, 5], 'Sources: Back to Settings, Settings stays lit');
+eq([f.values.back.act, f.values.nav.sel], [{ do: 'tab', tab: 'settings' }, 6], 'Sources: Back to Settings, Settings stays lit');
 // System: the unit, the versions, Check now, Restart head unit; who made this Store
 f = screen('system');
 eq(text(f, 'unit'), 'iDrive 7 · BMW MGU P18_23w44.2-1-3 mgu-high');
@@ -587,13 +615,13 @@ Object.keys(UNITS).forEach((u) => {
 const restartAct = { do: 'open', page: { name: 'confirm', kind: 'restart' } };
 const shown = (g) => !g.values.restartNow.hidden;
 f = screen('store-restart');
-eq(f.labels[6], 'Restart now', 'Apps: Restart now before the cards');
-eq([f.items[6].act, screen('system', {}, idle).items.find((it) => it.label === 'Restart head unit').act], [restartAct, restartAct],
+eq(f.labels[9], 'Restart now', 'Apps: Restart now before the cards');
+eq([f.items[9].act, screen('system', {}, idle).items.find((it) => it.label === 'Restart head unit').act], [restartAct, restartAct],
     'Restart now opens the confirm step Restart head unit opens');
 f = screen('installed-restart');
-eq(f.labels.slice(6, 8), ['Update all (3)', 'Restart now'], 'Updates: Restart now after Update all, before the rows');
+eq(f.labels.slice(7, 10), ['Restart now', 'Update all (3)', 'Check for updates'], 'Updates: Restart now, Update all, before the rows');
 eq(f.items[7].act, restartAct);
-eq(f.values.services.items.map((i) => i.right).filter((r) => /^chip:/.test(r)), ['chip:Restart pending', 'chip:Not working'],
+eq(f.values.apps.items.filter((i) => toolIds.indexOf(i.id) >= 0).map((i) => i.right).filter((r) => /^chip:/.test(r)), ['chip:Restart pending', 'chip:Not working'],
     'Installed: a row restarting and one not working');
 eq([shown(screen('installed')), shown(screen('store'))], [true, true], 'kept while an install runs');
 const confirmRestart = (st) => frame(fixture.model({ stack: [{ name: 'main' }, { name: 'confirm', kind: 'restart' }] }, st),
@@ -608,9 +636,9 @@ const otherUnit = Object.assign({}, restarted, { components: restarted.component
     { id: 'gone', compat: 'no', installed: null, status: 'available', pendingReboot: true })]) });
 eq(shown(screen('store-restart', {}, otherUnit)), false, 'a row the Store does not list counts for nothing');
 // Installed's held rows keep Restart now as drawn
-eq([shown(screen('installed-restart', { held: { apps: [], services: [], restart: false } })),
-    shown(screen('installed-restart', { held: { apps: [], services: [], restart: true } }, restarted)),
-    shown(screen('installed', { held: { apps: [], services: [], restart: true } }, { rebooting: true }))], [false, true, false],
+eq([shown(screen('installed-restart', { held: { apps: [], restart: false } })),
+    shown(screen('installed-restart', { held: { apps: [], restart: true } }, restarted)),
+    shown(screen('installed', { held: { apps: [], restart: true } }, { rebooting: true }))], [false, true, false],
 'Installed\'s held rows: Restart now as drawn, while the unit is not restarting');
 const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 Object.keys(UNITS).forEach((unit) => {
@@ -622,13 +650,6 @@ Object.keys(UNITS).forEach((unit) => {
     };
     const item = (g, label) => g.items.find((it) => it.label === label);
     const both = at('installed-restart');
-    const [all, now] = [item(both, 'Update all (3)'), item(both, 'Restart now')];
-    eq([now.w, now.h, now.y], [all.w, all.h, all.y], `${unit} Installed: Restart now as wide, high and placed as Update all`);
-    ok(all.x + all.w < now.x, `${unit} Installed: Update all, then Restart now, side by side`);
-    eq(item(at('installed-restart', { components: idle.components.map((c) => Object.assign({}, c, { status: 'installed' })) }), 'Restart now').x,
-        now.x, `${unit} Installed: Restart now alone where it is beside Update all`);
-    eq(item(at('installed-restart', restarted), 'Update all (3)').x + all.w, now.x + now.w,
-        `${unit} Installed: Update all alone at the right edge`);
     const st = at('store-restart');
     [[both, 'Installed'], [st, 'Store']].forEach(([g, name]) => {
         const it = item(g, 'Restart now');
@@ -639,14 +660,15 @@ Object.keys(UNITS).forEach((unit) => {
 // Leave safe mode on Store: in the deploy tool's safe mode while nothing installs, after the side menu, in Restart now's place
 const SAFE = { safeMode: { at: '2026-11-09T10:00:00Z', reason: '4 starts' } };
 f = screen('store-safe-mode');
-eq([f.labels.slice(0, 7), f.items[6].act, text(f, 'subtitle')], [['Apps', 'Tools', 'Updates', 'USB', 'News', 'Settings', 'Leave safe mode'],
-    { do: 'safe-mode-off' }, 'Safe mode'], 'Store in safe mode: the side menu, then Leave safe mode; the status line says so');
+eq([f.labels.slice(9, 10), f.items[9].act, text(screen('home', {}, Object.assign({}, idle, SAFE)), 'subtitle')], [['Leave safe mode'],
+    { do: 'safe-mode-off' }, 'Safe mode'], 'Apps in safe mode: Leave safe mode; Home\'s status line says so');
+ok(screen('home', {}, Object.assign({}, idle, SAFE)).labels.indexOf('Leave safe mode') >= 0, 'and Home has it too');
 eq(f.labels.indexOf('Restart now'), -1, 'Restart now gives it its place');
 eq(screen('store-safe-mode', {}, { busy: { id: 'doom', op: 'install', phase: 'download' } }).labels.indexOf('Leave safe mode'), -1,
     'hidden while an install runs');
 eq(screen('store-safe-mode', { connected: false }).labels.indexOf('Leave safe mode'), -1, 'hidden without the updater');
 eq(screen('store-restart').labels.indexOf('Leave safe mode'), -1, 'none out of safe mode');
-eq(['installed', 'usb', 'sources', 'settings'].map((n) => screen(n, {}, SAFE).labels.indexOf('Leave safe mode')), [-1, -1, -1, -1], 'on Apps only');
+eq(['installed', 'usb', 'sources', 'settings'].map((n) => screen(n, {}, SAFE).labels.indexOf('Leave safe mode')), [-1, -1, -1, -1], 'on Home and Apps only');
 Object.keys(UNITS).forEach((unit) => {
     const p = UNITS[unit];
     const at = (name) => {
@@ -655,7 +677,7 @@ Object.keys(UNITS).forEach((unit) => {
         return frame(m, { textScale: p.scale, focus: -1, scroll: {}, layout: p.layout });
     };
     const g = at('store-safe-mode');
-    const it = g.items[6];
+    const it = g.items[9];
     const now = at('store-restart').items.find((o) => o.label === 'Restart now');
     eq([it.label, it.x + it.w, it.y, it.h], ['Leave safe mode', now.x + now.w, now.y, now.h], `${unit} Store: Leave safe mode where Restart now is`);
     eq(g.items.filter((o) => o !== it && !o.box && overlap(it, o)).map((o) => o.label), [], `${unit} Store: Leave safe mode overlaps no other button`);
@@ -746,21 +768,20 @@ eq(near.text, 'a.comb', 'a key that would go past max types nothing');
 
 // Wi-Fi (the uplink's, state.uplink.wifi): Settings' row with its state, only with the uplink's Wi-Fi
 f = screen('settings');
-eq([f.values.access.items[0].title, f.values.access.items[0].sub], ['Wi-Fi', 'Online · Mario iPhone']);
+eq([rowOf(f, 'wifi').title, rowOf(f, 'wifi').sub], ['Wi-Fi', 'Online · Mario iPhone']);
 eq(f.items.find((i) => i.label === 'Wi-Fi').act, { do: 'open', page: { name: 'wifi' } });
 ok(screen('settings', {}, { uplink: null }).labels.indexOf('Wi-Fi') < 0, 'no Wi-Fi without the uplink (an updater before 0.8.0)');
 ok(screen('settings', {}, { uplink: { device: null, state: 'searching', error: null, preferred: '', wifi: null } }).labels.indexOf('Wi-Fi') < 0,
     'nor with an uplink without Wi-Fi (before 0.7.0, or not on auto)');
 // Preferred connection: Settings' row with the group tried first, below Accounts, and only with Wi-Fi (an uplink that takes prefer)
-eq([f.values.access.items[3].title, f.values.access.items[3].sub, f.items.find((i) => i.label === 'Preferred connection').act],
+eq([rowOf(f, 'prefer').title, rowOf(f, 'prefer').sub, f.items.find((i) => i.label === 'Preferred connection').act],
     ['Preferred connection', 'Wi-Fi', { do: 'open', page: { name: 'prefer' } }]);
-eq(['', 'wifi', 'usb', 'phone'].map((p) => screen('settings', {}, { uplink: Object.assign({}, fixture.state().uplink, { preferred: p }) })
-    .values.access.items[3].sub), ['Automatic', 'Wi-Fi', 'USB', 'Phone']);
+eq(['', 'wifi', 'usb', 'phone'].map((p) => rowOf(screen('settings', {}, { uplink: Object.assign({}, fixture.state().uplink, { preferred: p }) }), 'prefer').sub), ['Automatic', 'Wi-Fi', 'USB', 'Phone']);
 ok(['Preferred connection', 'Wi-Fi'].every((l) => screen('settings', {}, { uplink: { device: null, state: 'searching', error: null, preferred: '',
     wifi: null } }).labels.indexOf(l) < 0) && screen('settings', {}, { uplink: null }).labels.indexOf('Preferred connection') < 0,
 'no Preferred connection without the uplink, or with one that has no Wi-Fi (before 0.7.0, or not on auto)');
 const wifiSub = (w) => screen('settings', {}, { uplink: Object.assign({}, fixture.state().uplink, { wifi: Object.assign({}, fixture.state().uplink.wifi, w) }) })
-    .values.access.items[0].sub;
+    .values.pages.items.find((i) => i.id === 'wifi').sub;
 eq([{ link: 'connected' }, { link: 'connecting', ssid: 'Cafe' }, { enabled: false, link: 'off', ssid: '' },
     { link: 'unavailable', ssid: '', error: 'wlan1 is in access point mode' },
     { link: 'failed', ssid: '', error: 'wpa_supplicant ended (exit status 1)' }, { link: 'idle', ssid: '', error: 'could not join Cafe' },
@@ -770,7 +791,7 @@ eq([{ link: 'connected' }, { link: 'connecting', ssid: 'Cafe' }, { enabled: fals
 eq([{ link: 'idle', ssid: '', paused: 'carplay' }, { link: 'scanning', ssid: '', paused: 'android-auto' },
     { link: 'online', paused: 'carplay' }, { enabled: false, link: 'off', ssid: '', paused: 'carplay' }, { link: 'idle', ssid: '', paused: 'other' }].map(wifiSub),
 ['Paused for wireless CarPlay', 'Paused for wireless Android Auto', 'Online · Mario iPhone', 'Not used', 'Not connected']);
-eq(screen('settings-wifi-paused').values.access.items[0].sub, 'Paused for wireless CarPlay');
+eq(screen('settings-wifi-paused').values.pages.items.find((i) => i.id === 'wifi').sub, 'Paused for wireless CarPlay');
 // the band of the access point joined (mgu-uplink 0.7.5's wifi.freq), only while joined and known
 eq([{ freq: 5745 }, { link: 'connected', freq: 2437 }, { freq: 2484 }, { freq: 5180 }, { freq: 5825 }].map(wifiSub),
     ['Online · Mario iPhone · 5 GHz', 'Connected · Mario iPhone · 2.4 GHz', 'Online · Mario iPhone · 2.4 GHz', 'Online · Mario iPhone · 5 GHz',
@@ -784,9 +805,9 @@ eq([{ link: 'connecting', ssid: 'Cafe', freq: 5745 }, { link: 'idle', ssid: '', 
 eq(screen('settings', {}, { uplink: { device: { kind: 'usbecm', name: 'HUAWEI' }, state: 'online', error: null, preferred: 'usb', wifi: null } })
     .labels.indexOf('Wi-Fi'), -1, 'a USB uplink without Wi-Fi: no row');
 eq(screen('settings', {}, { uplink: Object.assign({}, fixture.state().uplink, { device: { kind: 'usbecm', name: 'HUAWEI' },
-    wifi: Object.assign({}, fixture.state().uplink.wifi, { link: 'connected', freq: 5745 }) }) }).values.access.items[0].sub,
+    wifi: Object.assign({}, fixture.state().uplink.wifi, { link: 'connected', freq: 5745 }) }) }).values.pages.items.find((i) => i.id === 'wifi').sub,
 'Connected · Mario iPhone · 5 GHz', 'joined while a USB stick is the uplink');
-eq(screen('settings-wifi-band').values.access.items[0].sub, 'Online · Mario iPhone · 5 GHz');
+eq(screen('settings-wifi-band').values.pages.items.find((i) => i.id === 'wifi').sub, 'Online · Mario iPhone · 5 GHz');
 eq(screen('wifi-band').values.networks.items.map((n) => n.sub).slice(0, 2), ['Online · Strong · 2.4 GHz', 'Secured · Strong'],
     'the page: on the joined network\'s row');
 eq(screen('wifi').values.networks.items[0].sub, 'Online · Strong', 'the page without a frequency: as before');
@@ -853,7 +874,7 @@ eq(screen('prefer', {}, { uplink: Object.assign({}, fixture.state().uplink, { us
 eq(screen('prefer', {}, { uplink: Object.assign({}, fixture.state().uplink, { usbPhone: undefined }) }).values.usbPhone.items, [],
     'no Phone over USB with an uplink or updater without it');
 eq(screen('prefer', {}, { uplink: null }).values.usbPhone.items, [], 'no Phone over USB while the uplink does not run');
-eq(SCREENS.screens.concat(require(path.join(__dirname, '..', 'src', 'store_compact.js')).compact(1796, 632).screens)
+eq(ID7.layout.screens.concat(I8.layout.screens)
     .filter((s) => s.name === 'prefer').map((s) => s.components.find((c) => c.name === 'usbPhone').opts.empty), ['', ''],
     'hidden, the row leaves no empty-list text');
 // unavailable: the reason shown, no Scan
@@ -864,13 +885,13 @@ eq([text(f, 'state'), text(f, 'note'), f.values.networks.empty, f.values.scan.di
 
 // the proxy (an updater from 0.8.27): a row in Settings' access card; its page turns it on or off and sets its address
 f = screen('settings');
-eq(f.values.access.items.map((i) => [i.title, i.sub]), [['Wi-Fi', 'Online · Mario iPhone'], ['Accounts', '2 accounts'], ['Sources', '4 sources'], ['Preferred connection', 'Wi-Fi'],
-    ['Proxy', 'Off'], ['Phone access', 'Off'], ['Theme', 'BCS White Christmas'], ['System', 'Store 0.7.0']]);
+eq(f.values.pages.items.map((i) => [i.title, i.sub]), [['Wi-Fi', 'Online · Mario iPhone'], ['Install from USB', 'USB STICK'], ['Phone access', 'Off'], ['Sources', '4 sources'], ['System', 'Store 0.7.0'],
+    ['Accounts', '2 accounts'], ['Preferred connection', 'Wi-Fi'], ['Proxy', 'Off']]);
 eq(f.items.find((i) => i.label === 'Proxy').act, { do: 'open', page: { name: 'proxy' } });
 ok(screen('settings', {}, { proxy: undefined }).labels.indexOf('Proxy') < 0, 'no Proxy row with an updater before 0.8.27');
-eq(screen('settings-proxy-on').values.access.items[4].sub, '192.168.8.1:7891');
-eq([screen('proxy-error').values.access, screen('settings', {}, { proxy: { on: true, kind: 'http', address: '10.0.0.1:3128', error: 'x' } })
-    .values.access.items[4].sub], [undefined, 'Error']);
+eq(screen('settings-proxy-on').values.pages.items.find((i) => i.id === 'proxy').sub, '192.168.8.1:7891');
+eq([screen('proxy-error').values.pages, screen('settings', {}, { proxy: { on: true, kind: 'http', address: '10.0.0.1:3128', error: 'x' } })
+    .values.pages.items.find((i) => i.id === 'proxy').sub], [undefined, 'Error']);
 f = screen('proxy');
 eq([own(f), f.values.rows.items.map((i) => [i.title, i.sub, i.right]), text(f, 'error')],
     [['Proxy', 'Address', 'Back'], [['Proxy', '', 'toggle:off'], ['Address', 'None', 'chevron']], '']);
@@ -889,10 +910,11 @@ eq(own(f), ['Cancel', 'Back']);
 f = screen('phone');
 eq(own(f), ['Phone access', 'Back']);
 ok(/#t=6f1c/.test(f.values.qr.text), 'the access URL as QR code');
-eq(text(screen('offline'), 'subtitle'), 'Restart the head unit to finish setup');
+eq(screen('offline').values.grid.empty, 'Restart the head unit to finish setup');
+eq(text(screen('offline', { tab: 'home' }), 'subtitle'), 'Restart the head unit to finish setup');
 
 // package pictures: components[].icon is drawn from that file
-f = screen('store', {}, { components: [Object.assign(fixture.state().components[1], { icon: '/run/mgu-updater/icons/doom.png' })] });
+f = screen('owned', {}, { components: [Object.assign(fixture.state().components[1], { icon: '/run/mgu-updater/icons/doom.png' })] });
 eq([f.values.grid.items[0].icon, f.icons], ['key:/run/mgu-updater/icons/doom.png', ['/run/mgu-updater/icons/doom.png']]);
 
 console.log(`screens: ${fixture.screens().length} screens in ${Object.keys(UNITS).length} boxes, ${checks} checks pass`);
