@@ -23,6 +23,7 @@ const zlib = require('zlib');
 const i18n = require('./i18n.js');
 
 const FACES = { regular: require('./font_regular.js'), semibold: require('./font_semibold.js') };
+const WIDE = require('./font_wide.js');       // the headings' face (Archivo, tools/bake_archivo.py): wide, and digits for one large number
 const FAMILY = { label: 'regular', light: 'regular', bold: 'semibold', num: 'semibold', gear: 'semibold' };
 const OWN = ['latin', 'greek', 'cyrillic', 'vietnamese', 'chinese', 'chinese-tc', 'japanese', 'korean'];
 // Drawn with the plain character when an atlas lacks them: ‘ ’ “ ” and the no-break space.
@@ -41,9 +42,9 @@ function atlas(s) {
 }
 
 function family(name) {
-    const face = FAMILY[name] || 'regular';
+    const face = WIDE[name] ? name : FAMILY[name] || 'regular';
     if (!families[face]) {
-        families[face] = FACES[face].sizes.map(atlas);
+        families[face] = (WIDE[face] || FACES[face]).sizes.map(atlas);
     }
     return families[face];
 }
@@ -111,8 +112,11 @@ function has(f, s) {
  * the language has a font of its own, that font's atlases with all of its
  * characters (else the sizes of its largest set). */
 function get(name, size, text) {
-    const fam = family(name);
     const s = text === undefined || text === null ? '' : String(text);
+    if (WIDE[name] && !has(family(name)[0], s)) {
+        name = 'bold';          // a heading with a letter Archivo's atlases lack: the semibold face, whole
+    }
+    const fam = family(name);
     const sizes = ownSizes(s !== '' && !has(fam[0], s), name);
     if (sizes) {
         const whole = sizes.filter((f) => has(f, s));

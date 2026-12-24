@@ -2,7 +2,7 @@
 const { t: tr, text: textOf } = require('./i18n.js');
 const look = require('./bcs_look.js');
 /**
- * What the renderer screens (src/am_screens.js) show, from mgu-updater's
+ * What the renderer screens (src/store_compact.js) show, from mgu-updater's
  * state: view(model) -> { screen, values: { element: opts } } for the page on
  * top. No I/O, so tools/test_screens.js checks every page offline. Based on
  * IterioDev's App Manager 2 view (mgu-app-store apps/oap-appmanager/
@@ -11,7 +11,7 @@ const look = require('./bcs_look.js');
  *
  * model: { st (the updater's state or null), connected, secret (whether the
  * updater secret is there), version (this Store's), stack (pages; the first
- * { name: 'main' }), tab (store = Apps, tools, installed = Updates, usb, sources,
+ * { name: 'main' }), tab (home, store = Apps, tools, owned = Installed, installed = Updates, usb, sources,
  * settings), filter (all, app, tool; the Apps and Tools tabs set it themselves), note (the Sources status line), login ({ waiting, refusal }),
  * webText (the web-url file), accountsNote ({ text, error }: the Accounts
  * status line), pick (the GitHub repo being added: { repo, probe (the
@@ -24,7 +24,7 @@ const look = require('./bcs_look.js');
  *
  * What a press does rides on the values as `act`: on a button's opts, on
  * each nav, grid and list item, on each filter cell (acts). The acts:
- * { do: 'tab', tab }, { do: 'filter', filter }, { do: 'view', view: 'all' | 'installed' }, { do: 'search' }, { do: 'search-clear' }, { do: 'open', page },
+ * { do: 'tab', tab }, { do: 'filter', filter }, { do: 'view', view: 'all' | 'community' (Apps) | 'tools' (Installed) }, { do: 'search' }, { do: 'search-clear' }, { do: 'open', page },
  * { do: 'back' }, { do: 'check' }, { do: 'check-updates' }, { do: 'install', id }, { do: 'update-all' },
  * { do: 'remove', id, tools? }, { do: 'restart' }, { do: 'safe-mode-off' },
  * { do: 'source-remove', id }, { do: 'account-remove', id }, { do: 'add-source' },
@@ -32,7 +32,7 @@ const look = require('./bcs_look.js');
  * { do: 'pick', channel }, { do: 'pick-retry' }, { do: 'pick-add-token' }, { do: 'key', key } (typeKey),
  * { do: 'wifi-power' }, { do: 'wifi-5ghz' }, { do: 'wifi-scan' }, { do: 'wifi-join', ssid }, { do: 'wifi-password', ssid },
  * { do: 'wifi-forget', ssid }, { do: 'uplink-prefer', kind }, { do: 'usb-phone' }, { do: 'proxy-toggle' }, { do: 'proxy-edit' },
- * { do: 'look', id } (Settings > Theme: blue or red).
+ * { do: 'look', id } (Settings: a look of src/bcs_look.js).
  *
  * The type page ({ name: 'type', title, text, shift, sym, layout, symbols,
  * go, secret, max, min, label }) is text typed on the drawn keyboard: layout 'url'
@@ -64,7 +64,9 @@ const PALETTE = [['#159dff', '#114c90'], ['#ff4b55', '#a8101c'], ['#ffc24d', '#c
 // BCS Store's own words (Tools, Updates, System, Install now, Update now, No WiFi, ...) are English; the rest of the labels keep the
 // upstream translations (locales/).
 // Sources is a page of Settings now (its own tab id keeps its pages together; the nav highlights Settings there)
-const TABS = ['store', 'tools', 'installed', 'usb', 'news', 'settings'];
+// (installed is Updates and owned is Installed: the ids are older than the names; USB, like Sources, opens from Settings)
+const TABS = ['home', 'store', 'tools', 'owned', 'installed', 'news', 'settings'];
+const UPD = 'upd';              // an update's colour, the look's own (src/kit_themes.js)
 const FILTERS = ['all', 'app', 'tool'];
 
 const size = (b) => (!b ? '' : b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
@@ -85,6 +87,10 @@ const BCS_OWN_SOURCE = /^bcs-asia\/(app-store|bcs-apps)$/i;
 // its URL (any head unit's tag) too - see store.js's BCS_SOURCES.
 const BCS_OWN_URL = /^https:\/\/github\.com\/bcs-asia\/bcs-apps\/releases\/download\//i;
 const isBcsSource = (src) => !!src && (BCS_OWN_SOURCE.test(String(src.label || src.repo || '')) || BCS_OWN_URL.test(String(src.label || '')));
+// 3.4.62: BCS STORE DEV, the test build that installs beside BCS STORE as an app of its own. Only BCS's own test source has it
+// (bcs-asia/developers; on BCS's test car, never on a customer's), and only from there is it offered.
+const DEV_ID = 'bcs_store_dev';
+const isDevSource = (src) => !!src && /^bcs-asia\/developers$/i.test(String(src.label || src.repo || ''));
 const isTool = (c) => c.kind !== 'app';
 /* The version a row would install: a branch's new commit, else its version. */
 const target = (c) => (c.revision && c.version === c.installed ? c.revision : c.version);
@@ -95,10 +101,15 @@ function compsOf(m) {
     // BCS Store is offered only from the BCS-Asia repository, not from another source's copy of it (the retired bcs-develop), or from a USB
     // stick (a stick marked as a copy of the BCS-Asia repository is that repository's row, with the stick as its source)
     const own = (c) => {
-        if (c.id !== 'bcs_store') {
+        // (another source's copy beside an installed one has the row id bcs_store@<source>, and bcs_store as listedId)
+        const id = c.listedId || c.id;
+        if (id !== 'bcs_store' && id !== DEV_ID) {
             return true;
         }
         const src = (sources(m) || []).find((x) => x.id === c.source);
+        if (id === DEV_ID) {
+            return !!c.installed || isDevSource(src);
+        }
         return !src || !!src.usb || isBcsSource(src);
     };
     return rawComps(m).filter(listed).filter(own);
@@ -137,6 +148,9 @@ function namerOf(m) {
 function named(m, c) {
     if (c.id === 'bcs_store') {
         return 'BCS STORE';     // never with its source's name behind it
+    }
+    if (c.id === DEV_ID) {
+        return 'BCS STORE DEV';
     }
     return namerOf(m)(c);
 }
@@ -218,7 +232,23 @@ function restartFailed(m) {
  * the Store reads), else a letter tile; tools round. */
 function iconOf(c) {
     return { icon: c.icon ? `key:${c.icon}` : '', vicon: '', letter: String(c.title || c.id || '?')[0], kind: isTool(c) ? 'service' : 'app',
-        colors: colors(c.id), badge: '', progress: -1 };
+        colors: colors(c.id), tint: tintOf(c.id), badge: '', progress: -1 };
+}
+/* The colour an app's picture stands on: BCS's apps have their own, others a steady quiet one. A test build has its app's. */
+const TINTS = { bcs_nav: '#0c3b2b', bcs_youtube: '#4a0d14', bcs_store: '#0b2d55', bcs_sound: '#3a3f78', bcs_browser: '#14597a', bcs_cluster: '#7a2a1c' };
+const QUIET = ['#3a3f78', '#14597a', '#6b3526', '#4b515a', '#2f4a48', '#54482a', '#4a3354', '#2c4660'];
+const baseId = (id) => String(id || '').replace(/_dev$/, '').replace(/8$/, '');
+function tintOf(id) {
+    let h = 0;
+    for (const ch of String(id)) {
+        h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    }
+    return TINTS[baseId(id)] || QUIET[h % QUIET.length];
+}
+/* One line about it: BCS's own words for its apps, else the first sentence of the description. */
+const LINES = { bcs_nav: 'Phone maps on the cluster and HUD', bcs_youtube: 'YouTube for your BMW screen', bcs_store: 'This Store' };
+function lineOf(c) {
+    return LINES[baseId(c.id)] || String(c.description || '').split(/\.\s|\n/)[0].replace(/\.$/, '').slice(0, 120);
 }
 
 /* A tile's second line, its colour, badge and progress. */
@@ -245,7 +275,7 @@ function tileState(c, busy) {
         return { sub: tr("Restart pending"), subColor: AMBER, badge: c.installed ? 'installed' : '', progress: -1 };
     }
     if (c.status === 'update') {
-        return { sub: tr("Update {0}", target(c)), subColor: BLUE, badge: 'update', progress: -1 };
+        return { sub: tr("Update {0}", target(c)), subColor: UPD, badge: 'update', progress: -1 };
     }
     if (c.installed && c.repair) {
         return { sub: tr("Not working"), subColor: AMBER, badge: 'installed', progress: -1 };
@@ -273,15 +303,17 @@ function pending(c, busy) {
 }
 
 /* A card: no source line (two sources' DOOM tell themselves apart in the title, as the status line does). */
-function tile(m, c, busy, name) {
+function tile(m, c, busy) {
     const t = Object.assign(iconOf(c), { id: c.id, title: named(m, c), src: '', act: { do: 'open', page: pageOf(c) } }, tileState(c, busy));
     // Install now / Update now on the card, where the component can be installed or updated (the Updates list's press)
     if (rowAction(c, busy) === 'install') {
-        t.btn = c.error ? tr("Try again") : c.status === 'update' ? "Update now" : "Install now";
+        t.btn = c.error ? tr("Try again") : c.status === 'update' ? tr("Update") : tr("Install");
         t.btnAct = { do: 'install', id: c.id };
     }
-    // the head units it supports (the component's mguHmi; none stated = both), as the ID7 / ID8 tags on the card
-    t.tags = c.mguHmi && c.mguHmi.length ? c.mguHmi.filter((h) => h === 'ID7' || h === 'ID8') : ['ID7', 'ID8'];
+    // the head units it supports (none stated: both); shown in the state's place while there is no state to tell (idle)
+    t.hmi = hmiNames(c.mguHmi && c.mguHmi.length ? c.mguHmi : ['ID7', 'ID8']);
+    t.tag = lineOf(c);
+    t.idle = c.status === 'available' && t.sub === [c.version, size(c.size)].filter(Boolean).join(' · ');
     return t;
 }
 
@@ -291,8 +323,8 @@ function nav(m, sel) {
     const usbNew = comps(m).filter((c) => usbIds.indexOf(c.source) >= 0 && (c.status === 'available' || c.status === 'update') &&
         !notForUnit(c) && !c.blocked && !startPending(c)).length;
     const fresh = m.news ? m.news.unseen : 0;       // announcements not opened yet
-    return { sel, items: [[tr("Apps"), 'grid', ''], ["Tools", 'wrench', ''], ["Updates", 'check', updates || ''], ['USB', 'usb', usbNew || ''],
-        ['News', 'display', fresh || ''], [tr("Settings"), 'gear', '']]
+    return { sel, items: [['Home', 'home', ''], [tr("Apps"), 'grid', ''], ["Tools", 'wrench', ''], [tr("Installed"), 'done', ''],
+        ["Updates", 'check', updates || ''], ['News', 'display', fresh || ''], [tr("Settings"), 'gear', usbNew || '']]
         .map(([label, vicon, badge], i) => ({ id: TABS[i], label, vicon, badge: String(badge), act: { do: 'tab', tab: TABS[i] } })) };
 }
 
@@ -301,16 +333,16 @@ const button = (text, act, extra) => Object.assign({ hidden: false, disabled: fa
 
 /* ---- the tabs ---- */
 
-/* The Wi-Fi chip at the top right: the signal-strength icon with "Wi-Fi" while online (bars by the uplink's signal,
+/* The Wi-Fi chip at the top right: the signal-strength icon with how strong it is while online (bars by the uplink's signal,
  * dBm; all four when it reports none), "No WiFi" with empty bars otherwise. Never a "Checking". */
 function wifiChip(m) {
     if (!(m.connected && m.st && m.st.online)) {
-        return [{ text: "No WiFi", color: AMBER, bars: 0 }];
+        return [{ text: "No WiFi", color: AMBER, bars: 0 }];     // (the header draws it as an icon and the word)
     }
     const w = wifiOf(m);
     const dbm = w && typeof w.signal === 'number' ? w.signal : null;
     const bars = dbm === null ? 4 : dbm >= -55 ? 4 : dbm >= -65 ? 3 : dbm >= -75 ? 2 : 1;
-    return [{ text: 'Wi-Fi', color: bars >= 3 ? GREEN : bars === 2 ? BLUE : AMBER, bars }];
+    return [{ text: bars >= 3 ? tr("Strong") : bars === 2 ? tr("Good") : tr("Weak"), color: bars >= 3 ? GREEN : bars === 2 ? BLUE : AMBER, bars }];
 }
 
 const PAGE = 12;       // tiles shown at first, and added each time the list is scrolled to its end
@@ -339,51 +371,126 @@ function searchMatch(m, c, terms, byId) {
     return has(`${name} ${desc} ${src}`) ? (src.indexOf(terms[0]) >= 0 && name.indexOf(terms[0]) < 0 ? 'source' : 'name') : '';
 }
 
-function storeView(m, kind) {
+/* BCS's own components: from a BCS source, the test car's (bcs-asia/developers) with them. */
+function ownRows(m) {
+    const ids = new Set((sources(m) || []).filter((s) => isBcsSource(s) || /^bcs-asia\/developers$/i.test(String(s.label || s.repo || ''))).map((s) => s.id));
+    return (c) => c.id === 'bcs_store' || c.id === 'bcs_store_dev' || ids.has(c.source);
+}
+/* The Apps page's cards: what is not installed yet, BCS's own or the community's. One that installs stays until it is in. */
+function offered(m, community) {
+    const own = ownRows(m);
+    return comps(m).filter((c) => !isTool(c) && !c.installed && own(c) === !community);
+}
+/* The status line (or the running install) beside a page's title. */
+function headLine(m) {
     const busy = busyOf(m);
-    const busyRow = busy && find(comps(m), busy.id);
+    const row_ = busy && find(comps(m), busy.id);
+    if (row_) {
+        return { text: `${busy.phase === 'download' ? tr("Downloading {0} %", percent(busy)) : tr(PHASE[busy.phase] || 'Installing')} · ${named(m, row_)}`, color: BLUE };
+    }
     // the status line names a row as the tiles tell it apart
     const st = m.st && Object.assign({}, m.st, { components: m.st.components.map((c) => (listed(c) ? Object.assign({}, c, { title: named(m, c) }) : c)) });
-    // bcs_store first, then every app from a BCS source (bcs-apps included), then everyone else, each group keeping its own order
-    const bcsSourceIds = new Set((sources(m) || []).filter(isBcsSource).map((s) => s.id));
-    const own = (c) => (c.id === 'bcs_store' ? 0 : bcsSourceIds.has(c.source) ? 1 : 2);
-    const installedOnly = m.view === 'installed';
-    // All: what the Store offers (not Robert's Store). Installed: what is installed of the kind, Robert's Store too when it is
-    const base = installedOnly ? rawComps(m).filter((c) => c.installed && (c.id !== 'bcs_store' || comps(m).indexOf(c) >= 0)) : comps(m);
-    const full = base.filter((c) => (kind === 'tool' ? isTool(c) : !isTool(c))).sort((a, b) => own(a) - own(b));
-    // the All list shows its first PAGE tiles; the rest, and the sources still to load, come as the list is scrolled to its end (a ring below the last row)
-    const limit = Math.max(PAGE, (m.limit && m.limit[kind === 'tool' ? 'tool' : 'app']) | 0);
-    // a search shows every match (no paging, no ring); each tile says where it matched when that is not its name
-    const query = !installedOnly && m.connected ? String(m.query || '').trim() : '';
+    return { text: m.connected ? statusLine(st, true, m.secret) : statusLine(null, false, m.secret), color: DIM };
+}
+const restarts = (m) => ({ safeModeOff: safeModeOff(m), restartNow: safeModeOff(m).hidden ? restartNow(m) : hidden });
+const isUpdate = (c) => c.status === 'update' && !notForUnit(c) && !c.blocked && !startPending(c);
+/* A page's half of two (viewAll, viewInstalled: the switch's two buttons). */
+const half = (text, view, on) => button(text, { do: 'view', view }, { style: on ? 'segOn' : 'seg' });
+
+/* Home: a banner for one of BCS's apps, the updates that wait, the latest news, and a row of apps. */
+function homeView(m) {
+    const busy = busyOf(m);
+    const own = ownRows(m);
+    const apps = comps(m).filter((c) => !isTool(c) && baseId(c.id) !== 'bcs_store');
+    // the banner: BCS NAV, else the first of BCS's apps not installed yet, else its first
+    const mine = apps.filter(own);
+    const star = mine.find((c) => baseId(c.id) === 'bcs_nav' && !notForUnit(c)) || mine.find((c) => !c.installed && !notForUnit(c)) || mine[0] || apps[0] || comps(m).find((c) => !isTool(c)) || null;
+    const due = comps(m).filter(isUpdate);
+    const crowded = !safeModeOff(m).hidden || !restartNow(m).hidden;
+    const it = m.news && m.news.latest;
+    const rest = apps.filter((c) => c !== star).sort((a, b) => (own(b) ? 1 : 0) - (own(a) ? 1 : 0));
+    return Object.assign({
+        title: { text: 'Home' },
+        subtitle: headLine(m),
+        online: { items: wifiChip(m) },
+        search: m.connected && !crowded ? button('', { do: 'search' }, { vicon: 'search', style: 'round' }) : hidden,
+        hero: star ? { app: Object.assign(iconOf(star), { title: star.title }), title: named(m, star), art: baseId(star.id) === 'bcs_nav' ? 'map' : '',
+            tag: baseId(star.id) === 'bcs_nav' ? "Your phone's map on the cluster and head-up display." : lineOf(star), btn: 'View app', act: { do: 'open', page: pageOf(star) } }
+            : { app: { letter: 'B', kind: 'app', colors: '#2c7fc4,#0b4a7e', tint: '#0b2d55' }, title: 'BCS Store', tag: headLine(m).text, btn: '', act: null },
+        homeUpdates: { count: due.length, title: due.length ? (due.length === 1 ? 'Update ready' : 'Updates ready') : 'All up to date',
+            sub: due.length ? due.map((c) => named(m, c)).join(', ') : 'Nothing to install', act: { do: 'tab', tab: 'installed' } },
+        homeNews: { src: it ? it.src || '' : '', title: it ? it.title : 'News', fresh: !!(m.news && m.news.unseen), act: { do: 'tab', tab: 'news' } },
+        homeApps: { items: rest.slice(0, 6).map((c) => Object.assign(tile(m, c, busy), { btn: '', btnAct: null })), empty: '' }
+    }, restarts(m));
+}
+
+/* The Apps tab (kind 'app'): what can be installed, as large cards, BCS's or the community's; a search's finds, of every kind, as a
+ * list. The Tools tab (kind 'tool'): every head-unit tool. */
+function storeView(m, kind) {
+    const busy = busyOf(m);
+    const tool = kind === 'tool';
+    const community = !tool && m.view === 'community';
+    const own = ownRows(m);
+    const rank = (c) => (baseId(c.id) === 'bcs_store' ? 0 : own(c) ? 1 : 2);
+    const query = !tool && m.connected ? String(m.query || '').trim() : '';
     const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
+    const full = (terms.length ? comps(m) : tool ? comps(m).filter(isTool) : offered(m, community)).slice().sort((a, b) => rank(a) - rank(b));
+    // the list shows its first PAGE tiles; the rest, and the sources still to load, come as it is scrolled to its end (a ring after the last)
+    const limit = Math.max(PAGE, (m.limit && m.limit[tool ? 'tool' : 'app']) | 0);
+    // a search shows every match (no paging, no ring); each row says where it matched when that is not its name
     const how = new Map();
-    let found = full;
+    let list = full.slice(0, limit);
     if (terms.length) {
         const byId = new Map((sources(m) || []).map((s) => [s.id, s]));
-        found = full.filter((c) => { const k = searchMatch(m, c, terms, byId); if (k) { how.set(c, k); } return !!k; });
+        list = full.filter((c) => { const k = searchMatch(m, c, terms, byId); if (k) { how.set(c, k); } return !!k; });
     }
-    const list = terms.length ? found : installedOnly ? full : full.slice(0, limit);
-    const more = !installedOnly && !terms.length && m.connected && (full.length > list.length || !!(m.more && (m.more.pending > 0 || m.more.loading)));
-    const name = sourceNames(list, sources(m));
-    const noun = kind === 'tool' ? 'tools' : 'apps';
-    // Restart now and Leave safe mode take the toggles' place while they show
+    // sources still to load are the community's (BCS's come first): the ring is on its page and on Tools
+    const more = !terms.length && m.connected && (full.length > list.length || ((tool || community) && !!(m.more && (m.more.pending > 0 || m.more.loading))));
     const crowded = !safeModeOff(m).hidden || !restartNow(m).hidden;
-    const toggle = (view, text) => (m.connected && !crowded ? button(text, { do: 'view', view }, { style: (installedOnly ? 'installed' : 'all') === view ? 'primary' : 'outline', color: BLUE, size: 28 }) : hidden);
-    return {
-        title: { text: kind === 'tool' ? "Tools" : tr("Apps") },
-        subtitle: terms.length && !busyRow ? { text: tr("{0} found", found.length), color: DIM } : busyRow ? { text: `${busy.phase === 'download' ? tr("Downloading {0} %", percent(busy)) : tr(PHASE[busy.phase] || 'Installing')} · ${named(m, busyRow)}`, color: BLUE }
-            : { text: m.connected ? statusLine(st, true, m.secret) : statusLine(null, false, m.secret), color: DIM },
+    const v = Object.assign({
+        title: { text: tool ? "Tools" : tr("Apps") },
+        // (Leave safe mode's button takes its place on Apps, whose header has the two halves too; it is on Home)
+        subtitle: terms.length ? { text: tr("{0} found", list.length), color: DIM } : !tool && (!m.connected || !safeModeOff(m).hidden) ? { text: '' } : headLine(m),
         online: { items: wifiChip(m) },
+        grid: { items: list.map((c) => { const t = tile(m, c, busy); const k = how.get(c); if (k === 'description') { t.tag = `${tr("Description")} · ${t.tag}`; } else if (k === 'source') { t.tag = sourceLabel((sources(m) || []).find((x) => x.id === c.source) || {}); } return t; }),
+            more, moreAct: more ? { do: 'load-more', kind } : null, loading: more && !!(m.more && m.more.loading), spin: m.more ? m.more.spin | 0 : 0,
+            empty: !m.connected ? (tool ? '' : headLine(m).text) : terms.length || tool || community ? tr("Nothing here") : 'You have every BCS app. Find them under Installed.' }
+    }, restarts(m));
+    if (!tool) {
         // Search types the words (the speller / drawn keyboard); with a search on, its button shows the words and clears them
-        search: m.connected && !crowded && !installedOnly ? (terms.length ? button(query.length > 14 ? query.slice(0, 13) + '…' : query, { do: 'search-clear' }, { vicon: 'close', style: 'primary', color: BLUE, size: 28 })
-            : button(tr("Search"), { do: 'search' }, { vicon: 'search', style: 'outline', color: BLUE, size: 28 })) : hidden,
-        viewAll: toggle('all', `All ${noun}`),
-        viewInstalled: toggle('installed', 'Installed'),
-        safeModeOff: safeModeOff(m),
-        restartNow: safeModeOff(m).hidden ? restartNow(m) : hidden,
-        grid: { items: list.map((c) => { const t = tile(m, c, busy, name); const k = how.get(c); if (k === 'description') { t.src = tr("Description"); } else if (k === 'source') { t.src = sourceLabel((sources(m) || []).find((x) => x.id === c.source) || {}) ; } return t; }), more, moreAct: more ? { do: 'load-more', kind } : null, loading: more && !!(m.more && m.more.loading), spin: m.more ? m.more.spin | 0 : 0, empty: m.connected ? (installedOnly ? `No ${noun} installed` : tr("Nothing here")) : '' }
+        v.search = m.connected && !crowded ? (terms.length ? button(query.length > 14 ? query.slice(0, 13) + '…' : query, { do: 'search-clear' }, { vicon: 'close', style: 'primary', color: BLUE })
+            : button(tr("Search"), { do: 'search' }, { vicon: 'search', style: 'outline', color: BLUE })) : hidden;
+        v.viewAll = m.connected ? half('Made by BCS', 'all', !community && !terms.length) : hidden;
+        v.viewInstalled = m.connected ? half('Community', 'community', community && !terms.length) : hidden;
+        v.segBack = { hidden: !m.connected };
+        v.found = terms.length > 0;
+    }
+    return v;
+}
+
+/* The Installed tab: everything on the car, its apps or its tools; what something runs or waits on comes first. */
+function ownedView(m) {
+    const busy = busyOf(m);
+    // Robert's Store too, once it is installed, though the Store does not offer it
+    const all = rawComps(m).filter((c) => c.installed && (c.id !== 'bcs_store' || comps(m).indexOf(c) >= 0) && !notListedCopy(m, c));
+    const tools = m.view === 'tools';
+    const mine = all.filter((c) => isTool(c) === tools);
+    const list = mine.filter((c) => pending(c, busy)).concat(mine.filter((c) => !pending(c, busy)));
+    const count = (t) => all.filter((c) => isTool(c) === t).length;
+    return {
+        title: { text: tr("Installed") },
+        subtitle: headLine(m),
+        online: { items: wifiChip(m) },
+        restartNow: restartNow(m),
+        viewAll: m.connected ? half(plural(count(false), 'app'), 'all', !tools) : hidden,
+        viewInstalled: m.connected ? half(plural(count(true), 'tool'), 'tools', tools) : hidden,
+        segBack: { hidden: !m.connected },
+        grid: { items: list.map((c) => { const t = tile(m, c, busy); t.tag = c.status === 'update' ? `${c.installed} → ${target(c)}` : tr("Version {0}", c.installed); t.idle = true; return t; }),
+            empty: !m.connected ? '' : tools ? 'No tools installed' : tr("No apps installed") }
     };
 }
+/* A second row of an installed component (another source lists it too) that the Store does not list. */
+const notListedCopy = (m, c) => comps(m).indexOf(c) < 0 && rawComps(m).some((o) => o !== c && o.id === c.id && comps(m).indexOf(o) >= 0);
 
 function installedView(m) {
     const busy = busyOf(m);
@@ -394,29 +501,30 @@ function installedView(m) {
         .concat(list.filter((c) => ids.indexOf(c.id) < 0)));
     // only what has an update (or something running on it), not everything installed
     const due = (c) => (c.status === 'update' && !notForUnit(c) && !c.blocked) || (c.installed && c.repair) || pending(c, busy);
-    const apps = keep(all.filter((c) => !isTool(c) && due(c)), m.held && m.held.apps);
-    const tools = keep(all.filter((c) => isTool(c) && due(c)), m.held && m.held.services);
+    const rows = keep(all.filter(due), m.held && m.held.apps);
     const updates = all.filter((c) => c.status === 'update' && rowAction(c, busy) === 'install');
     const name = sourceNames(all, sources(m));
+    const own = ownRows(m);
     const item = (c) => {
         const s = tileState(c, busy);
         const up = c.status === 'update' && s.badge === 'update';
         const open = { do: 'open', page: pageOf(c) };
         return Object.assign(iconOf(c), { id: c.id, title: named(m, c), act: open,
-            sub: [up ? `${c.installed} → ${target(c)}` : `${c.installed}${isTool(c) ? tr(' · tool') : ''}`, name(c)].filter(Boolean).join(' · '), subColor: up ? BLUE : DIM,
-            right: up ? 'chip:' + tr('Update') : s.sub !== tr("Installed") ? `chip:${s.sub}` : 'chevron', chipColor: up ? BLUE : s.subColor,
+            sub: [up ? `${c.installed} → ${target(c)}` : `${c.installed}${isTool(c) ? tr(' · tool') : ''}`, own(c) ? '' : name(c)].filter(Boolean).join(' · '), subColor: DIM,
+            right: up ? 'chip:' + tr('Update') : s.sub !== tr("Installed") ? `chip:${s.sub}` : 'chevron', chipColor: up ? 'text' : s.subColor,
             chipAct: up ? { do: 'install', id: c.id } : null });
     };
     return {
         title: { text: "Updates" },
-        subtitle: { text: [updates.length ? `${updates.length} ${updates.length === 1 ? 'update' : 'updates'}` : '', plural(apps.length, 'app'),
-            plural(tools.length, 'tool')].filter(Boolean).join(' · ') },
+        subtitle: headLine(m),
+        online: { items: wifiChip(m) },
+        updates: { count: updates.length, title: updates.length ? (updates.length === 1 ? 'Update ready' : 'Updates ready') : 'All up to date', tall: true,
+            sub: updates.length ? 'Stay online until they finish.' : 'New versions appear here by themselves.', act: null },
         updateAll: updates.length ? button(tr("Update all ({0})", updates.length), { do: 'update-all' }, { vicon: 'arrowDown', style: 'primary', color: BLUE }) : hidden,
         // one press asks the updater to check every source (updates and the announcements together); greyed while it runs
         checkUpdates: m.connected ? button(m.checking ? tr("Checking") : tr("Check for updates"), { do: 'check-updates' }, { vicon: 'refresh', style: 'outline', color: BLUE, disabled: !!m.checking }) : hidden,
-        apps: { items: apps.map(item), empty: "All up to date" },
-        restartNow: restartNow(m, m.held ? m.held.restart : undefined),
-        services: { items: tools.map(item), empty: "All up to date", rowH: 120 }
+        apps: { items: rows.map(item), empty: '' },
+        restartNow: restartNow(m, m.held ? m.held.restart : undefined)
     };
 }
 
@@ -428,8 +536,9 @@ function usbView(m) {
     const name = sourceNames(list, sources(m));
     return {
         title: { text: 'USB' },
+        back: button('', { do: 'tab', tab: 'settings' }, { vicon: 'back', style: 'round', color: '#f4f7fb' }),
         subtitle: { text: usb.length ? `${usb.map(sourceLabel).join(', ')} · ${plural(list.length, 'package')}` : '' },
-        grid: { items: list.map((c) => tile(m, c, busy, name)), empty: usb.length ? tr("Nothing here") : tr("No USB stick") }
+        grid: { items: list.map((c) => tile(m, c, busy)), empty: usb.length ? tr("Nothing here") : tr("No USB stick") }
     };
 }
 
@@ -458,45 +567,52 @@ function sourcesView(m) {
     };
 }
 
-/* The Settings tab: a row per page, in two columns. */
+/* The Settings tab: the looks to choose from, and a tile per page. */
 function settingsView(m) {
     const st = m.st;
     const toks = tokens(m);
     const web = m.connected && st && st.web && typeof st.web === 'object' ? st.web : null;
     const rows = [];
-    const row = (id, title, sub, vicon, extra) => rows.push(Object.assign({ id, title, sub, plain: true, vicon, iconColor: BLUE, right: 'chevron',
-        act: { do: 'open', page: { name: id } } }, extra || {}));
+    const row = (id, title, sub, vicon, extra) => rows.push(Object.assign({ id, title, sub, vicon, act: { do: 'open', page: { name: id } } }, extra || {}));
     const w = wifiOf(m);
     if (w) {
         const s = wifiState(w);
-        row('wifi', 'Wi-Fi', pausedLine(w) || [s[0], bandOf(w)].filter(Boolean).join(' · '), 'wifi', { subColor: pausedLine(w) ? DIM : s[1] });
+        row('wifi', 'Wi-Fi', pausedLine(w) || [s[0], bandOf(w)].filter(Boolean).join(' · '), 'wifi', { subColor: pausedLine(w) || s[1] !== AMBER ? DIM : AMBER });
     }
-    if (toks) {
-        row('accounts', tr("Accounts"), accountsState(toks), 'lock');
+    const usb = (sources(m) || []).filter((s) => s.usb);
+    if (m.connected) {
+        row('usb', 'Install from USB', usb.length ? usb.map(sourceLabel).join(', ') : 'Plug in a stick to begin', 'usb', { act: { do: 'tab', tab: 'usb' }, subColor: usb.length ? UPD : DIM });
+    }
+    if (web) {
+        row('phone', tr("Phone access"), phoneState(web), 'phone');
     }
     const srcs = visibleSources(m);
     if (srcs) {
-        row('sources', tr("Sources"), plural(srcs.length, 'source'), 'unlock', { act: { do: 'tab', tab: 'sources' } });
+        row('sources', tr("Sources"), plural(srcs.length, 'source'), 'box', { act: { do: 'tab', tab: 'sources' } });
+    }
+    if (canRestart(m)) {
+        row('restart', tr("Restart head unit"), 'Finishes tool installs', 'power', { act: { do: 'open', page: { name: 'confirm', kind: 'restart' } } });
+    }
+    row('system', "System", m.version ? tr("Store {0}", m.version) : '', 'info');
+    if (toks) {
+        row('accounts', tr("Accounts"), accountsState(toks), 'lock');
     }
     if (w) {
         row('prefer', tr("Preferred connection"), groupLabel(m.st.uplink.preferred || ''), 'route');
     }
     const px = proxyOf(m);
     if (px) {
-        row('proxy', tr("Proxy"), !px.on ? tr("Off") : px.error ? tr("Error") : px.address, 'route',
-            { subColor: px.error ? AMBER : DIM, iconColor: px.error ? AMBER : BLUE });
+        row('proxy', tr("Proxy"), !px.on ? tr("Off") : px.error ? tr("Error") : px.address, 'route', { subColor: px.error ? AMBER : DIM });
     }
-    if (web) {
-        row('phone', tr("Phone access"), phoneState(web), 'phone');
-    }
-    row('theme', 'Theme', look.LOOKS[look.known(m.look) ? m.look : look.DEFAULT].name, 'gauge');
-    row('system', "System", m.version ? tr("Store {0}", m.version) : '', 'gear');
-    const half = Math.ceil(rows.length / 2);
+    const now = look.known(m.look) ? m.look : look.DEFAULT;
     return {
         note: { text: m.note || (restartFailed(m) || '') },
-        subtitle: { text: "Configure your BCS Store" },
-        accessLeft: { items: rows.slice(0, half) },
-        accessRight: { items: rows.slice(half) }
+        subtitle: { text: '' },
+        online: { items: wifiChip(m) },
+        themeTitle: { text: 'Theme' },
+        themeNote: m.lookNote ? { text: `Theme not saved (${m.lookNote})`, color: AMBER } : { text: 'Changes the whole Store at once.', color: DIM },
+        themes: { items: look.list().map((l) => ({ id: l.id, title: l.name, selected: l.id === now, act: l.id === now ? null : { do: 'look', id: l.id } })) },
+        pages: { items: rows }
     };
 }
 
@@ -527,7 +643,7 @@ function systemView(m) {
 function appView(m, page) {
     const c = rowOf(m, page);
     if (!c) {
-        return { name: { text: tr("Not listed") }, author: { text: '' }, facts: { items: [] }, desc: { text: '' }, icon: { letter: '?' },
+        return { name: { text: tr("Not listed") }, author: { text: '' }, facts: { items: [] }, desc: { text: '' }, icon: { letter: '?' }, art: hidden, instLabel: { text: '' }, online: { items: wifiChip(m) },
             instValue: { text: '' }, availLabel: { text: '' }, availValue: { text: '' }, problem: { text: '' }, note1: { text: '' }, note2: { text: '' },
             note3: { text: '' }, progress: hidden, primary: hidden, secondary: hidden };
     }
@@ -542,6 +658,8 @@ function appView(m, page) {
     const avail = (c.status === 'update' || c.status === 'available') && !(c.blocked && c.installed);
     const v = {
         icon: Object.assign(iconOf(c), { badge: mine ? '' : s.badge, progress: s.progress }),
+        art: Object.assign(iconOf(c), { art: baseId(c.id) === 'bcs_nav' ? 'map' : '' }),
+        online: { items: wifiChip(m) },
         name: { text: named(m, c) },
         author: { text: [c.author && tr("by {0}", c.author), c.source && !bcsSrc && tr("from {0}", src ? sourceLabel(src) : c.source)].filter(Boolean).join(' · ') },
         facts: { items: [{ text: tr("Version {0}", c.version) }, c.revision && { text: tr("Commit {0}", c.revision) }, c.size && { text: size(c.size) },
@@ -557,7 +675,7 @@ function appView(m, page) {
         instLabel: { text: tr("Installed") },
         instValue: { text: c.installed || '–' },
         availLabel: { text: avail ? tr("Available") : '' },
-        availValue: { text: avail ? target(c) : '', color: notForUnit(c) ? AMBER : c.status === 'update' ? BLUE : 'text' }
+        availValue: { text: avail ? target(c) : '', color: notForUnit(c) ? AMBER : c.status === 'update' ? UPD : 'text' }
     };
     const notes = [];
     if (notForUnit(c)) {
@@ -928,17 +1046,6 @@ function preferView(m) {
     };
 }
 
-/* Settings > Theme: the looks to choose from (src/bcs_look.js). */
-function themeView(m) {
-    const now = look.known(m.look) ? m.look : look.DEFAULT;
-    return {
-        title: { text: 'Theme' },
-        status: m.lookNote ? { text: `Theme not saved (${m.lookNote})`, color: 'text' } : { text: 'Choose how BCS Store looks', color: DIM },
-        grid: { items: look.list().map((l) => ({ id: l.id, title: l.name, sub: l.id === 'xmas' ? 'Midnight blue and gold' : l.lux ? 'Carbon fibre and gold' : l.sport ? 'Black and red, M4 GT3' : 'Blue and soft',
-            thumb: l.id, selected: l.id === now, state: l.id === now ? 'SELECTED' : 'TAP TO USE', act: l.id === now ? null : { do: 'look', id: l.id } })), empty: '' }
-    };
-}
-
 /* Announcements (the News tab): one at a time, its photo on the left; the arrows step through them. */
 function newsView(m) {
     const n = m.news || { count: 0, index: 0, item: null };
@@ -989,7 +1096,7 @@ function lockedView(m) {
 /* The screen and its values for the page on top. */
 function view(m) {
     look.use(m.look);
-    const tabSel = m.tab === 'sources' ? TABS.indexOf('settings') : Math.max(0, TABS.indexOf(m.tab));
+    const tabSel = m.tab === 'sources' || m.tab === 'usb' ? TABS.indexOf('settings') : Math.max(0, TABS.indexOf(m.tab));
     const page = m.stack[m.stack.length - 1] || { name: 'main' };
     if (m.locked && !lockedPage(page)) {
         const values = lockedView(m);
@@ -999,8 +1106,10 @@ function view(m) {
     let screen = page.name === 'main' ? m.tab : page.name;
     let values;
     switch (screen) {
-    case 'store': values = storeView(m, 'app'); break;
-    case 'tools': screen = 'store'; values = storeView(m, 'tool'); break;
+    case 'home': values = homeView(m); break;
+    case 'store': values = storeView(m, 'app'); screen = values.found ? 'found' : 'store'; delete values.found; break;
+    case 'tools': values = storeView(m, 'tool'); break;
+    case 'owned': values = ownedView(m); break;
     case 'installed': values = installedView(m); break;
     case 'usb': values = usbView(m); break;
     case 'sources': values = sourcesView(m); break;
@@ -1017,9 +1126,8 @@ function view(m) {
     case 'wifi': values = wifiView(m); break;
     case 'prefer': values = preferView(m); break;
     case 'proxy': values = proxyView(m); break;
-    case 'theme': values = themeView(m); break;
     case 'news': values = newsView(m); break;
-    default: screen = 'store'; values = storeView(m, 'app');
+    default: screen = 'home'; values = homeView(m);
     }
     values.nav = nav(m, tabSel);
     if (m.locked) {         // the Wi-Fi page of a locked Store: Back is the only way out of it
@@ -1047,9 +1155,9 @@ function icons(v) {
     return out.filter((f, i) => out.indexOf(f) === i);
 }
 
-/* How many tiles the All list of a kind has before paging (store.js: whether there are more to show). */
+/* How many tiles the open list of a kind has before paging (store.js: whether there are more to show). */
 function listLength(m, kind) {
-    return comps(m).filter((c) => (kind === 'tool' ? isTool(c) : !isTool(c))).length;
+    return kind === 'tool' ? comps(m).filter(isTool).length : offered(m, m.view === 'community').length;
 }
 
 module.exports = { LOCKED_TEXT, lockedPage, PAGE, listLength, view, icons, typeKey, wifiOf, proxyOf, TABS, FILTERS, canRestart, isBcsSource };

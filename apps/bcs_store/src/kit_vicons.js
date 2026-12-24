@@ -21,6 +21,28 @@ const ICONS = {
     chat(cv, x, y, s, c) { const p = P(x, y, s), w = s * 0.085;
         cv.polyline([p(0.42, 0.72), p(0.14, 0.72), p(0.14, 0.18), p(0.86, 0.18), p(0.86, 0.72), p(0.6, 0.72), p(0.42, 0.9), p(0.42, 0.72), p(0.36, 0.72)], w, c);
         cv.line(...p(0.32, 0.45), ...p(0.68, 0.45), w, c); },
+    // 3.5's side menu and Settings: thin outlines
+    home(cv, x, y, s, c) { const p = P(x, y, s), w = s * 0.075;
+        cv.polyline([p(0.12, 0.46), p(0.5, 0.13), p(0.88, 0.46), p(0.88, 0.86), p(0.62, 0.86), p(0.62, 0.6), p(0.38, 0.6), p(0.38, 0.86), p(0.12, 0.86), p(0.12, 0.44)], w, c); },
+    apps(cv, x, y, s, c) { const g = s * 0.31, m = s * 0.12, w = s * 0.075;
+        for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]) cv.strokeRoundRect(x + m + i * (g + s * 0.14), y + m + j * (g + s * 0.14), g, g, s * 0.03, w, c); },
+    done(cv, x, y, s, c) { const p = P(x, y, s), w = s * 0.075;
+        cv.arc(x + s / 2, y + s / 2, s * 0.42 - w, s * 0.42, 0, 360, c); cv.polyline([p(0.32, 0.52), p(0.45, 0.65), p(0.69, 0.38)], w, c); },
+    download(cv, x, y, s, c) { const p = P(x, y, s), w = s * 0.08;
+        cv.line(...p(0.5, 0.12), ...p(0.5, 0.64), w, c); cv.polyline([p(0.28, 0.44), p(0.5, 0.66), p(0.72, 0.44)], w, c); cv.line(...p(0.18, 0.86), ...p(0.82, 0.86), w, c); },
+    news(cv, x, y, s, c) { const p = P(x, y, s), w = s * 0.075;
+        cv.strokeRoundRect(x + s * 0.12, y + s * 0.18, s * 0.6, s * 0.64, s * 0.05, w, c); cv.polyline([p(0.72, 0.36), p(0.88, 0.36), p(0.88, 0.8), p(0.7, 0.8)], w, c);
+        for (const v of [0.38, 0.52, 0.65]) cv.line(...p(0.25, v), ...p(0.58, v), w * 0.9, c); },
+    sliders(cv, x, y, s, c) { const p = P(x, y, s), w = s * 0.075, r = s * 0.11;
+        cv.line(...p(0.12, 0.3), ...p(0.56, 0.3), w, c); cv.line(...p(0.8, 0.3), ...p(0.88, 0.3), w, c); cv.arc(...p(0.68, 0.3), r - w * 0.6, r + w * 0.3, 0, 360, c);
+        cv.line(...p(0.12, 0.7), ...p(0.2, 0.7), w, c); cv.line(...p(0.44, 0.7), ...p(0.88, 0.7), w, c); cv.arc(...p(0.32, 0.7), r - w * 0.6, r + w * 0.3, 0, 360, c); },
+    power(cv, x, y, s, c) { const w = s * 0.08, cx = x + s / 2, cy = y + s * 0.54, r = s * 0.36;
+        cv.arc(cx, cy, r - w, r, 38, 322, c); cv.line(cx, y + s * 0.1, cx, y + s * 0.5, w, c); },
+    box(cv, x, y, s, c) { const p = P(x, y, s), w = s * 0.07;
+        cv.polyline([p(0.5, 0.1), p(0.86, 0.29), p(0.86, 0.71), p(0.5, 0.9), p(0.14, 0.71), p(0.14, 0.29), p(0.5, 0.1)], w, c);
+        cv.polyline([p(0.14, 0.29), p(0.5, 0.48), p(0.86, 0.29)], w, c); cv.line(...p(0.5, 0.48), ...p(0.5, 0.9), w, c); },
+    info(cv, x, y, s, c) { const p = P(x, y, s), w = s * 0.075;
+        cv.arc(x + s / 2, y + s / 2, s * 0.42 - w, s * 0.42, 0, 360, c); cv.line(...p(0.5, 0.46), ...p(0.5, 0.7), w, c); cv.circle(...p(0.5, 0.32), w * 0.65, c); },
     check(cv, x, y, s, c) { const p = P(x, y, s); cv.polyline([p(0.16, 0.52), p(0.4, 0.75), p(0.86, 0.26)], s * 0.11, c); },
     arrowDown(cv, x, y, s, c) { const p = P(x, y, s), w = s * 0.1;
         cv.line(...p(0.5, 0.12), ...p(0.5, 0.66), w, c); cv.polyline([p(0.26, 0.44), p(0.5, 0.68), p(0.74, 0.44)], w, c); cv.line(...p(0.2, 0.86), ...p(0.8, 0.86), w, c); },

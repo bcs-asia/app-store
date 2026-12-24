@@ -1,6 +1,6 @@
 # BCS Store (bcs_store) 3.4.29
 
-BCS Automotive Solutions' Store for the BMW MGU head unit, based on [MGU Store](https://github.com/robertnisipeanu/mgu-store) by Robert Nisipeanu (GPL-3.0-or-later). The text below is the upstream Store's README (0.9.26); BCS Store's own screens are listed in package/CHANGELOG.md (2.2.1). `tools/gen_bcs_screens.js` writes src/am_screens.js from tools/upstream/.
+BCS Automotive Solutions' Store for the BMW MGU head unit, based on [MGU Store](https://github.com/robertnisipeanu/mgu-store) by Robert Nisipeanu (GPL-3.0-or-later). The text below is the upstream Store's README (0.9.26); BCS Store's own screens are listed in package/CHANGELOG.md (2.2.1). The drawn screens are BCS's own since 3.5.0: src/store_compact.js lays them out for both head units, src/bcs_ui.js draws the menu and cards, src/bcs_look.js has the colours.
 
 # (upstream) bcs_store 0.9.26
 
@@ -427,7 +427,7 @@ src/store_frame.js         one frame: the screen, its values, what can be presse
 src/store_compact.js       the screens laid out for iDrive 7's box
 src/store_ui.js            the drawn screens' values from the updater's state
 src/store_elements.js      the Store's own element: QR code
-src/am_screens.js          the screens (App Manager 2's screens.json, with the Store's pages)
+src/store_compact.js        the drawn screens (one layout, both head units); src/bcs_ui.js the menu, cards and banner
 src/am_gpu.js, src/am_elements.js, src/am_widgets.js, src/am_store_widgets.js
                            App Manager 2's element drawing (no gauges, no HMI icon atlas)
 locales/<code>.json        a language's words (README "Languages")
@@ -444,7 +444,6 @@ tools/build.js             languages, RHMI, lib/, the source package, and given 
 tools/bake_fonts.py        the Inter atlases (Pillow, Inter 4.1's TTFs)
 tools/bake_inter.py        the Latin, Greek, Cyrillic and Vietnamese atlases (Pillow, Inter 4.1's TTFs)
 tools/bake_cjk.py          the Noto Sans SC, TC, JP and KR atlases (Pillow, google/fonts' TTFs, SHA-256 checked)
-tools/gen_screens.py       src/am_screens.js from App Manager 2's screens.json
 tools/fixture.js           an updater state with one of everything, and the drawn screens over it
 tools/test_bcs_net.js      Announcements and Usage statistics against a server on this computer
 tools/test_view.js         the texts for every row, source, account, sign-in and phone state

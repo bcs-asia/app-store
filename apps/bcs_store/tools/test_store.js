@@ -175,6 +175,7 @@ class RenderClient extends EventEmitter {
 }
 // FrontCCU: the sample callback the app subscribes with; HMIContext: the display language's, and its proxy's instance
 let frontCcu = null;
+let doomAt = 0;
 let displayLanguage = null;
 // KombiIF: the cluster's display time callback, and the value its getter answers
 let clusterTime = null;
@@ -996,6 +997,25 @@ function run() {
                 app._dataDir = dirWas;
                 app._bcsSourceAttempted = attWas;
             }
+            {
+                // 3.4.62: BCS STORE DEV beside BCS STORE never touches the feed they share, whatever its address; alone on a car it adds one
+                const which = require(path.join(SRC, 'bcs_id.js'));
+                eq([which.ID, which.DEV], ['bcs_store', false], 'the package customers get is BCS STORE');
+                const attWas = app._bcsSourceAttempted;
+                which.DEV = true;
+                const beside = [{ id: 'bcs_store', kind: 'app', installed: '3.4.60', source: 'c' }];
+                const st0 = { busy: false, unit: { hmi: 'ID7' }, sources: [{ id: 'c', label: 'bcs-asia/app-store' }], components: beside };
+                const theirs = (n) => ({ id: n, type: 'https', label: `${base}?id=${n}&v=3.4.60`, status: 'ok' });
+                app._bcsSourceAttempted = {};
+                const d0 = sent.length;
+                [st0, Object.assign({}, st0, { sources: [theirs('f8')] }), Object.assign({}, st0, { sources: [theirs('f8'), theirs('f9')] })]
+                    .forEach((s) => { app._ensureFeed(s); app._purgeFeeds(s); });
+                eq(sent.length - d0, 0, 'DEV beside BCS STORE: no feed source added, replaced or removed');
+                app._ensureFeed(Object.assign({}, st0, { components: [] }));
+                eq(sent.slice(d0).map((x) => x.op), ['source-add'], 'DEV alone: the feed is added');
+                which.DEV = false;
+                app._bcsSourceAttempted = attWas;
+            }
             const gone = { busy: false, unit: { hmi: 'ID7' }, sources: [{ id: 'c', label: 'bcs-asia/app-store' }], components: [] };
             app._bcsSourceAttempted.feed = false;
             const n2 = sent.length;
@@ -1061,9 +1081,9 @@ function run() {
             const sui = require('../src/store_ui.js');
             const vm = (more, view) => sui.view({ st: Object.assign({ components: [], catalog: { checking: false }, online: true, busy: null }, stSources), connected: true, secret: true, version: 'x', look: 'red', stack: [{ name: 'main' }], tab: 'store', filter: 'all',
                 view, held: null, more, news: { count: 0, unseen: 0, index: 0, item: null, error: '', busy: false }, checking: false, language: 'en' }).values.grid;
-            eq([vm(mm, 'all').more, vm(mm, 'all').moreAct], [true, { do: 'load-more', kind: 'app' }], 'a ring row follows the list while sources wait');
-            eq(vm(mm, 'installed').more, false, 'not on the Installed list');
-            eq(vm(null, 'all').more, false, 'and not when nothing waits');
+            eq([vm(mm, 'community').more, vm(mm, 'community').moreAct], [true, { do: 'load-more', kind: 'app' }], 'a ring follows the community\'s cards while sources wait');
+            eq(vm(mm, 'all').more, false, 'not BCS\'s own: its sources come first');
+            eq(vm(null, 'community').more, false, 'and not when nothing waits');
             const s0 = sent.length;
             app._loadMore();
             for (let i = 0; i < 40; i++) { app._ensureBcsSources(stSources); }
@@ -1512,6 +1532,7 @@ function runDrawn() {
         app._client.emit('state', done);
     };
     app._entryUuid = 'entry';
+    drawn.setTab('home');
     reset();
     gpuLog.length = 0;
     app._client.emit('state', st);
@@ -1529,58 +1550,60 @@ function runDrawn() {
     }).then(() => {
         eq(gpu.visible, true, 'shown with its host state');
         eq(gpu.claims, [mode === 'embed' ? { x: 0, y: 0, w: 1796, h: 632 } : { x: 0, y: 0, w: 1790, h: 638 }], 'touch claimed: the box');
-        eq(frames.length > 0 && drawn.items.some((i) => i.label === 'DOOM'), true, 'the Store tab drawn');
-        eq(drawn.tab, 'store', 'the Apps tab opens first');
+        eq(frames.length > 0 && drawn.items.some((i) => i.label === 'View app'), true, 'Home drawn');
+        eq(new (require(path.join(SRC, 'store_drawn.js')).Drawn)({ log: { info() {}, warn() {} }, modes: [], proxies: [] }, { client: Object.assign(new EventEmitter(), { fps() {} }) }).tab, 'home', 'Home opens first');
         eq(app._drawnModel().version, 'test', 'the Store\'s version, from where this HMI\'s oap-sdk keeps package.json');
-        eq([lastText(proxy(1, 0)), lastText(proxy(1, 3)), lastText(proxy(1, 4)), lastText(proxy(1, 5))],
-            ['Apps', 'USB', 'News', 'Settings'], 'proxies in focus order: the six side menu tabs, then the cards');
-        eq(last(new RegExp(`^${proxy(1, 13)}\\.Visible`)), `${proxy(1, 13)}.Visible=0`, 'unused proxies hidden');
+        eq([0, 1, 2, 3, 4, 5, 6].map((i) => lastText(proxy(1, i))),
+            ['Home', 'Apps', 'Tools', 'Installed', 'Updates', 'News', 'Settings'], 'proxies in focus order: the seven side menu tabs, then the page');
+        eq(last(new RegExp(`^${proxy(1, 30)}\\.Visible`)), `${proxy(1, 30)}.Visible=0`, 'unused proxies hidden');
         // a drag moves the grid's rows: each move one frame of two cached layers (the page as the drag started,
         // the rows); the release keeps them, and the next drag draws from them
         const many = Object.assign({}, st, { components: st.components.concat(Array.from({ length: 30 }, (_, i) =>
             comp({ id: `x${i}`, title: `Extra ${i}`, version: '1.0.0', installed: null, status: 'available' }))) });
         app._limit = { app: 200, tool: 200 };      // all the tiles shown: the drag moves the whole list
         app._client.emit('state', many);
+        drawn.setTab('store');
+        drawn.setView('community');
         const g = drawn.regions.find((r) => r.max > 0);
         eq(!!g, true, 'a grid that scrolls');
-        const n0 = frames.length, x0 = g.x + 40, y0 = g.y + g.h - 20;
+        const n0 = frames.length, x0 = g.x + g.w - 20, y0 = g.y + 60;     // the cards go sideways
         gpu.emit('touch', 'down', x0, y0);
-        [30, 80, 160, 400].forEach((dy) => gpu.emit('touch', 'move', x0, y0 - dy));
+        [30, 80, 300, 800].forEach((d) => gpu.emit('touch', 'move', x0 - d, y0));
         const moves = frames.slice(n0);
         eq([moves.length, moves.every((f) => !!f.layersUsed && f.layersUsed.size === 2)], [4, true], 'a frame of two layers each move');
         eq(drawn.scroll[g.key] > 1, true, 'the rows scrolled');
         const layers = [...moves[0].layersUsed].sort();
         const d0 = dropped.length;
-        gpu.emit('touch', 'up', x0, y0 - 400);
-        const top = drawn.scroll[g.key], first = drawn.items.find((i) => i.label === 'DOOM');
-        eq([frames.length - n0, dropped.length - d0, Math.round(first.y)], [4, 0, Math.round(g.y - top * g.step)],
+        gpu.emit('touch', 'up', x0 - 800, y0);
+        const top = drawn.scroll[g.key], first = drawn.items.find((i) => i.box);
+        eq([frames.length - n0, dropped.length - d0, Math.round(first.x)], [4, 0, Math.round(g.x - top * g.step)],
             'the release: no frame built, the layers kept, items where the rows came to rest');
         gpu.emit('touch', 'down', x0, y0);
-        gpu.emit('touch', 'move', x0, y0 + 60);
+        gpu.emit('touch', 'move', x0 + 60, y0);
         eq([...frames[frames.length - 1].layersUsed].sort(), layers, 'the next drag: the same layers');
         // a release while a frame is pending: its last position drawn at the TICK, from the same layers
         gpu.waiting = true;
-        gpu.emit('touch', 'move', x0, y0 + 100);
+        gpu.emit('touch', 'move', x0 + 100, y0);
         const n4 = frames.length;
-        gpu.emit('touch', 'up', x0, y0 + 100);
+        gpu.emit('touch', 'up', x0 + 100, y0);
         gpu.waiting = false;
         gpu.emit('tick');
         eq([frames.length - n4, [...frames[frames.length - 1].layersUsed].sort()], [1, layers], 'the last position at the TICK');
         // a state change during a drag waits for its release: the drag frames keep their layers (a frame pending
         // at the renderer: drawn at its TICK); the release builds the page from the new state and drops them
         gpu.emit('touch', 'down', x0, y0);
-        gpu.emit('touch', 'move', x0, y0 - 40);
+        gpu.emit('touch', 'move', x0 - 40, y0);
         gpu.waiting = true;
         const n2 = frames.length, d1 = dropped.length;
         const fresh = Object.assign({}, many, { components: many.components.concat([comp({ id: 'fresh', title: 'Fresh', version: '1.0.0', installed: null, status: 'available' })]) });
         app._client.emit('state', fresh);
-        gpu.emit('touch', 'move', x0, y0 - 80);
+        gpu.emit('touch', 'move', x0 - 80, y0);
         eq(frames.length, n2, 'nothing sent while a frame is pending');
         gpu.waiting = false;
         gpu.emit('tick');
         eq([frames.length - n2, [...frames[frames.length - 1].layersUsed].sort(), dropped.length - d1], [1, layers, 0],
             'at the TICK: a drag frame of the same layers, none dropped');
-        gpu.emit('touch', 'up', x0, y0 - 80);
+        gpu.emit('touch', 'up', x0 - 80, y0);
         eq([dropped.slice(d1).sort(), drawn.items.some((i) => i.label === 'Fresh')], [layers, true],
             'the release: the page built from the new state, the drag\'s layers dropped');
         // a state the page was built from already: nothing built
@@ -1591,25 +1614,27 @@ function runDrawn() {
         drawn.scroll = {};
         drawn.render();
         const n1 = frames.length;
-        gpu.emit('touch', 'down', x0, g.y + 20);
-        [40, 80, 120].forEach((dy) => gpu.emit('touch', 'move', x0, g.y + 20 + dy));
+        gpu.emit('touch', 'down', g.x + 20, y0);
+        [40, 80, 120].forEach((d) => gpu.emit('touch', 'move', g.x + 20 + d, y0));
         eq(frames.length - n1, 0, 'no drag frames where the rows cannot move');
-        gpu.emit('touch', 'up', x0, g.y + 140);
+        gpu.emit('touch', 'up', g.x + 140, y0);
         // tapping the active tab again (not switching tabs) jumps the scrolled rows back to the top
         eq(drawn.tab, 'store', 'still on the Apps tab');
         drawn.scroll[g.key] = 7;
         drawn.setTab('store');
         eq(drawn.scroll[g.key] || 0, 0, 'tap the active tab again: scrolled back to the top');
-        // switching tabs, and pushing a page over a tab, leave scroll alone - only a same-tab re-tap resets it
+        // another tab, or its other half, opens at its top; a page opened over a tab leaves the tab's scroll alone
+        drawn.setView('community');
         drawn.scroll[g.key] = 7;
-        drawn.setTab('tools');
-        eq(drawn.scroll[g.key], 7, 'switching tabs: scroll untouched');
-        drawn.setTab('store');
-        drawn.scroll[g.key] = 7;
-        drawn.push('sources');
-        drawn.setTab('store');
-        eq(drawn.scroll[g.key], 7, 'a page pushed over the tab, then the same tab again: scroll untouched');
+        drawn.push({ name: 'app', id: 'doom' });
         drawn.pop();
+        eq(drawn.scroll[g.key], 7, 'a page over the tab, and back: scroll untouched');
+        drawn.setView('all');
+        eq(drawn.scroll[g.key] || 0, 0, 'its other half: at its top');
+        drawn.setTab('tools');
+        eq(drawn.scroll, {}, 'another tab: at its top');
+        drawn.setTab('store');
+        drawn.setView('community');
         // the spin timer's own cost (render/refresh every SPIN_MS while sources load): the dirty-check no longer
         // re-stringifies st (every component and source) on each tick when the updater hasn't sent a new one -
         // only the small per-tick fields (the spinner's own angle, more's pending/loading...) are freshly
@@ -1640,7 +1665,7 @@ function runDrawn() {
         // above by "the release: the page built from the new state" and "the same state: nothing built").
         // the renderer's connection lost mid-drag: the gesture ends with it
         gpu.emit('touch', 'down', x0, y0);
-        gpu.emit('touch', 'move', x0, y0 - 40);
+        gpu.emit('touch', 'move', x0 - 40, y0);
         gpu.emit('close');
         eq([drawn.touch, drawn.drag], [null, null], 'a lost connection ends the drag');
         gpu.emit('ready', { w: 1920, h: 720 }, { version: 1, modes: ['layer', 'embed'], embedBox: { x: 104, y: 88, w: 1796, h: 632 },
@@ -1651,13 +1676,13 @@ function runDrawn() {
         return tick(400);
     }).then(() => {
         // the page stayed: its grid's layers made ahead, the first drag frame draws from them
-        const d = drawn.drag, g = drawn.regions.find((r) => r.max > 0), x0 = g.x + 40, y0 = g.y + g.h - 20;
+        const d = drawn.drag, g = drawn.regions.find((r) => r.max > 0), x0 = g.x + g.w - 20, y0 = g.y + 60;
         eq([!!d, d && d.gen === drawn.gen, d && d.key], [true, true, g.key], 'layers made ahead for the grid');
         const ahead = [d.baseLayer.layerId, d.rowsLayer.layerId].sort();
         gpu.emit('touch', 'down', x0, y0);
-        gpu.emit('touch', 'move', x0, y0 - 40);
+        gpu.emit('touch', 'move', x0 - 40, y0);
         eq([...frames[frames.length - 1].layersUsed].sort(), ahead, 'the first drag frame from them');
-        gpu.emit('touch', 'up', x0, y0 - 40);
+        gpu.emit('touch', 'up', x0 - 40, y0);
         // the host's cells forgotten (an HMI restore): the same state draws nothing but writes the proxies again
         const n7 = frames.length, w0 = writes.length;
         app._forgetWritten();
@@ -1666,9 +1691,9 @@ function runDrawn() {
         // an unchanged state during a drag: the release keeps the layers, nothing built
         const n8 = frames.length, d3 = dropped.length;
         gpu.emit('touch', 'down', x0, y0);
-        gpu.emit('touch', 'move', x0, y0 - 40);
+        gpu.emit('touch', 'move', x0 - 40, y0);
         app._client.emit('state', app._st);
-        gpu.emit('touch', 'up', x0, y0 - 40);
+        gpu.emit('touch', 'up', x0 - 40, y0);
         eq([frames.length - n8, [...(frames[frames.length - 1].layersUsed || [])].sort(), dropped.length - d3], [1, ahead, 0],
             'an unchanged state during a drag: one drag frame, the layers kept');
         // hidden: the kept layers dropped at once
@@ -1686,19 +1711,19 @@ function runDrawn() {
         const whole = () => Array.from(require(path.join(SRC, 'store_frame.js')).frame(drawn._model(), { textScale: drawn.scale,
             focus: drawn.focus, scroll: Object.assign({}, drawn.scroll), layout: drawn.layout }).rec.words());
         gpu.emit('touch', 'down', x0, y0);
-        gpu.emit('touch', 'move', x0, y0 - 40);
+        gpu.emit('touch', 'move', x0 - 40, y0);
         gpu.waiting = true;
-        gpu.emit('touch', 'move', x0, y0 - 80);
+        gpu.emit('touch', 'move', x0 - 80, y0);
         const n5 = frames.length;
         drawn.push({ name: 'app', id: 'doom' });
-        gpu.emit('touch', 'move', x0, y0 - 120);
+        gpu.emit('touch', 'move', x0 - 120, y0);
         eq(frames.length, n5, 'nothing sent while a frame is pending');
         gpu.waiting = false;
         gpu.emit('tick');
         const shown = frames[frames.length - 1];
         eq([frames.length - n5, drawn.touch, !shown.layersUsed || !shown.layersUsed.size, Array.from(shown.words())],
             [1, null, true, whole()], 'the new page whole at the TICK; the drag ended with the page');
-        gpu.emit('touch', 'up', x0, y0 - 120);
+        gpu.emit('touch', 'up', x0 - 120, y0);
         drawn.pop();
         // a new page with a picture not decoded yet: its first frame waits for it
         const pic = path.join(__dirname, '..', require('../mgu-app.json').tree, 'rhmiData', 'variantGroups', 'Common', 'images', 'store_icon.png');
@@ -1718,9 +1743,12 @@ function runDrawn() {
         });
     }).then(() => {
         // focus moves with the HMI's
-        app._components[proxy(1, 9)].emit('focus', { value: true });
-        eq(drawn.focus, 9);
-        // a card press opens its page at depth 2
+        drawn.setTab('owned');
+        const at = drawn.items.findIndex((i) => i.label === 'DOOM');
+        app._components[proxy(1, at)].emit('focus', { value: true });
+        eq(drawn.focus, at);
+        doomAt = at;
+        // a row press opens its page at depth 2
         reset();
         app._components[proxy(1, drawn.items.findIndex((i) => i.label === 'DOOM'))].emit('action', {});
         return tick();
@@ -1764,7 +1792,7 @@ function runDrawn() {
     }).then(() => {
         eq(drawn.stack.length, 1, 'BACK leaves the page');
         eq(gpu.visible, true, 'and the tabs show');
-        eq(drawn.focus, 9, 'the focus back on the tile the page opened from');
+        eq(drawn.focus, doomAt, 'the focus back on the row the page opened from');
         // touch: under Tools, a tap on Renderer's tile opens it; Install installs it beside the other renderer
         app._act({ do: 'tab', tab: 'tools' });
         reset();
@@ -2202,7 +2230,8 @@ function runDrawn() {
             drawn.focusLost = false;
             ccu(101);
             eq(drawn.focus, 6);
-            drawn.focus = 9;                // the first tile: after the side menu and the All / Installed toggles
+            drawn.setTab('owned');
+            drawn.focus = 9;                // the first row: after the side menu and the Apps / Tools halves
             reset();
             ccu(101, 'DREHGEBER_KURZ_GEDRUECKT');
             ccu(101, 'DREHGEBER_KURZ_GEDRUECKT');
@@ -2230,7 +2259,7 @@ function runDrawn() {
         // a tilt (the renderer's CCU with the controller gate, FrontCCU in embed without it): the focus to the nearest
         // item that way; left with nothing there closes the page, on the tabs it does nothing
         {
-            drawn.setTab('store');
+            drawn.setTab('tools');
             const label = () => (drawn.items[drawn.focus] || {}).label;
             const tiles = drawn.items.filter((i) => i.box);
             const first = drawn.items.indexOf(tiles[0]);
@@ -2238,13 +2267,13 @@ function runDrawn() {
             drawn.ccu = null;
             drawn.focus = first;
             tilt(4);
-            eq(label(), tiles[1].label, 'tilted right, the controller\'s first event: the next tile in the row');
+            eq(drawn.focus > first && drawn.items[drawn.focus].y < tiles[0].y + tiles[0].h, true, 'tilted right, the controller\'s first event: the next item in the row');
             gpu.emit('ccu', { seq: 0, knob: 7, press: 0, tilt: 10 });
             gpu.emit('ccu', { seq: 0, knob: 7, press: 0, tilt: 15 });
             tilt(10);
             eq(label(), tiles[0].label, 'tilted left: back to the first tile, once while held, an invalid sample in between');
             tilt(11);
-            eq(drawn.items.slice(0, 4).map((i) => i.label).indexOf(label()) >= 0, true, 'left of the grid: the side menu (' + label() + ')');
+            eq(drawn.items.slice(0, 7).map((i) => i.label).indexOf(label()) >= 0, true, 'left of the grid: the side menu (' + label() + ')');
             tilt(10);
             eq(drawn.stack.length, 1, 'left of the side menu on the tabs: nothing');
             drawn.focus = first;
@@ -2258,7 +2287,7 @@ function runDrawn() {
                 const fccu = (d) => frontCcu({ frontRotaryEncoderOperation: 7, frontSequenceNumberOperatingElement: 0,
                     frontRotaryEncoderPushButton: 'KEINE_BETAETIGUNG', frontRotaryEncoderDeflection: d });
                 drawn.embedProxies = false;
-                drawn.setTab('store');
+                drawn.setTab('tools');
                 fccu('MITTELSTELLUNG');
                 drawn.focus = first;
                 fccu('OST_KURZ_GEDRUECKT');
@@ -2280,10 +2309,10 @@ function runDrawn() {
         drawn.setTab('store');
         const safe = Object.assign({}, st, { safeMode: { at: '2026-11-09T10:00:00Z', reason: 'test' } });
         app._client.emit('state', safe);
-        eq([drawn.items[6].label, lastText(proxy(1, 6)), drawn.items.some((i) => i.label === 'Restart now')], ['Leave safe mode', 'Leave safe mode', false],
-            'safe mode: Leave safe mode after the side menu, in Restart now\'s place');
+        eq([drawn.items[9].label, lastText(proxy(1, 9)), drawn.items.some((i) => i.label === 'Restart now')], ['Leave safe mode', 'Leave safe mode', false],
+            'safe mode: Leave safe mode after the side menu and the two halves, in Restart now\'s place');
         reset();
-        drawn.proxyPress(1, 6);
+        drawn.proxyPress(1, 9);
         eq(sent.map(secretless), [{ op: 'safe-mode-off' }], 'safe mode: Leave safe mode sends safe-mode-off');
         eq(sent[0].secret, 'deadbeef', 'with the secret');
         app._client.emit('state', Object.assign({}, safe, { busy: { id: 'doom', op: 'install', phase: 'download' } }));
@@ -2534,6 +2563,7 @@ function runPaging() {
     app._stRaw = stP;
     app._st = app._shown(stP);
     app._limit = { app: PAGE, tool: PAGE };
+    app._drawn.view = 'community';        // the half of Apps these are on
     eq(app._drawnModel().limit, { app: PAGE, tool: PAGE }, 'the model carries how many tiles show');
     app._loadNext('app');
     eq([app._pageLoading, app._limit.app], [true, PAGE], 'the ring turns first');

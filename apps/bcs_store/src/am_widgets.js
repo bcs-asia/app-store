@@ -463,7 +463,17 @@ const DRAW = {
     image: (cv, t, b, o) => {
         if (o.skip) return;             // drawn by another element (the Christmas side menu has the logo on its panel)
         const img = o.src ? picture(o.src) : null;
-        if (img) cv.image(img, b.x, b.y, b.w, b.h, o.radius || 0);
+        if (img && o.cover) {           // fills the box, the picture's shape kept: what is over is cut off
+            const k = Math.max(b.w / img.w, b.h / img.h), w = img.w * k, h = img.h * k;
+            cv.clip(b.x, b.y, b.w, b.h);
+            cv.image(img, b.x + (b.w - w) / 2, b.y + (b.h - h) * 0.5, w, h, 0);
+            cv.noclip();
+            if (o.scrim) {              // darkened, and more so at the top, where the header's words stand on it
+                const c = o.scrimColor || '#000000';
+                cv.fillRect(b.x, b.y, b.w, b.h, withAlpha(c, o.scrim));
+                cv.gradientRect(b.x, b.y, b.w, 104, [[0, withAlpha(c, 0.86)], [0.7, withAlpha(c, 0.72)], [1, withAlpha(c, 0)]]);
+            }
+        } else if (img) cv.image(img, b.x, b.y, b.w, b.h, o.radius || 0);
         else cv.strokeRoundRect(b.x, b.y, b.w, b.h, o.radius || 0, 2, withAlpha(t.dim, 0.6));     // none or unreadable
     },
     button, roundButton, toggle, slider, dropdown, tabs, field, card, tile, choice, row, navRail, titleBar, metric, progress,

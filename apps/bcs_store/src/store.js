@@ -103,7 +103,8 @@ const tr = i18n.t;
 
 const SOCKET = '/dev/shm/mgu-updater/updater.sock';
 // the id the updater knows the Store by (updater.conf store_app)
-const APP_ID = 'bcs_store';
+const WHICH = require('./bcs_id.js');
+const APP_ID = WHICH.ID;
 // retired: bcs-develop's feeds, and community feeds that proved not to work on the cars (error or sign-in needed); removed from the updater when found
 // (3.4.22: pinguinooo, hexlay and NamelsMissing are back on the list: they could be read again when this was checked)
 // 3.4.31: bcs-asia/bcs-apps on the generic releases channel is retired too - that channel picked whichever release GitHub calls
@@ -307,7 +308,7 @@ function readSecret() {
  * folder in RAM. */
 function qrDir() {
     const uid = typeof process.getuid === 'function' ? process.getuid() : 'x';
-    return path.join(fs.existsSync('/dev/shm') ? '/dev/shm' : os.tmpdir(), `bcs_store_qr_${uid}`);
+    return path.join(fs.existsSync('/dev/shm') ? '/dev/shm' : os.tmpdir(), `${APP_ID}_qr_${uid}`);
 }
 
 function removeStaleQr() {
@@ -673,10 +674,18 @@ class Store extends OnlineApp {
         } catch (e) { return false; }
     }
 
+    /* Home shows the latest announcement's photo: that one picture, read while Home itself is on screen. */
+    _homeVisible() {
+        const d = this._drawn;
+        return !!d && d.tab === 'home' && d.stack.length === 1;
+    }
+
     _newsModel() {
         const items = this._news.items();
+        const first = items[0];
         const it = items[Math.min(this._newsIndex, items.length - 1)];
         return { count: items.length, index: Math.min(this._newsIndex, Math.max(0, items.length - 1)), unseen: this._news.unseen(), busy: !!(this._feed && this._feed.status === 'checking'), error: this._feedError(),
+            latest: first && this._homeVisible() ? { id: first.id, title: first.title, src: this._news.photo(first) } : null,
             item: it ? { id: it.id, title: it.title, text: it.text, date: it.date, src: this._newsVisible() ? this._news.photo(it) : '', fresh: this._newsFresh.has(it.id) } : null };
     }
 
@@ -1040,7 +1049,13 @@ class Store extends OnlineApp {
             }
             break;
         case 'filter': this._drawn.setFilter(act.filter); break;
-        case 'view': this._drawn.setView(act.view); break;
+        case 'view':
+            this._drawn.setView(act.view);
+            // the community's apps come from sources loaded a few at a time: too few to scroll, so the next ones are asked for now
+            if (act.view === 'community' && listLength(Object.assign(this._drawnModel(), { view: 'community' }), 'app') < 4) {
+                this._loadNext('app');
+            }
+            break;
         case 'look':
             if (look.known(act.id) && act.id !== this._look) {
                 this._look = act.id;
@@ -1859,7 +1874,8 @@ class Store extends OnlineApp {
 
     /* Feed off: every BCS feed source an earlier version left in the updater is removed, all at once, each only once. */
     _purgeFeeds(st) {
-        if (!st || !Array.isArray(st.sources) || !this._connected) {
+        // (BCS STORE DEV shares the feed source with the BCS STORE beside it, which keeps it: see _ensureFeed)
+        if (WHICH.DEV || !st || !Array.isArray(st.sources) || !this._connected) {
             return false;
         }
         let sent = 0;
@@ -1897,6 +1913,11 @@ class Store extends OnlineApp {
         // (an address with a VIN this start has not read yet is this one too, so a failed read does not replace it)
         const fits = (src) => src.label === url || (url.indexOf('&vin=') < 0 && String(src.label).replace(/&vin=[A-Z0-9]{17}$/, '') === url);
         const have = st.sources.filter((src) => this._isFeed(src));
+        // BCS STORE DEV reads the feed of the BCS STORE beside it and never changes it: two Stores with an address each would
+        // replace each other's for ever. Only a car without BCS STORE gets one from here.
+        if (WHICH.DEV && (have.length || (st.components || []).some((c) => c && c.id === 'bcs_store' && c.installed))) {
+            return false;
+        }
         const keep = have.find(fits) || have[0];
         const extra = have.filter((src) => src !== keep && !this._bcsSourceAttempted[`feeddrop:${src.id}`]);
         if (extra.length) {
@@ -1959,7 +1980,7 @@ class Store extends OnlineApp {
         if (!this._connected || this._halted || !this._stRaw || this._moreLoading()) {
             return;
         }
-        const hidden = listLength(this._drawnModel(), kind) > this._limit[kind];
+        const hidden = listLength(Object.assign(this._drawnModel(), { view: this._drawn.view }), kind) > this._limit[kind];
         if (!hidden && this._morePending(this._stRaw) === 0) {
             return;
         }
@@ -1998,6 +2019,9 @@ class Store extends OnlineApp {
                 return;
             }
             this._query = text.trim().slice(0, 60);
+            if (this._drawn.tab !== 'store') {
+                this._drawn.setTab('store');        // searched from Home: the finds are on Apps
+            }
             this._drawn.setFilter(this._drawn.filter);
         });
     }

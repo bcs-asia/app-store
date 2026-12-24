@@ -69,7 +69,6 @@ const layoutWords = (screens) => screens.forEach((s) => s.components.forEach((c)
         used.add(v);
     }
 })));
-layoutWords(require(path.join(SRC, 'am_screens.js')).screens);
 layoutWords(require(path.join(SRC, 'store_compact.js')).compact(1796, 632).screens);
 // the widget screens' string ids
 const en = texts()['en_GB.json'];

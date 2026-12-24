@@ -8,12 +8,20 @@
  * from the theme colour to red at the dial's limit (redline, max boost, ...).
  */
 const THEMES = {
+    m_titan: {
+        name: 'Titanium',
+        bg: '#0a0c0f', panelTop: '#171c22', panelBottom: '#14181d', panelEdge: '#2a313a',
+        tab: '#5aaeeb', track: '#262d36', tick: '#4c5666', text: '#f3f5f7', dim: '#a3adb8',
+        accent: '#5aaeeb', accent2: '#8cc8f2', ok: '#5aaeeb', warn: '#ffb020', crit: '#ff5a5f', cold: '#7fd1ff',
+        glow: '#5aaeeb40', stripes: ['#2c7fc4', '#0b4a7e', '#d94a2b'], oil: '#5aaeeb', bar: '#5aaeeb', sel: '#5aaeeb', marker: '#ffffff', ramp: ['#2b5f86', '#5aaeeb', '#a9d8f7'],
+        hotRamp: ['#2b5f86', '#5aaeeb', '#8cc8f2', '#ff9d4a', '#ff4a5a'], upd: '#ff8a6b',
+    },
     m_red: {
         name: 'M Red',
         bg: '#050506', panelTop: '#17181c', panelBottom: '#0d0d10', panelEdge: '#2a2b31',
         tab: '#e6e6e6', track: '#222329', tick: '#5a5c64', text: '#ffffff', dim: '#8e9199',
         accent: '#e1001a', accent2: '#ff5a5f', ok: '#e1001a', warn: '#ffb31a', crit: '#ff1f1f', cold: '#3d8bff',
-        glow: '#e1001a55', stripes: ['#e1001a'], oil: '#e1001a', bar: '#d7001a', sel: '#e1001a', marker: '#ffffff', ramp: ['#7a0010', '#e1001a', '#ff5a64'],
+        glow: '#e1001a55', stripes: ['#e1001a'], oil: '#e1001a', bar: '#d7001a', sel: '#e1001a', marker: '#ffffff', ramp: ['#7a0010', '#e1001a', '#ff5a64'], upd: '#ff5a64',
         hotRamp: ['#7a0010', '#b00016', '#e1001a', '#ff2030', '#ff5a64'],
     },
     m_carbon: {
@@ -21,7 +29,7 @@ const THEMES = {
         bg: '#050505', panelTop: '#18181a', panelBottom: '#0c0c0d', panelEdge: '#3a3328',
         tab: '#d4b36a', track: '#222224', tick: '#5a5750', text: '#f4f1ea', dim: '#a39e92',
         accent: '#d4b36a', accent2: '#ecd39a', ok: '#d4b36a', warn: '#ffb31a', crit: '#ff4040', cold: '#8fd3ff',
-        glow: '#d4b36a40', stripes: ['#d4b36a'], oil: '#d4b36a', bar: '#d4b36a', sel: '#d4b36a', marker: '#ffffff', ramp: ['#7a6330', '#d4b36a', '#f3e2b3'],
+        glow: '#d4b36a40', stripes: ['#d4b36a'], oil: '#d4b36a', bar: '#d4b36a', sel: '#d4b36a', marker: '#ffffff', ramp: ['#7a6330', '#d4b36a', '#f3e2b3'], upd: '#ecd39a',
         hotRamp: ['#7a6330', '#b8914a', '#d4b36a', '#ff9d4a', '#ff4040'],
     },
     m_xmas: {
@@ -29,7 +37,7 @@ const THEMES = {
         bg: '#050b1c', panelTop: '#15294d', panelBottom: '#0a1630', panelEdge: '#24386b',
         tab: '#e4002b', track: '#1a2744', tick: '#56627f', text: '#eef3fb', dim: '#a9b7d0',
         accent: '#e4002b', accent2: '#4fc3e8', ok: '#e4002b', warn: '#ffb31a', crit: '#ff4a5a', cold: '#8fd3ff',
-        glow: '#e4002b40', stripes: ['#4fc3e8', '#1a3fae', '#e4002b'], oil: '#e4002b', bar: '#1a3fae', sel: '#e4002b', marker: '#ffffff', ramp: ['#153a8a', '#1a3fae', '#4fc3e8'],
+        glow: '#e4002b40', stripes: ['#4fc3e8', '#1a3fae', '#e4002b'], oil: '#e4002b', bar: '#1a3fae', sel: '#e4002b', marker: '#ffffff', ramp: ['#153a8a', '#1a3fae', '#4fc3e8'], upd: '#f0cf74',
         hotRamp: ['#153a8a', '#1a3fae', '#4fc3e8', '#ff9d4a', '#ff4a5a'],
     },
     m_tricolour: {
