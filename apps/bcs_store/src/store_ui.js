@@ -489,8 +489,8 @@ function storeView(m, kind) {
 /* The Installed tab: everything on the car, its apps or its tools; what something runs or waits on comes first. */
 function ownedView(m) {
     const busy = busyOf(m);
-    // Robert's Store too, once it is installed, though the Store does not offer it
-    const all = rawComps(m).filter((c) => c.installed && (c.id !== 'bcs_store' || comps(m).indexOf(c) >= 0) && !notListedCopy(m, c));
+    // another Store on the car is not shown (3.5.11), as it is not offered
+    const all = rawComps(m).filter((c) => c.installed && c.id !== 'robertn_store' && (c.id !== 'bcs_store' || comps(m).indexOf(c) >= 0) && !notListedCopy(m, c));
     const tools = m.view === 'tools';
     const mine = all.filter((c) => isTool(c) === tools);
     const list = mine.filter((c) => pending(c, busy)).concat(mine.filter((c) => !pending(c, busy)));
@@ -652,7 +652,8 @@ function systemView(m) {
         about: { items: [
             info('bcs', 'BCS Automotive Solutions', 'BMW coding, OEM retrofits, performance tuning and upgrades', 'check'),
             info('insta', 'Instagram: @bcs_bmwcoding', 'instagram.com/bcs_bmwcoding', 'phone'),
-            info('credit', 'Based on MGU Store by Robert Nisipeanu', 'GPL-3.0-or-later · github.com/robertnisipeanu/mgu-store', 'lock')] }
+            // the authors of what this Store is built on are named in the package's LICENSES.txt and in that repository (GPL: they stay there)
+            info('credit', 'Open source, GPL-3.0-or-later', 'Source, licences and credits: github.com/bcs-asia/app-store', 'lock')] }
     };
 }
 

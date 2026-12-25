@@ -194,14 +194,14 @@ eq(text(f, 'subtitle'), 'Downloading 42 % · DOOM');
 ok(screen('store', { tab: 'tools' }).values.grid.items.every((t) => t.kind === 'service'), 'Tools shows only the tools');
 eq(screen('store', { tab: 'tools' }).values.title.text, 'Tools');
 
-// Robert's Store is never offered, and is on Installed once it is installed
+// another Store is never offered, and not shown once it is installed (3.5.11)
 {
     const stR = fixture.state();
     stR.components = stR.components.concat([{ id: 'robertn_store', kind: 'app', title: 'Store', installed: '0.9.40', version: '0.9.40', size: null, status: 'installed',
         source: 'mgu-store', build: null, optional: false, uninstallable: true, revision: null, mguHmi: ['ID7', 'ID8'], compat: 'yes', provides: null,
         service: null, pendingReboot: false, queued: false, error: null }]);
     const has = (over) => frame(fixture.model(over, stR), { textScale: 1, focus: -1, scroll: {} }).values.grid.items.some((t) => t.id === 'robertn_store');
-    eq([has({ tab: 'store' }), has({ tab: 'store', view: 'community' }), has({ tab: 'store', query: 'store' }), has({ tab: 'owned' })], [false, false, false, true], 'only on Installed');
+    eq([has({ tab: 'store' }), has({ tab: 'store', view: 'community' }), has({ tab: 'store', query: 'store' }), has({ tab: 'owned' })], [false, false, false, false], 'nowhere');
 }
 
 // focus on a tile out of view scrolls it in; hit() takes only what is in view
@@ -304,11 +304,11 @@ eq(tiles({}, two).map((t) => [t.title, t.src]),
 two.sources = [{ id: 'idrive7-apps', label: 'one/apps' }, { id: 'iterio', label: 'two/apps' }];
 eq(tiles({}, two).map((t) => t.title), ['DOOM (one)', 'DOOM (two)']);
 // one author's two repos' DOOM: owner/repo on those tiles and rows, the author alone on the rest; on a page, from owner/repo
-const same = Object.assign({}, two, { sources: [{ id: 'idrive7-apps', label: 'robertnisipeanu/mgu-store' }, { id: 'iterio', label: 'robertnisipeanu/idrive-apps' }],
+const same = Object.assign({}, two, { sources: [{ id: 'idrive7-apps', label: 'acme/mgu-store' }, { id: 'iterio', label: 'acme/idrive-apps' }],
     components: two.components.map((c) => Object.assign({}, c, { blocked: null, installed: '1.0.0', status: 'installed' }))
         .concat([Object.assign({}, two.components[0], { id: 'quake', title: 'Quake', listedId: null, installAs: null, installed: '1.0.0', status: 'installed' })]) });
 eq(tiles({}, same).map((t) => t.title),
-    ['DOOM (robertnisipeanu/mgu-store)', 'DOOM (robertnisipeanu/idrive-apps)', 'Quake']);
+    ['DOOM (acme/mgu-store)', 'DOOM (acme/idrive-apps)', 'Quake']);
 // Updates lists only what has an update: nothing when all are installed and current, the three when each has one
 {
     // the side menu's tabs: each one's touch area is its whole cell (3.4.4: 8 and 16 px of dead space made them hard to hit)
@@ -328,7 +328,7 @@ eq(frame(fixture.model({ tab: 'installed' }, same), { textScale: 1, focus: 0, sc
 eq(frame(fixture.model({ tab: 'installed' }, Object.assign({}, same, { components: same.components.map((c) => Object.assign({}, c, { status: 'update', version: '1.1.0' })) })),
     { textScale: 1, focus: 0, scroll: {} }).values.apps.items.length, 3);
 eq(text(frame(fixture.model({ stack: [{ name: 'main' }, { name: 'app', id: 'quake' }] }, same), { textScale: 1, focus: 0, scroll: {} }), 'author'),
-    'from robertnisipeanu/mgu-store');
+    'from acme/mgu-store');
 // the fixture's tiles, rows and USB tiles: the author, a stick's label
 ok(tiles().every((t) => t.src === ''), 'cards: no source line');
 eq(screen('usb').values.grid.items.map((t) => t.id), ['drive_recorder', 'mgu-renderd'], 'USB: the stick\'s cards');
@@ -482,7 +482,7 @@ eq([f.items[1].act, f.items[2].act], [{ do: 'remove', id: 'gauges' }, { do: 'rem
 eq(screen('confirm-restart').items[1].act, { do: 'restart' });
 f = screen('confirm-account');
 eq(f.items[1].act, { do: 'account-remove', id: '3f9a01c2' });
-eq(text(f, 'text'), 'robertn · robertnisipeanu/mgu-store');
+eq(text(f, 'text'), 'robertn · Built-in source');
 
 // Installed: Update all for what can update now; a row's chip updates it
 f = screen('installed');
@@ -547,7 +547,7 @@ eq(text(f, 'subtitle'), 'USB STICK · 2 packages');
 
 // Sources: every source but BCS's own (never shown here, so its GitHub link stays off a customer's screen), Add source
 f = screen('sources');
-eq(f.labels.slice(7), ['Back', 'robertnisipeanu/mgu-store', 'cauliflower/idrive7-apps', 'IterioDev/car-apps', 'USB STICK', 'Add source', 'Refresh']);
+eq(f.labels.slice(7), ['Back', 'Built-in source', 'cauliflower/idrive7-apps', 'IterioDev/car-apps', 'USB STICK', 'Add source', 'Refresh']);
 eq(text(f, 'subtitle'), '4 sources');
 // a message stands where the number of sources does: alone
 f = frame(fixture.model({ tab: 'sources', note: 'Remove failed: forbidden' }, fixture.state()), { textScale: 1, focus: 0, scroll: {} });
@@ -596,8 +596,8 @@ eq(text(f, 'versions'), 'Updater 0.4.0 · Store 0.7.0 · Renderer mgu-renderd 1.
 eq(text(screen('system', {}, { allProviders: { renderer: [{ id: 'mgu-render', version: '0.2.0' }, { id: 'mgu-renderd', version: '1.1.2' }] } }),
     'versions'), 'Updater 0.4.0 · Store 0.7.0 · Renderer mgu-render 0.2.0, mgu-renderd 1.1.2', 'every installed renderer');
 ok(f.labels.indexOf('Check now') >= 0, 'Check now');
-ok(f.values.about.items.some((i) => /BCS Automotive Solutions/.test(i.title)) && f.values.about.items.some((i) => /Robert Nisipeanu/.test(i.title)),
-    'BCS, and the Store it is based on');
+ok(f.values.about.items.some((i) => /BCS Automotive Solutions/.test(i.title)) && f.values.about.items.some((i) => /GPL-3\.0/.test(i.title) && /bcs-asia\/app-store/.test(i.sub)) &&
+    !/nisipeanu|mgu store/i.test(JSON.stringify(f.values)), 'BCS, the licence and where the source and credits are; no other Store');
 const idle = { busy: null, components: fixture.state().components.map((c) => Object.assign({}, c, { queued: false })) };
 ok(screen('system', {}, idle).labels.indexOf('Restart head unit') >= 0, 'Restart head unit with nothing installing');
 ok(screen('system').labels.indexOf('Restart head unit') < 0, 'no restart while busy');

@@ -226,7 +226,7 @@ const base = { type: 'state', online: true, busy: null, rebooting: false, catalo
 const ST = Object.assign({}, base, {
     components: [comp({})],
     sources: [
-        { id: 'mgu-store', type: 'github', label: 'robertnisipeanu/mgu-store', builtin: true, usb: false, status: 'ok',
+        { id: 'mgu-store', type: 'github', label: 'acme/mgu-store', builtin: true, usb: false, status: 'ok',
             auth: { kind: 'github', token: '3f9a01c2', login: 'rn' }, components: 5, channel: 'releases' },
         { id: 'idrive7-apps', type: 'github', label: 'someone/idrive7-apps', builtin: false, usb: false,
             status: 'auth-needed', error: 'sign in', auth: null, components: 0 }],
@@ -298,13 +298,13 @@ function run() {
         return tick();
     }).then(() => {
         eq([last(/storeAppList\.0\.Text1stCol/), last(/storeAppList\.1\.Text1stCol/)],
-            ['storeAppList.0.Text1stCol=DOOM (robertnisipeanu)', 'storeAppList.1.Text1stCol=Quake (someone)']);
-        app._client.emit('state', Object.assign({}, ST, { sources: ST.sources.concat([Object.assign({}, ST.sources[0], { id: 'more', label: 'robertnisipeanu/more' })]),
+            ['storeAppList.0.Text1stCol=DOOM (acme)', 'storeAppList.1.Text1stCol=Quake (someone)']);
+        app._client.emit('state', Object.assign({}, ST, { sources: ST.sources.concat([Object.assign({}, ST.sources[0], { id: 'more', label: 'acme/more' })]),
             components: [comp({ source: 'mgu-store' }), comp({ id: 'doom2', source: 'more' })] }));
         return tick();
     }).then(() => {
         eq([last(/storeAppList\.0\.Text1stCol/), last(/storeAppList\.1\.Text1stCol/)],
-            ['storeAppList.0.Text1stCol=DOOM (robertnisipeanu/mgu-store)', 'storeAppList.1.Text1stCol=DOOM (robertnisipeanu/more)']);
+            ['storeAppList.0.Text1stCol=DOOM (acme/mgu-store)', 'storeAppList.1.Text1stCol=DOOM (acme/more)']);
         app._client.emit('state', ST);
         return tick();
     }).then(() => {
@@ -316,7 +316,7 @@ function run() {
         return tick();
     }).then(() => {
         eq(sent, [], 'nothing sent without the secret');
-        eq(last(/storeSourcesStatus\.0\.Text/), 'storeSourcesStatus.0.Text=Add source failed: Setup needed: store_app');
+        eq(last(/storeSourcesStatus\.0\.Text/), 'storeSourcesStatus.0.Text=Add source failed: Restart the head unit to finish setup');
         fs.writeFileSync(path.join(DATA, 'updater-secret'), 'deadbeef\n');
         // the updater has run and is unreachable now
         app._client.emit('down');
@@ -364,15 +364,15 @@ function run() {
 
         // owner/repo: the updater says what it has; its page opens once the focus is back from the speller
         reset();
-        spellerAnswers.push(' robertnisipeanu/new-repo ');
+        spellerAnswers.push(' acme/new-repo ');
         app._addSource();
         return tick();
     }).then(() => {
         eq(spellerTitles, ['Add source']);
-        eq(sent.map(secretless), [{ op: 'source-probe', repo: 'robertnisipeanu/new-repo' }]);
+        eq(sent.map(secretless), [{ op: 'source-probe', repo: 'acme/new-repo' }]);
         eq(sent[0].secret, 'deadbeef');
-        eq(last(/storeSourcesStatus\.0\.Text/), 'storeSourcesStatus.0.Text=Checking robertnisipeanu/new-repo');
-        app._client.emit('probe', { type: 'probe', repo: 'robertnisipeanu/new-repo', status: 'ok', releases: true, tags: false,
+        eq(last(/storeSourcesStatus\.0\.Text/), 'storeSourcesStatus.0.Text=Checking acme/new-repo');
+        app._client.emit('probe', { type: 'probe', repo: 'acme/new-repo', status: 'ok', releases: true, tags: false,
             defaultBranch: 'dev', branches: ['main', 'dev', 'feature'], more: false });
         return tick();
     }).then(() => {
@@ -382,7 +382,7 @@ function run() {
     }).then(() => {
         eq(states, ['open ST_OnlineApps_StoreSourcePick'], 'then the picker');
         eq(last(/storeSourcesStatus\.Visible/), 'storeSourcesStatus.Visible=0', 'status cleared');
-        eq(last(/storePickStatus\.0\.Text/), 'storePickStatus.0.Text=robertnisipeanu/new-repo');
+        eq(last(/storePickStatus\.0\.Text/), 'storePickStatus.0.Text=acme/new-repo');
         eq(last(/storePickList\.rows/), 'storePickList.rows=4');
         eq([0, 1, 2, 3].map((i) => [last(new RegExp(`storePickList\\.${i}\\.Text1stCol`)), last(new RegExp(`storePickList\\.${i}\\.Text2ndCol`))]
             .map((w) => w.split('=')[1]).join('|')), ['Releases|', 'main|Branch', 'dev|Default branch', 'feature|Branch'],
@@ -392,14 +392,14 @@ function run() {
         app._components.storePickList.emit('action', { row: 2 });
         return tick();
     }).then(() => {
-        eq(sent.map(secretless), [{ op: 'source-add', type: 'github', repo: 'robertnisipeanu/new-repo', channel: 'branch:dev' }]);
+        eq(sent.map(secretless), [{ op: 'source-add', type: 'github', repo: 'acme/new-repo', channel: 'branch:dev' }]);
         eq(states, ['close ST_OnlineApps_StoreSourcePick'], 'a pick adds it and closes the page');
         eq(app._pick, null);
         // the updater's refusal shows in the status line
-        app._client.emit('reply-error', 'robertnisipeanu/new-repo is already a source', 'source-add');
+        app._client.emit('reply-error', 'acme/new-repo is already a source', 'source-add');
         return tick();
     }).then(() => {
-        eq(last(/storeSourcesStatus\.0\.Text/), 'storeSourcesStatus.0.Text=Add source failed: robertnisipeanu/new-repo is already a source');
+        eq(last(/storeSourcesStatus\.0\.Text/), 'storeSourcesStatus.0.Text=Add source failed: acme/new-repo is already a source');
 
         // a github.com address, with a branch
         reset();
@@ -872,6 +872,21 @@ function run() {
                     eq(/^Setting up BCS/.test(storeUi.view(Object.assign({}, nm, { setup: 'working' })).values.text.text), true, 'and says so');
                     app._bootId = boot;
                 }
+                {   // 3.5.11: another Store's updater that serves this one too: the key comes by itself, without a restart
+                    const raw = app._stRaw, up = process.uptime(), was = app._ensureBcsSources, seen = [];
+                    const serve = { components: [comp({ id: 'mgu-updater', kind: 'tool', installed: '0.8.97', version: '0.8.97' })], sources: [] };
+                    app._bootId = 'one'; app._stRaw = serve;
+                    eq(app._setupStage(), up < 90 ? 'working' : 'restart', 'the key is on its way: no word of a restart');
+                    app._ensureBcsSources = (s) => seen.push(s);
+                    clearInterval(app._keyTimer); app._keyTimer = null;
+                    const si = global.setInterval; let tick = null;
+                    global.setInterval = (f) => { tick = f; return si(() => {}, 1e9); };
+                    app._awaitKey(); global.setInterval = si;
+                    tick(); eq(seen.length, 0, 'not there yet');
+                    fs.writeFileSync(sf, st0); tick();
+                    eq([seen.length, seen[0] === serve, app._keyTimer], [1, true, null], 'there: the sources and BCS\'s feed go in at once');
+                    fs.unlinkSync(sf); app._ensureBcsSources = was; app._stRaw = raw;
+                }
                 {   // 3.5.1: the same car, but the Store was there before 3.4.61 (it has an id): locked at the updater's first state
                     const held = app._dataDir;
                     app._dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bcs-old-')); lk._hold = false;     // as a car of its own
@@ -973,6 +988,20 @@ function run() {
                 app._act({ do: 'activated-later' }); eq(app._activated, false, 'Later: the Store as usual');
                 app._lockStep({}); eq(app._activated, false, 'and not again');
                 app._dataDir = dWas; app._lockSaid = said; sent.splice(n); states.length = c0;
+            }
+            {   // 3.5.11: with BCS's updater, BCS's other tools go in: one at a time, each version once, never while locked
+                const dir0 = app._dataDir, lk = app._lock, w0 = lk.wanted;
+                app._dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bcs-tools-')); app._ownTools = null;
+                const t = (id, o) => comp(Object.assign({ id, kind: 'tool', installed: '0.8.5', version: '1.0.0', status: 'update', source: 'mgu-store' }, o));
+                const car = (o) => Object.assign({ online: true, busy: null, sources: [{ id: 'mgu-store', type: 'https', builtin: true, status: 'ok', label: 'https://github.com/bcs-asia/app-store/releases/download/tools/catalog.json' }],
+                    components: [t('mgu-updater', { installed: '10.0.0', version: '10.0.0', status: 'installed' }), t('mgu-render'), t('mgu-uplink')] }, o);
+                const asks = (st) => { const n = sent.length; app._ensureOwnTools(st); return sent.slice(n).map((r) => `${r.op} ${r.id}`).join(); };
+                lk.wanted = () => true; eq(asks(car()), '', 'locked: nothing');
+                lk.wanted = () => false;
+                eq([asks(car({ busy: { id: 'x' } })), asks(car({ online: false }))], ['', ''], 'busy or offline: later');
+                eq([asks(car()), asks(car()), asks(car())], ['install mgu-render', 'install mgu-uplink', ''], 'one each time, each once');
+                app._ownTools = null; eq(asks(car()), '', 'kept over a restart');
+                lk.wanted = w0; app._dataDir = dir0; app._ownTools = null;
             }
             {   // 3.5.10: a locked Store updates itself, and nothing else; the taps land on the words beside the picture too
                 const lm = app._drawnModel(), stWas = app._st, n = sent.length;
@@ -1321,7 +1350,7 @@ function run() {
         return tick();
     }).then(() => {
         eq(sent, [], 'nothing sent');
-        eq(last(/storeSourcesStatus\.0\.Text/), 'storeSourcesStatus.0.Text=Remove failed: Setup needed: store_app');
+        eq(last(/storeSourcesStatus\.0\.Text/), 'storeSourcesStatus.0.Text=Remove failed: Restart the head unit to finish setup');
         eq(states, ['close ST_OnlineApps_StoreSourceRemove', 'close ST_OnlineApps_StoreSource'], 'unsent: back to Sources');
         // opening a source's page again forgets an earlier removal
         reset();
@@ -1347,7 +1376,7 @@ function run() {
     }).then(() => {
         eq(states, ['open ST_OnlineApps_StoreAccountRemove']);
         eq(last(/storeAccountName\.0\.Text/), 'storeAccountName.0.Text=rn');
-        eq(last(/storeAccountSources\.0\.Text/), 'storeAccountSources.0.Text=robertnisipeanu/mgu-store');
+        eq(last(/storeAccountSources\.0\.Text/), 'storeAccountSources.0.Text=acme/mgu-store');
         app._removeAccount();
         return tick();
     }).then(() => {

@@ -97,7 +97,7 @@ const { typeKey, wifiOf, proxyOf, PAGE, listLength, isBcsSource, LOCKED_TEXT, lo
 const { PHASE, percent, rowState, rowAction, groupState, statusLine, sourceLabel, sourceState,
     sourcesState, sourceActions, sourceChannel, sourceAccount, tokenLabel, tokenState, tokenSources, accountsState,
     loginStatus, loginCode, phoneState, phoneAddress, parseSource, pickOptions, probeStatus, neededBy, sourcesMessage, tokenMessage,
-    removable, requiredAlone, undoable, withSources, listed, localized, proxyUrlError, setClusterTime, holdUpdater } = require('./store_view.js');
+    removable, requiredAlone, undoable, withSources, listed, localized, proxyUrlError, setClusterTime, holdUpdater, updaterKind, ownToolsDue } = require('./store_view.js');
 
 const logger = logging.getSDKLogger();
 const tr = i18n.t;
@@ -211,6 +211,8 @@ const DATA_DIR = path.join(__dirname, '..', '..', 'data');
 const SETUP_S = 300;            // how long after a start BCS's updater may take to go in (bcs-tools switch.sh; _setupStage)
 const SECRET_FILE = path.join(DATA_DIR, 'updater-secret');
 const WEB_URL_FILE = path.join(DATA_DIR, 'web-url');
+const KEY_POLL_MS = process.env.BCS_KEY_MS !== undefined ? Number(process.env.BCS_KEY_MS) : 3000;   // no key yet: looked for this often (the env is for tests only)
+const KEY_SOON_S = 90;          // an updater that serves other Stores gives the key within 15 s of this one's install (3.5.11)
 const RECONNECT_MS = 2000;
 const PRESS_DEDUPE_MS = 400;
 const HIDE_SETTLE_MS = 800;
@@ -299,8 +301,9 @@ function readFile(file) {
     }
 }
 
-/* Shown where a request needs the updater's key and the updater has not given the Store one (updater.local.conf: store_app = bcs_store, then restart). */
-const NO_SECRET = 'Setup needed: store_app';
+/* Shown where a request needs the updater's key and the updater has not given the Store one. The internet works all the same: 3.5.11
+ * no longer says "Setup needed: store_app", which read as if it did not. */
+const noSecret = () => tr("Restart the head unit to finish setup");
 
 function readSecret() {
     return readFile(SECRET_FILE).trim() || null;
@@ -458,7 +461,9 @@ class Store extends OnlineApp {
             this._st = this._shown(st);
             if (!this._feedOn) { try { this._purgeFeeds(st); } catch (e) { logger.warn(`feed sources not removed: ${e.message}`); } }
             this._lockStep(st);
+            this._awaitKey();
             this._ensureBcsSources(st);
+            this._ensureOwnTools(st);
             this._tokenAdded(st);
             this._reprobe();
             this._renderState();
@@ -1029,6 +1034,61 @@ class Store extends OnlineApp {
         return this._heard || readFile(path.join(this._dataDir || DATA_DIR, 'bcs-heard')).trim();
     }
 
+    /* The updater writes the key without a word on its socket: while it is missing it is looked for, and once there, all that waited
+     * for it goes on (3.5.11: another Store's updater gives it moments after the install, with no restart). */
+    _awaitKey() {
+        if (this._keyTimer || readSecret()) {
+            return;
+        }
+        this._keyTimer = setInterval(() => {
+            if (!this._halted && !readSecret()) {
+                return;
+            }
+            clearInterval(this._keyTimer);
+            this._keyTimer = null;
+            if (this._halted || !this._connected || !this._stRaw) {
+                return;             // the next state sees it
+            }
+            logger.info('the updater gave its key');
+            this._setupNote = null;
+            this._lockStep(this._stRaw);
+            this._ensureBcsSources(this._stRaw);
+            this._render();
+        }, KEY_POLL_MS);
+        if (this._keyTimer.unref) {
+            this._keyTimer.unref();
+        }
+    }
+
+    /* BCS's updater is on the car: BCS's versions of the other tools go in too, one at a time (store_view.js ownToolsDue). Each version
+     * is asked for once, kept over restarts, so one that does not install is not tried for ever; Updates still offers it. */
+    _ensureOwnTools(st) {
+        if (this._halted || !st.online || st.busy || st.rebooting || !readSecret() || this._lock.wanted()) {
+            return;
+        }
+        const due = ownToolsDue(st);
+        if (!due.length) {
+            return;
+        }
+        const f = path.join(this._dataDir || DATA_DIR, 'own-tools');
+        if (!this._ownTools) {
+            try { this._ownTools = JSON.parse(readFile(f)) || {}; } catch (e) { this._ownTools = {}; }
+        }
+        const next = due.find((t) => this._ownTools[t.id] !== t.version);
+        if (!next) {
+            return;
+        }
+        this._ownTools[next.id] = next.version;
+        try {
+            makeDir(path.dirname(f));
+            writeFileDurable(f, JSON.stringify(this._ownTools));
+        } catch (e) {
+            logger.warn(`own-tools not kept: ${e.message}`);
+        }
+        logger.info(`BCS's own ${next.id} ${next.version} requested`);
+        this._send({ op: 'install', id: next.id });
+    }
+
     /* No key from the updater yet: BCS's own goes in at the next start of the head unit (bcs-tools). 'restart': that start has not been,
      * or it brought nothing; 'working': it has, a moment ago. The start this was first seen in is kept, by the kernel's id for it. */
     _setupStage() {
@@ -1044,6 +1104,9 @@ class Store extends OnlineApp {
             try { makeDir(path.dirname(f)); writeFileDurable(f, this._bootId); } catch (e) { /* 'restart' again next time */ }
         }
         const up = Number(readFile('/proc/uptime').split(' ')[0]) || 0;
+        if (updaterKind(this._stRaw) === 'serves' && process.uptime() < KEY_SOON_S) {
+            return 'working';
+        }
         return seen && this._bootId && seen !== this._bootId && up < SETUP_S ? 'working' : 'restart';
     }
 
@@ -1243,7 +1306,7 @@ class Store extends OnlineApp {
     _uplink(req) {
         this._uplinkNote = null;
         if (!this._privileged(req)) {
-            this._uplinkNote = readSecret() ? 'updater not running' : NO_SECRET;
+            this._uplinkNote = readSecret() ? 'updater not running' : noSecret();
         }
     }
 
@@ -1296,7 +1359,7 @@ class Store extends OnlineApp {
         // the address can hold a password: only whether one is set goes to the log
         logger.info(`proxy ${url ? 'set' : 'off'}`);
         if (!this._privileged({ op: 'proxy-set', url })) {
-            this._proxyNote = readSecret() ? 'updater not running' : NO_SECRET;
+            this._proxyNote = readSecret() ? 'updater not running' : noSecret();
         }
         this._render();
     }
@@ -1330,7 +1393,7 @@ class Store extends OnlineApp {
         if (!secret) {
             logger.warn(`${req.op}: no updater secret in ${SECRET_FILE}`);
             // say so on the screens (a restart or an install pressed with no key did nothing, silently)
-            this._setupNote = NO_SECRET;
+            this._setupNote = noSecret();
             this._render();
             return false;
         }
@@ -1608,7 +1671,7 @@ class Store extends OnlineApp {
             this._removalRefused = false;
             if (!this._privileged({ op: 'source-remove', id: src.id })) {
                 this._removalRefused = true;
-                const error = readSecret() ? 'updater not running' : NO_SECRET;
+                const error = readSecret() ? 'updater not running' : noSecret();
                 this._note({ kind: 'refused', op: 'source-remove', error });
             }
         }
@@ -1756,7 +1819,7 @@ class Store extends OnlineApp {
             logger.info('add token');
             // the tokens it had are what a new one is told from: only with the updater's state at hand
             if (!this._connected || !this._st || !this._privileged({ op: 'token-add', token })) {
-                this._accountNote({ kind: 'refused', error: readSecret() ? 'updater not running' : NO_SECRET });
+                this._accountNote({ kind: 'refused', error: readSecret() ? 'updater not running' : noSecret() });
                 return;
             }
             const before = new Set((this._st.tokens || []).map((t) => t.id));
@@ -2207,7 +2270,7 @@ class Store extends OnlineApp {
         logger.info(`add source ${source.type === 'github' ? source.repo : '(https)'}` +
             `${source.channel ? ` on ${source.channel}` : ''}`);
         if (!this._privileged(Object.assign({ op: 'source-add' }, source))) {
-            const error = readSecret() ? 'updater not running' : NO_SECRET;
+            const error = readSecret() ? 'updater not running' : noSecret();
             this._note({ kind: 'refused', op: 'source-add', error });
         }
     }
@@ -2252,7 +2315,7 @@ class Store extends OnlineApp {
         clearTimeout(pick.answerTimer);
         logger.info(`probe ${pick.repo}`);
         if (!this._privileged({ op: 'source-probe', repo: pick.repo })) {
-            pick.probe = { status: 'refused', error: readSecret() ? 'updater not running' : NO_SECRET };
+            pick.probe = { status: 'refused', error: readSecret() ? 'updater not running' : noSecret() };
         } else {
             pick.answerTimer = setTimeout(() => this._probeFailed('the updater did not answer'), PROBE_MS);
         }
