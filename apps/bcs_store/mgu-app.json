@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "bcs_store",
-  "version": "3.5.11",
+  "version": "3.6.0",
   "tree": "package",
   "modules": [
     "src/store.js",
@@ -27,6 +27,7 @@
     "src/bcs_fs.js",
     "src/bcs_takeover.js",
     "src/bcs_id.js",
+    "src/bcs_link.js",
     "src/bcs_config.js",
     "src/bcs_custom_bg.js",
     "src/bcs_bg.js",

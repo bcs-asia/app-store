@@ -81,12 +81,13 @@ var (
 
 // webPage: the page with its log choices and script; webPageCSP lets in that script alone.
 var webPage, webPageCSP = func() (string, string) {
-	opts := `<option value="updater">mgu-updater.log</option>`
+	opts := `<option value="updater">` + self + `.log</option>`
 	for _, u := range append(append([]string{}, webUnits...), webLogs...) {
 		opts += fmt.Sprintf(`<option value="%s">%s</option>`, html.EscapeString(u), html.EscapeString(u))
 	}
-	page := strings.Replace(strings.Replace(pageHTML, "{{logs}}", opts, 1), "{{script}}", pageScript, 1)
-	sum := sha256.Sum256([]byte(pageScript))
+	script := strings.Replace(pageScript, "'mgu-updater.log'", "'"+self+".log'", 1)
+	page := strings.Replace(strings.Replace(pageHTML, "{{logs}}", opts, 1), "{{script}}", script, 1)
+	sum := sha256.Sum256([]byte(script))
 	csp := "default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) +
 		"'; connect-src 'self'; img-src blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 	return page, csp

@@ -1,20 +1,22 @@
 {
   "id": "bcs-tools",
   "kind": "tool",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "license": "GPL-3.0-or-later",
   "title": "BCS Tools",
-  "description": "Puts BCS's own updater on the head unit, so that BCS Store can remove apps, change sources and restart the head unit",
+  "description": "Gives BCS Store BCS's own updater, also beside another Store, so that it can install and remove apps, change sources and restart the head unit",
   "requires": { "mgu-deploy": "0.8.42" },
   "mguHmi": ["ID7", "ID8"],
   "files": [
     { "path": "switch.sh", "from": "switch.sh", "mode": "0755" },
     { "path": "component.json", "from": "component.json", "mode": "0644" },
     { "path": "mgu-updater.tgz", "from": "build/mgu-updater.tgz", "mode": "0644" },
-    { "path": "mgu-deploy.tgz", "from": "build/mgu-deploy.tgz", "mode": "0644" }
+    { "path": "mgu-deploy.tgz", "from": "build/mgu-deploy.tgz", "mode": "0644" },
+    { "path": "bcs-updater.tgz", "from": "build/bcs-updater.tgz", "mode": "0644" },
+    { "path": "bcs-updater.json", "from": "../bcs-updater/component.json", "mode": "0644" }
   ],
   "units": [{ "name": "bcs-tools.service", "from": "systemd/bcs-tools.service" }],
   "enable": [{ "unit": "bcs-tools.service", "target": "multi-user.target" }],
-  "recmgr": [],
+  "recmgr": ["bcs-updater"],
   "restart": []
 }

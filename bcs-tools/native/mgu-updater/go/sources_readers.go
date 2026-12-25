@@ -61,7 +61,7 @@ type reader interface {
 }
 
 func ua(version string) map[string]string {
-	return map[string]string{"User-Agent": "mgu-updater/" + version}
+	return map[string]string{"User-Agent": userAgent(version)}
 }
 
 func withHeaders(h map[string]string, extra map[string]string) map[string]string {

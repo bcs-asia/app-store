@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 10.0.2
+
+- The same source also gives BCS Updater (`native/bcs-updater`), which works beside another Store's updater. In this one nothing changes, but that its own uids are never ones BCS Updater uses.
+
 ## 10.0.0
 
 BCS's own updater (2026-12-20; BCS's versions start at 10.0.0, above any the MGU Store is likely to reach, so that a car can always be brought to them.) from mgu-updater 0.8.89 by Robert Nisipeanu.

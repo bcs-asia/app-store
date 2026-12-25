@@ -162,6 +162,9 @@ func (u *updater) handle(req O, reply replyFn, c *client) any {
 	case "stats":
 		return u.setStats(req)
 	case "home-list", "home-preview", "home-queue", "home-cancel":
+		if beside(u.conf) {
+			return "the updater beside this one looks after the apps' homes"
+		}
 		return u.homes(req, reply)
 	case "logs":
 		return u.logs(req, reply)
@@ -783,7 +786,7 @@ func (u *updater) ping() {
 			text := toJSON(body)
 			if len(text) <= statsMaxBytes {
 				_, err := u.fetcher.request(req{url: url, method: "POST", body: &text, name: "stats.txt", maxBytes: 4096, connectMs: 5000, idleMs: 5000,
-					quiet: true, headers: map[string]string{"Content-Type": "application/json", "User-Agent": "mgu-updater/" + u.version}})
+					quiet: true, headers: map[string]string{"Content-Type": "application/json", "User-Agent": userAgent(u.version)}})
 				st := errStatus(err)
 				ok = err == nil || (st >= 200 && st < 300)
 			}

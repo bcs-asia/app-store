@@ -180,7 +180,7 @@ func (u *updater) logsSave() any {
 	}
 	state := toJSONIndent(u.state(), 1)
 	logFile, uplinkStatus, registry, uids, stub := u.conf["log_file"], u.conf["uplink_status"], registryDir(u.conf), u.appUIDs, u.web.stub != nil
-	parts := []logPart{{"state", func() string { return state }}, {"mgu-updater.log", func() string { return updaterLogTail(logFile, os.Getuid()) }}}
+	parts := []logPart{{"state", func() string { return state }}, {self + ".log", func() string { return updaterLogTail(logFile, os.Getuid()) }}}
 	for _, unit := range append(append([]string{}, units...), webLogs...) {
 		parts = append(parts, logPart{unit + ".log", func() string {
 			if stub {

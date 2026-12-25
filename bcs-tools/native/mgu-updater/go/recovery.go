@@ -18,8 +18,9 @@ import (
 	"unicode/utf8"
 )
 
-const recoveryDir = "/var/opt/mgu-updater/uid-recovery"
-const pendingHome = recoveryDir + "/pending.json"
+var recoveryDir = ownPath("uid-recovery")
+var pendingHome = recoveryDir + "/pending.json"
+
 const oap = "/var/opt/public/oap"
 const manager = oap + "/oap_12201"
 

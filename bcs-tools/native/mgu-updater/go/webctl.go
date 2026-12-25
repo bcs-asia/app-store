@@ -40,10 +40,10 @@ import (
 	"time"
 )
 
-const nftComment = "mgu-updater-web"
+var nftComment = self + "-web"
 
 var (
-	webUnits     = []string{"mgu-updater", "mgu-uplink", "mgu-app-fallback", "mgu-render", "mgu-render-hmi", "mgu-deploy-verify"}
+	webUnits     = []string{self, "mgu-uplink", "mgu-app-fallback", "mgu-render", "mgu-render-hmi", "mgu-deploy-verify"}
 	webPollMs    = envMs("MGU_WEB_POLL_MS", 5000)
 	webRuleMs    = envMs("MGU_WEB_RULE_MS", 30000)
 	webRestartMs = envMs("MGU_WEB_RESTART_MS", 5000)
@@ -51,7 +51,7 @@ var (
 	phoneKinds   = []string{"wifi", "rndis", "ncm", "iphone"}
 )
 
-var webDefaults = map[string]string{"web_port": "8470", "web_iface": "wlan_bridge", "web_secret": "/run/mgu-updater/web-secret"}
+var webDefaults = map[string]string{"web_port": "8470", "web_iface": "wlan_bridge", "web_secret": ownRun("web-secret")}
 
 func webSetting(conf map[string]string, k string) string {
 	if v := conf[k]; v != "" {

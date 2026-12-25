@@ -72,7 +72,7 @@ func localConfFile(conf map[string]string) string {
 	if v := os.Getenv("MGU_UPDATER_CONF"); v != "" {
 		return v
 	}
-	return confOr(conf, "local_conf", "/var/opt/mgu-updater/updater.local.conf")
+	return confOr(conf, "local_conf", ownPath("updater.local.conf"))
 }
 
 // withLocal: base, then the local conf over it, but for store_app: the

@@ -159,8 +159,8 @@
    "version": "10.0.0",
    "artifact": {
     "name": "mgu-deploy@10.0.0.tgz",
-    "size": 230630,
-    "sha256": "095d5e0e2bddf014cde6e3e2c38103120add5e862d43f678c9014f64f4f3fdf6",
+    "size": 230635,
+    "sha256": "f7187943d7d8f36693dba5dca5b92e5ba976fb3393e28219f0ba5e9af1e8b679",
     "url": "mgu-deploy@10.0.0.tgz"
    },
    "texts": {
@@ -449,8 +449,8 @@
    "version": "1.0.0",
    "artifact": {
     "name": "mgu-render@1.0.0.tgz",
-    "size": 198908,
-    "sha256": "9262bbda643417d6525b95fdce09af8d26be67112f026d5d09a7a158459d9f52",
+    "size": 198912,
+    "sha256": "6a576bab43ae521d931d1b48fe8265627b54bf5ce524f6118f08b4a42eedec8d",
     "url": "mgu-render@1.0.0.tgz"
    },
    "requires": {
@@ -598,12 +598,12 @@
    "kind": "tool",
    "title": "Updater",
    "description": "Installs, updates and removes apps and head-unit tools from its sources",
-   "version": "10.0.0",
+   "version": "10.0.2",
    "artifact": {
-    "name": "mgu-updater@10.0.0.tgz",
-    "size": 4109102,
-    "sha256": "aba963c9c46c7b0e74f016f308bf97eb5a18d097876a4b22cca8c1b427721ee8",
-    "url": "mgu-updater@10.0.0.tgz"
+    "name": "mgu-updater@10.0.2.tgz",
+    "size": 4111946,
+    "sha256": "803bfccd8ea05526bfc584545f85af1b0ef98735630abdfdcb49349da08c951a",
+    "url": "mgu-updater@10.0.2.tgz"
    },
    "requires": {
     "mgu-deploy": "0.8.42",
@@ -748,8 +748,8 @@
    "version": "1.0.0",
    "artifact": {
     "name": "mgu-uplink@1.0.0.tgz",
-    "size": 3312550,
-    "sha256": "df0ecbf5ca495d6e0c4d9b70312bddea7fa1ef77ab242ba0c6dcb72feb911456",
+    "size": 3312553,
+    "sha256": "992a1201ad3df369556eb6740f759e8a622edb775378b18c1e38a2f30c6745e9",
     "url": "mgu-uplink@1.0.0.tgz"
    },
    "requires": {

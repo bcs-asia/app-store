@@ -131,7 +131,7 @@ func (r room) handoff(to func(int64) (string, error)) func(int64) (string, error
 	}
 }
 
-func (s *scratch) dir() string { return confOr(s.conf(), "scratch_dir", "/run/mgu-updater/scratch") }
+func (s *scratch) dir() string { return confOr(s.conf(), "scratch_dir", ownRun("scratch")) }
 
 func (s *scratch) max() int64 {
 	if n, err := strconv.ParseInt(s.conf()["scratch_max_bytes"], 10, 64); err == nil && n > 0 {

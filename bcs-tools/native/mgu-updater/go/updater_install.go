@@ -1311,6 +1311,9 @@ func (u *updater) install(item O) bool {
 	before := ""
 	// a fault is a failed install: its trial, download and room are put back below
 	err := safeCall("install "+id, func() error {
+		if keptOut(u.conf, id) {
+			return fmt.Errorf("%s is looked after by the updater beside this one", id)
+		}
 		req := obj(entry["requires"])
 		for _, dep := range sortedKeys(req) {
 			min := jsStr(req[dep])

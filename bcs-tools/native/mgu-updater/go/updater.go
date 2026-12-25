@@ -34,7 +34,6 @@ import (
 )
 
 const (
-	self                   = "mgu-updater"
 	selfSourceID           = "mgu-store"
 	guardStopped           = 3
 	handoverExit           = 75
@@ -45,6 +44,7 @@ const (
 	storeRebootSecretSince = "0.9.16"
 	refreshFreshMs         = 120000
 	bootSettledS           = 60
+	besideLaterS           = 90 // beside another updater: its own first round is over by then
 	helloWaitMs            = 1000
 	placedGraceMs          = 5 * 60 * 1000
 	rebootSpacingMs        = 10 * 60 * 1000
@@ -53,7 +53,7 @@ const (
 	uplinkWaitMs           = 12000
 )
 
-var storeTools = []string{"mgu-deploy", "app-privacy", "mgu-updater", "mgu-python", "mgu-render", "mgu-uplink"}
+var storeTools = []string{"mgu-deploy", "app-privacy", "mgu-updater", "mgu-python", "mgu-render", "mgu-uplink", "bcs-updater"}
 
 var replaced = map[string]string{appManager: "Replaced by Store", "ipheth-tether": "Replaced by mgu-uplink"}
 
@@ -565,7 +565,7 @@ func (u *updater) loadSources() {
 // what it installed is updated from there. Its kept listing goes: it lists
 // the old place's versions.
 func (u *updater) moveBuiltin() {
-	if u.conf["builtin_url"] == "" {
+	if u.conf["builtin_url"] == "" && !beside(u.conf) {
 		return
 	}
 	b := u.builtin()
@@ -1068,6 +1068,9 @@ func (u *updater) resolveNow() *resolvedMap {
 		}
 		for _, entry := range rt.components {
 			id := str(entry, "id")
+			if keptOut(u.conf, id) {
+				continue
+			}
 			taken[id] = true
 			if _, ok := groups[id]; !ok {
 				groupOrder = append(groupOrder, id)
@@ -1575,7 +1578,7 @@ func (u *updater) offersState(rows []O) []any {
 		}
 		for k, o := range rt.offers {
 			id := str(o, "id")
-			if taken[id] || u.installedOf(id, str(o, "kind"), false) != nil {
+			if taken[id] || keptOut(u.conf, id) || u.installedOf(id, str(o, "kind"), false) != nil {
 				continue
 			}
 			c := &offerC{o: o, def: def, compat: compat(o["mguHmi"], unitHmi), rank: offerRank(o, def, rt, unitHmi, i), at: []int{i, k}}

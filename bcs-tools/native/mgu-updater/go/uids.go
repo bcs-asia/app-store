@@ -240,12 +240,24 @@ func takenIDs(conf map[string]string, cfg *mainappCfg, withProcs bool) map[int]b
 	dropins := filepath.Join(confOr(conf, "tool_root", "/var/opt"), confOr(conf, "uplink_tool", "mgu-uplink"), "uids.d")
 	sep := regexp.MustCompile(`[\s,]+`)
 	for _, n := range listDir(dropins) {
-		if n == "mgu-updater" || strings.HasPrefix(n, ".") {
+		if n == self || strings.HasPrefix(n, ".") {
 			continue
 		}
 		for _, l := range fileLines(filepath.Join(dropins, n)) {
 			for _, w := range sep.Split(strings.Split(l, "#")[0], -1) {
 				add(w)
+			}
+		}
+	}
+	// the other updater's: its build and web uids are in no list but its own, and a
+	// uid both use would let one kill the other's processes (killAllAs)
+	for _, other := range []string{"mgu-updater", "bcs-updater"} {
+		if other == self {
+			continue
+		}
+		if o, err := readJSONObj(filepath.Join(confOr(conf, "tool_root", "/var/opt"), other, "state", "uids.json")); err == nil {
+			for _, n := range o { // whatever roles its version has (0.8.97: build2 and build3 too)
+				add(jsStr(n))
 			}
 		}
 	}
@@ -573,7 +585,7 @@ func (s *serviceUids) internet() {
 	uplink := filepath.Join(confOr(conf, "tool_root", "/var/opt"), confOr(conf, "uplink_tool", "mgu-uplink"))
 	if lexists(filepath.Join(uplink, "current")) {
 		_ = mkdirp(filepath.Join(uplink, "uids.d"), 0o755) // the write says why it fails
-		if err := writeIfChanged(filepath.Join(uplink, "uids.d", "mgu-updater"), text); err != nil {
+		if err := writeIfChanged(filepath.Join(uplink, "uids.d", self), text); err != nil {
 			s.log("uids: the uplink drop-in: " + err.Error())
 		}
 	}

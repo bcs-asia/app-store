@@ -10,15 +10,23 @@ GO      ?= go
 BUILD   ?= build
 VERSION ?= $(shell sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' component.json)
 LDFLAGS   = -s -w -X main.version=$(VERSION)
+# own: the same code as another tool (native/bcs-updater/build.sh): its id, version and output file
+SELF     ?= mgu-updater
+OUT      ?= $(abspath $(BUILD))/own/$(SELF)
+TAGS     ?=
 TOOLS     = $(abspath $(BUILD))/tools
 STATICCHECK = honnef.co/go/tools/cmd/staticcheck@v0.8.2
 ERRCHECK    = github.com/kisielk/errcheck@v1.30.0
 
-.PHONY: target test-target test clean
+.PHONY: target own test-target test clean
 
 target:
 	cd go && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 $(GO) build -trimpath -buildvcs=false \
 		-ldflags='$(LDFLAGS)' -o ../$(BUILD)/target/mgu-updaterd .
+
+own:
+	cd go && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 $(GO) build -trimpath -buildvcs=false -tags '$(TAGS)' \
+		-ldflags='$(LDFLAGS) -X main.self=$(SELF)' -o $(OUT) .
 
 test-target:
 	cd go && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 $(GO) build -trimpath -buildvcs=false -tags testhooks \

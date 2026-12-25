@@ -56,7 +56,7 @@ type deviceLogin struct {
 }
 
 func (d *deviceLogin) headers() map[string]string {
-	return map[string]string{"Accept": "application/json", "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "mgu-updater/" + d.version}
+	return map[string]string{"Accept": "application/json", "Content-Type": "application/x-www-form-urlencoded", "User-Agent": userAgent(d.version)}
 }
 
 // post: without the lock.
@@ -88,7 +88,7 @@ func (d *deviceLogin) account(token string) account {
 		return account{status: "unknown"}
 	}
 	b, err := d.net.request(req{url: u, name: "user.json", maxBytes: 1 << 20, keep: []string{"x-oauth-scopes"},
-		headers: map[string]string{"Accept": "application/vnd.github+json", "Authorization": "Bearer " + token, "User-Agent": "mgu-updater/" + d.version}})
+		headers: map[string]string{"Accept": "application/vnd.github+json", "Authorization": "Bearer " + token, "User-Agent": userAgent(d.version)}})
 	if err != nil {
 		if errStatus(err) == 401 {
 			return account{status: "rejected"}
