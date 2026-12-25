@@ -588,6 +588,7 @@ class Store extends OnlineApp {
         try {
             rm(path.join(base, 'install-id'));
             rm(path.join(base, 'install-id-new'));
+            rm(path.join(base, 'bcs-heard'));
             const dir = path.join(base, 'news');
             fs.readdirSync(dir).forEach((name) => rm(path.join(dir, name)));
             fs.rmdirSync(dir);
@@ -1006,7 +1007,30 @@ class Store extends OnlineApp {
             pick: this._pick && { repo: this._pick.repo, probe: this._pick.probe, tokenNote: !!this._pick.tokenNote },
             setupNote: this._setupNote || null, uplinkNote: this._uplinkNote, proxyNote: this._proxyNote, removeNote: this._removeNote, language: i18n.language(), look: this._look, lookNote: this._lookNote,
             news: this._newsModel(), checking: this._checking(), more: this._moreModel(), limit: this._limit, query: this._query, locked: this._lock.wanted(), activated: this._activated,
-            carCode: this._carCode(), storeGoes: this._storeGoes() };
+            carCode: this._knownCode(), storeGoes: this._storeGoes() };
+    }
+
+    /* BCS-stats has answered for the id in the feed's address: from here on it lists this car. Kept, so the code shows offline too. */
+    _hearBcs() {
+        if (!this._feedId || this._heardId() === this._feedId) {
+            return;
+        }
+        this._heard = this._feedId;
+        try {
+            const dir = this._dataDir || DATA_DIR;
+            makeDir(dir);
+            writeFileDurable(path.join(dir, 'bcs-heard'), this._feedId);
+        } catch (e) { logger.warn(`bcs-heard not kept: ${e.message}`); }
+    }
+
+    _heardId() {
+        return this._heard || readFile(path.join(this._dataDir || DATA_DIR, 'bcs-heard')).trim();
+    }
+
+    /* The code for the locked popup (3.5.8): only one BCS-stats knows, or Activate there would not find the car. '' until then. */
+    _knownCode() {
+        const code = this._carCode();
+        return code && this._heardId().slice(0, 8).toUpperCase() === code ? code : '';
     }
 
     /* The short code BCS finds this car by on BCS Store Live: the start of its install id, as the dashboard shows it. */
@@ -1912,6 +1936,7 @@ class Store extends OnlineApp {
         // later would be a trivial way to bypass a lock that is actually in effect
         if (feed.status === 'ok') {
             this._lock.applyFeed(rows);
+            this._hearBcs();
         }
         this._news.setFeed(rows.filter((c) => !this._lock.isMarker(c)).map((c) => ({ id: c.id, title: c.title, text: c.description, date: c.author, file: c.icon })));
         return Object.assign({}, st, { sources: st.sources.filter((src) => src !== feed), components: (st.components || []).filter((c) => !(c && c.source === feed.id)) });
@@ -2471,7 +2496,7 @@ class Store extends OnlineApp {
         }
         const st = this._st;
         const connected = this._connected && !!st;
-        this._set(C.status, 'Text', this._lock.wanted() ? `${LOCKED_TEXT} (${this._carCode()})`
+        this._set(C.status, 'Text', this._lock.wanted() ? (this._knownCode() ? `${LOCKED_TEXT} (${this._knownCode()})` : LOCKED_TEXT)
             : connected ? statusLine(st, true, !!readSecret()) : statusLine(null, false, !!readSecret()), 'Text');
         this._set(C.check, 'Text', connected && st.catalog.checking ? tr("Checking") : tr("Check for updates"), 'Text');
         // the first item that takes the focus: the start screen opens on it

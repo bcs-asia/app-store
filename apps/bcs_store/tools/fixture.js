@@ -176,6 +176,9 @@ function screens() {
             text: '', date: '2026-11-10', src: '', fresh: false } } }],
         // locked by BCS (src/bcs_lock.js): the popup over the page
         ['locked', { tab: 'store', stack: main, locked: true, carCode: '0B0E7C52', focus: 0 }],
+        // no car code before BCS has answered
+        ['locked-unseen', { tab: 'store', stack: main, locked: true, carCode: '', focus: 0 }],
+        ['locked-setup', { tab: 'store', stack: main, locked: true, carCode: '', secret: false, focus: 0 }],
         ['locked-offline', { tab: 'settings', stack: main, locked: true, carCode: '0B0E7C52', connected: false, st: null, look: 'red' }],
         ['locked-no-wifi', { tab: 'store', stack: main, locked: true, carCode: '0B0E7C52' },
             Object.assign({ online: false }, wifiSt(st, { link: 'idle', ssid: '', ip: '', signal: null }))],

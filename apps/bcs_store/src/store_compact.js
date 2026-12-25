@@ -199,9 +199,9 @@ function compact(W, H) {
         el('online', 'chips', sx + SW - 340, sy + 44, 300, 48, { items: [], align: 'right' }),      // the lock popup's
         text('text', sx + 176, sy + 100, SW - 216, 66, '', 26, 'label', DIM, { wrap: true }),
         button('also', sx + 176, sy + 176, SW - 216, 76, '', 'outline', 28, { vicon: 'trash', hidden: true }),
-        button('now', sx + 40, sy + SH - 126, BW, 90, '', 'primary', 31, { color: BLUE }),
-        button('later', sx + 60 + BW, sy + SH - 126, BW, 90, 'Cancel', 'outline', 31),
-        text('note', sx + 40, sy + SH - 30, SW - 80, 24, '', 21, 'label', DIM, { align: 'center' })
+        button('now', sx + 40, sy + SH - 138, BW, 90, '', 'primary', 31, { color: BLUE }),
+        button('later', sx + 60 + BW, sy + SH - 138, BW, 90, 'Cancel', 'outline', 31),
+        text('note', sx + 40, sy + SH - 40, SW - 80, 28, '', 21, 'label', DIM, { align: 'center' })
     ]);
 
     const QR_PW = 430;
