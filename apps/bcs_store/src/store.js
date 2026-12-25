@@ -88,7 +88,8 @@ const LOOP_MAX = Number(process.env.BCS_LOOP_MAX) || 10;      // the env is for 
 const LOOP_MS = 10000;
 // all a Store locked by BCS still does (src/bcs_lock.js): ask BCS again, and Wi-Fi, which the answer needs
 const LOCKED_ACTS = ['logo-tap', 'check-updates', 'back', 'key', 'restart', 'wifi-power', 'wifi-5ghz', 'wifi-scan', 'wifi-join', 'wifi-password', 'wifi-forget'];
-const lockedAct = (act) => LOCKED_ACTS.indexOf(act.do) >= 0 || (act.do === 'open' && lockedPage(act.page));
+// a locked Store still updates itself (3.5.10): a fix for the lock must reach it. Nothing else can be installed
+const lockedAct = (act) => LOCKED_ACTS.indexOf(act.do) >= 0 || (act.do === 'install' && act.id === WHICH.ID) || (act.do === 'open' && lockedPage(act.page));
 const CHECK_LOCK_MS = 8000;       // Check for updates stays greyed at least this long after a press (the updater may take a moment to say it is checking)
 const { spell } = require('./speller.js');
 const { Drawn, DEPTHS } = require('./store_drawn.js');
@@ -1008,7 +1009,7 @@ class Store extends OnlineApp {
             pick: this._pick && { repo: this._pick.repo, probe: this._pick.probe, tokenNote: !!this._pick.tokenNote },
             setupNote: this._setupNote || null, uplinkNote: this._uplinkNote, proxyNote: this._proxyNote, removeNote: this._removeNote, language: i18n.language(), look: this._look, lookNote: this._lookNote,
             news: this._newsModel(), checking: this._checking(), more: this._moreModel(), limit: this._limit, query: this._query, locked: this._lock.wanted(), activated: this._activated,
-            carCode: this._knownCode(), setup: this._setupStage(), storeGoes: this._storeGoes() };
+            carCode: this._knownCode(), setup: this._setupStage(), tapsLeft: this._lock.tapsLeft(), storeGoes: this._storeGoes() };
     }
 
     /* BCS-stats has answered for the id in the feed's address: from here on it lists this car. Kept, so the code shows offline too. */

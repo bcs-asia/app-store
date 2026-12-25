@@ -1112,17 +1112,22 @@ function lockedView(m) {
     // the Store can neither ask BCS nor change the Wi-Fi
     const setup = m.secret === false;
     const wifi = !setup && !!wifiOf(m);
+    const self = online ? comps(m).find((c) => c.id === WHICH.ID) : null;
+    const busy = m.st && m.st.busy;
+    const updating = !!(self && busy && busy.id === self.id);
+    const update = !!self && !!self.installed && (updating || (self.status === 'update' && rowAction(self, busy) === 'install'));
     return {
         online: { items: wifiChip(m) },
         icon: { vicon: 'lock', kind: 'service', colors: '#3a4352,#232a35', act: { do: 'logo-tap' } },
         title: { text: 'Store locked' },
         text: { text: m.carCode ? LOCKED_TEXT : setup ? (m.setup === 'working' ? UNSEEN_WORKING : UNSEEN_SETUP) : online ? UNSEEN_ASKING : UNSEEN_OFFLINE },
         // online: the restart (3.5.7), for what an activation in BCS-stats brings; the updater takes it only from a Store with its key
-        also: !setup && online && canRestart(m) ? button(tr("Restart head unit"), { do: 'restart' }, { vicon: 'refresh', style: 'outline' }) : wifi ? button(online ? 'Wi-Fi settings' : 'Connect to Wi-Fi', { do: 'open', page: { name: 'wifi' } }, { vicon: 'wifi', style: 'outline' }) : hidden,
+        also: update ? button(updating ? 'Updating BCS Store...' : `Update BCS Store to ${self.version}`, { do: 'install', id: self.id }, { vicon: 'download', style: 'outline', disabled: updating || !!busy })
+            : !setup && online && canRestart(m) ? button(tr("Restart head unit"), { do: 'restart' }, { vicon: 'refresh', style: 'outline' }) : wifi ? button(online ? 'Wi-Fi settings' : 'Connect to Wi-Fi', { do: 'open', page: { name: 'wifi' } }, { vicon: 'wifi', style: 'outline' }) : hidden,
         now: button(m.checking ? 'Checking...' : 'Check again', { do: 'check-updates' }, { vicon: 'refresh', style: 'primary', color: BLUE,
             disabled: !m.connected || !!m.checking }),
         later: button(m.carCode ? `Car code: ${m.carCode}` : '', null, { vicon: '', style: 'outline', hidden: !m.carCode }),
-        note: { text: !m.carCode ? '' : setup ? 'Restart the head unit to finish setup, then press Check again' : online ? '' : wifi ? 'No internet: connect to Wi-Fi, then press Check again'
+        note: { text: m.tapsLeft ? `${m.tapsLeft} more taps to open` : !m.carCode ? '' : setup ? 'Restart the head unit to finish setup, then press Check again' : online ? '' : wifi ? 'No internet: connect to Wi-Fi, then press Check again'
             : 'No internet: connect the car to Wi-Fi or a phone hotspot, then press Check again' },
         headerLogo: { act: { do: 'logo-tap' } }
     };

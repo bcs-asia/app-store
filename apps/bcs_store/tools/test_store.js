@@ -974,6 +974,27 @@ function run() {
                 app._lockStep({}); eq(app._activated, false, 'and not again');
                 app._dataDir = dWas; app._lockSaid = said; sent.splice(n); states.length = c0;
             }
+            {   // 3.5.10: a locked Store updates itself, and nothing else; the taps land on the words beside the picture too
+                const lm = app._drawnModel(), stWas = app._st, n = sent.length;
+                const row = comp({ id: 'bcs_store', title: 'BCS STORE', installed: '3.5.10', version: '3.5.11', status: 'update' }), other = comp({ id: 'bcs_nav', title: 'BCS NAV', installed: null, status: 'available' });
+                const st1 = Object.assign({}, ST, { online: true, rebooting: false, busy: null, components: [row, other] });
+                const at = (s, x) => Object.assign({}, lm, { connected: true, st: s, secret: false, locked: true, carCode: '', stack: [{ name: 'main' }] }, x);
+                const v = storeUi.view(at(st1)).values;
+                eq([v.also.text, v.also.act], ['Update BCS Store to 3.5.11', { do: 'install', id: 'bcs_store' }], 'no key, no code: the update is there');
+                eq(storeUi.view(at(Object.assign({}, st1, { busy: { id: 'bcs_store', phase: 'download' } }))).values.also.text, 'Updating BCS Store...');
+                eq(storeUi.view(at(Object.assign({}, st1, { components: [Object.assign({}, row, { status: 'installed' }), other] }))).values.also.hidden, true, 'none: no button');
+                app._st = st1;
+                app._act({ do: 'install', id: 'bcs_nav' }); eq(sent.length, n, 'no other app');
+                app._act({ do: 'install', id: 'bcs_store' }); eq(sent.slice(n).map(secretless), [{ op: 'install', id: 'bcs_store' }], 'the Store itself');
+                app._st = stWas; sent.length = n;
+                const { hit } = require(path.join(SRC, 'store_frame.js'));
+                [null, require(path.join(SRC, 'store_compact.js')).compact(1796, 632)].forEach((layout) => {
+                    const f = frame(at(st1), { textScale: 1, focus: 0, scroll: {}, layout }), icon = f.items[f.items.length - 1], by = (x, y) => { const i = hit(f.items, x, y); return i < 0 ? '' : f.items[i].act.do; };
+                    eq([by(icon.x + 90, icon.y + 90), by(icon.x + 500, icon.y + 40), by(60, 60)], ['logo-tap', 'logo-tap', 'logo-tap'], 'the lock, the title, the logo');
+                    f.items.filter((i) => i.act.do !== 'logo-tap').forEach((i) => eq(by(i.x + i.w / 2, i.y + 6), i.act.do, 'the buttons keep their own presses'));
+                });
+                eq([storeUi.view(at(st1, { tapsLeft: 6 })).values.note.text, app._lock.tapsLeft()], ['6 more taps to open', 0], 'counted down');
+            }
             // the backdoor: 9 taps do nothing, the 10th unlocks for good, and the feed can no longer re-lock it
             for (let i = 0; i < 9; i++) {
                 app._act({ do: 'logo-tap' });
