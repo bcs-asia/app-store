@@ -1102,7 +1102,8 @@ const lockedPage = (page) => !!page && (page.name === 'wifi' || (page.name === '
     (page.name === 'type' && page.wifi === true));      // the Wi-Fi page, and what it opens: Forget, a network's password
 const LOCKED_TEXT = 'This Store is not activated, please contact your installer or BCS Team for the unlock';
 // 3.5.8: no car code before BCS-stats has answered for it; what to do about that instead
-const UNSEEN_SETUP = 'No car code yet: BCS cannot see this car. Restart the head unit, the code shows after it';
+const UNSEEN_SETUP = 'No car code yet. Restart the head unit and leave the car on for 3 minutes, then the code shows here';
+const UNSEEN_WORKING = 'Setting up BCS. Leave the car on, your car code shows here in about 3 minutes';
 const UNSEEN_OFFLINE = 'No car code yet: BCS cannot see this car. Connect it to Wi-Fi or a phone hotspot';
 const UNSEEN_ASKING = 'Contacting BCS for your car code. If it does not show in a minute, press Check again';
 function lockedView(m) {
@@ -1115,7 +1116,7 @@ function lockedView(m) {
         online: { items: wifiChip(m) },
         icon: { vicon: 'lock', kind: 'service', colors: '#3a4352,#232a35', act: { do: 'logo-tap' } },
         title: { text: 'Store locked' },
-        text: { text: m.carCode ? LOCKED_TEXT : setup ? UNSEEN_SETUP : online ? UNSEEN_ASKING : UNSEEN_OFFLINE },
+        text: { text: m.carCode ? LOCKED_TEXT : setup ? (m.setup === 'working' ? UNSEEN_WORKING : UNSEEN_SETUP) : online ? UNSEEN_ASKING : UNSEEN_OFFLINE },
         // online: the restart (3.5.7), for what an activation in BCS-stats brings; the updater takes it only from a Store with its key
         also: !setup && online && canRestart(m) ? button(tr("Restart head unit"), { do: 'restart' }, { vicon: 'refresh', style: 'outline' }) : wifi ? button(online ? 'Wi-Fi settings' : 'Connect to Wi-Fi', { do: 'open', page: { name: 'wifi' } }, { vicon: 'wifi', style: 'outline' }) : hidden,
         now: button(m.checking ? 'Checking...' : 'Check again', { do: 'check-updates' }, { vicon: 'refresh', style: 'primary', color: BLUE,

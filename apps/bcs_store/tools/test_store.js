@@ -860,9 +860,18 @@ function run() {
                 lk.begin();
                 const nm = Object.assign(app._drawnModel(), { tab: 'store', stack: [] });
                 eq([nm.locked, nm.secret, nm.more, nm.carCode], [true, false, null, ''], 'new install without the key: locked, no code BCS does not know, no ring');
-                eq([storeUi.view(nm).screen, storeUi.view(nm).values.text.text, storeUi.view(nm).values.also.hidden], ['confirm', 'No car code yet: BCS cannot see this car. Restart the head unit, the code shows after it', true], 'it says to restart');
+                eq([storeUi.view(nm).screen, storeUi.view(nm).values.text.text, storeUi.view(nm).values.also.hidden], ['confirm', 'No car code yet. Restart the head unit and leave the car on for 3 minutes, then the code shows here', true], 'it says to restart');
                 app._ensureBcsSources(ST);
                 eq(sent.length, n0, 'nothing sent without the key');
+                {   // 3.5.9: before that restart, just after it, and when it brought nothing
+                    const boot = app._bootId, up = Number(fs.readFileSync('/proc/uptime', 'utf8').split(' ')[0]);
+                    app._bootId = 'one'; fs.writeFileSync(path.join(app._dataDir, 'setup-boot'), 'one');
+                    eq(app._setupStage(), 'restart', 'the same start: restart it');
+                    app._bootId = 'two';
+                    eq(app._setupStage(), up < 300 ? 'working' : 'restart', 'the next one: at work for its first minutes, then restart again');
+                    eq(/^Setting up BCS/.test(storeUi.view(Object.assign({}, nm, { setup: 'working' })).values.text.text), true, 'and says so');
+                    app._bootId = boot;
+                }
                 {   // 3.5.1: the same car, but the Store was there before 3.4.61 (it has an id): locked at the updater's first state
                     const held = app._dataDir;
                     app._dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bcs-old-')); lk._hold = false;     // as a car of its own

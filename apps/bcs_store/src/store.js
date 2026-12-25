@@ -207,6 +207,7 @@ const MORE_SHOW_MS = 2500;      // it keeps turning this long after the last sou
  * its access URL, into this app's data folder (owner this app's uid, 0400);
  * both are read again on every use. */
 const DATA_DIR = path.join(__dirname, '..', '..', 'data');
+const SETUP_S = 300;            // how long after a start BCS's updater may take to go in (bcs-tools switch.sh; _setupStage)
 const SECRET_FILE = path.join(DATA_DIR, 'updater-secret');
 const WEB_URL_FILE = path.join(DATA_DIR, 'web-url');
 const RECONNECT_MS = 2000;
@@ -1007,7 +1008,7 @@ class Store extends OnlineApp {
             pick: this._pick && { repo: this._pick.repo, probe: this._pick.probe, tokenNote: !!this._pick.tokenNote },
             setupNote: this._setupNote || null, uplinkNote: this._uplinkNote, proxyNote: this._proxyNote, removeNote: this._removeNote, language: i18n.language(), look: this._look, lookNote: this._lookNote,
             news: this._newsModel(), checking: this._checking(), more: this._moreModel(), limit: this._limit, query: this._query, locked: this._lock.wanted(), activated: this._activated,
-            carCode: this._knownCode(), storeGoes: this._storeGoes() };
+            carCode: this._knownCode(), setup: this._setupStage(), storeGoes: this._storeGoes() };
     }
 
     /* BCS-stats has answered for the id in the feed's address: from here on it lists this car. Kept, so the code shows offline too. */
@@ -1025,6 +1026,24 @@ class Store extends OnlineApp {
 
     _heardId() {
         return this._heard || readFile(path.join(this._dataDir || DATA_DIR, 'bcs-heard')).trim();
+    }
+
+    /* No key from the updater yet: BCS's own goes in at the next start of the head unit (bcs-tools). 'restart': that start has not been,
+     * or it brought nothing; 'working': it has, a moment ago. The start this was first seen in is kept, by the kernel's id for it. */
+    _setupStage() {
+        if (!this._connected || readSecret()) {
+            return '';
+        }
+        if (this._bootId === undefined) {
+            this._bootId = readFile('/proc/sys/kernel/random/boot_id').trim();
+        }
+        const f = path.join(this._dataDir || DATA_DIR, 'setup-boot');
+        const seen = readFile(f).trim();
+        if (!seen && this._bootId) {
+            try { makeDir(path.dirname(f)); writeFileDurable(f, this._bootId); } catch (e) { /* 'restart' again next time */ }
+        }
+        const up = Number(readFile('/proc/uptime').split(' ')[0]) || 0;
+        return seen && this._bootId && seen !== this._bootId && up < SETUP_S ? 'working' : 'restart';
     }
 
     /* The code for the locked popup (3.5.8): only one BCS-stats knows, or Activate there would not find the car. '' until then. */
@@ -2146,12 +2165,12 @@ class Store extends OnlineApp {
             return;
         }
         this._stForSources = st;
-        if (this._dropRetiredSources(st)) {
-            return;
-        }
-        // a new install waits for BCS's answer behind the lock popup: the feed goes in before the other sources
+        // a new install waits for BCS's answer behind the lock popup: the feed goes in before anything else
         if (this._lock.pending()) {
             try { if (this._ensureFeed(st)) { return; } } catch (e) { logger.warn(`BCS feed not set up: ${e.message}`); }
+        }
+        if (this._dropRetiredSources(st)) {
+            return;
         }
         const have = (repo) => st.sources.some((src) => String(src.label || src.repo || '').toLowerCase() === repo.toLowerCase());
         // the wanted list's own position decides core vs waits (not BCS_SOURCES' raw index): a head unit that skips an
