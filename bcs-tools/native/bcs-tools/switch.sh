@@ -11,6 +11,19 @@ STATE=$OPT/bcs-tools/state
 conf=$OPT/mgu-updater/current/updater.conf
 [ -f "$conf" ] || { echo "no updater here: nothing to do"; exit 0; }
 grep -q '^store_app = bcs_store$' "$conf" && exit 0
+# 1.0.2: beside the MGU Store its own updater stays. From 0.8.96 on that one gives BCS Store a key as well (package.json "mguStore"),
+# and the MGU Store's deploy tool and guard keep any other out. Not a try: once that Store is gone, the next start puts BCS's in.
+mgu_store() {
+    for f in "$OPT/public/oap/oap_12201/data/apps/robertn_store.json" "${BCS_LIB:-/usr/lib}"/oap-mainapp*/preinstalled_apps/robertn_store@*.tgz; do
+        [ -e "$f" ] && return 0
+    done
+    grep -q '"robertn_store": *{' "$OPT/mgu-deploy/state.json" 2>/dev/null
+}
+serves() {
+    sed -n 's/^ *"version": *"\([0-9.]*\)".*/\1/p' "$OPT/mgu-updater/current/component.json" 2>/dev/null | head -n 1 |
+        awk -F. '{ ok = $1 > 0 || $2 > 8 || ($2 == 8 && $3 >= 96) } END { exit !ok }'
+}
+if mgu_store && serves; then echo "the MGU Store is here and its updater serves BCS Store: left as it is"; exit 0; fi
 # one that went back to the version before is not tried for ever: three starts for each version of this package
 v=$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' "$HERE/component.json" | head -n 1)
 mkdir -p "$STATE" || exit 1

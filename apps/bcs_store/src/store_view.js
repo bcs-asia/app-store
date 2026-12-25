@@ -68,15 +68,36 @@ function hmiNames(list) {
 }
 
 /* The MGU Store's own updater gives its key to the MGU Store only from 0.8.89 on (it no longer reads store_app from
- * updater.local.conf): with it BCS Store is refused ("forbidden") to remove apps, change sources or restart. Such a
- * version is not offered; BCS's own updater, from any other source, is. Returns the state, the row as up to date. */
-const UPDATER = 'mgu-updater', KEYLESS_SINCE = [0, 8, 89];
-function keyless(version) {
+ * updater.local.conf): with it BCS Store is refused ("forbidden") to remove apps, change sources or restart. From 0.8.96
+ * on it gives the key to every app whose package.json says "mguStore": true, as BCS Store's does (3.5.11). A version in
+ * between is not offered; BCS's own updater, from any other source, is. Returns the state, the row as up to date. */
+const UPDATER = 'mgu-updater', KEYLESS_SINCE = [0, 8, 89], SERVES_SINCE = [0, 8, 96], OWN_SINCE = [10, 0, 0];
+function since(version, first) {
     const v = String(version || '').split('.').map(Number);
     for (let i = 0; i < 3; i++) {
-        if (v[i] !== KEYLESS_SINCE[i]) { return v[i] > KEYLESS_SINCE[i]; }
+        if (v[i] !== first[i]) { return v[i] > first[i]; }
     }
     return true;
+}
+function keyless(version) {
+    return since(version, KEYLESS_SINCE) && !since(version, SERVES_SINCE);
+}
+/* The updater on the car: 'own' (BCS's), 'serves' (the MGU Store's, which gives BCS Store a key too), '' (neither, or not known). */
+function updaterKind(st) {
+    const u = st && Array.isArray(st.components) ? st.components.find((c) => c && c.id === UPDATER && c.installed) : null;
+    return !u ? '' : since(u.installed, OWN_SINCE) ? 'own' : since(u.installed, SERVES_SINCE) ? 'serves' : '';
+}
+/* BCS's versions of the tools a car already has, from the catalog BCS's updater has built in: the ids still to be installed. Rows
+ * the updater offers no update for are left alone, and so is a tool the car does not have. */
+const OWN_TOOLS = ['app-privacy', 'mgu-python', 'mgu-render', 'mgu-uplink'];
+const OWN_CATALOG = 'https://github.com/bcs-asia/app-store/releases/download/tools/catalog.json';
+function ownToolsDue(st) {
+    if (updaterKind(st) !== 'own' || !Array.isArray(st.sources)) {
+        return [];
+    }
+    const src = st.sources.find((s) => s.builtin && s.status === 'ok' && s.label === OWN_CATALOG);
+    return !src ? [] : st.components.filter((c) => c && OWN_TOOLS.indexOf(c.id) >= 0 && c.source === src.id && c.installed &&
+        c.status === 'update' && !c.queued && !c.error && !c.pendingReboot).map((c) => ({ id: c.id, version: c.version }));
 }
 function holdUpdater(st) {
     if (!st || !Array.isArray(st.components) || !Array.isArray(st.sources)) {
@@ -123,6 +144,9 @@ function sourceAuthor(src) {
     }
     if (/^https:\/\//.test(label)) {
         return label.replace(/^https:\/\/([^/]+).*$/, '$1');
+    }
+    if (/^robertnisipeanu\//i.test(label)) {
+        return sourceLabel(src);
     }
     return label.indexOf('/') > 0 ? label.slice(0, label.indexOf('/')) : label;
 }
@@ -339,7 +363,11 @@ function statusLine(st, connected, secret) {
 
 const SOURCE_STATE = { checking: 'Checking', error: 'Error', 'auth-needed': 'Sign in', offline: 'Offline' };
 
+/* 3.5.11: the MGU Store's repositories by what they are here, not by their owner's name. */
 function sourceLabel(src) {
+    if (/^robertnisipeanu\//i.test(String(src.label || src.repo || ''))) {
+        return src.builtin || /\/mgu-store$/i.test(String(src.label || src.repo)) ? 'Built-in source' : 'Community source';
+    }
     return src.label || src.id;
 }
 
@@ -572,6 +600,6 @@ function sourcesMessage(m) {
     }
 }
 
-module.exports = { holdUpdater, setClusterTime, clock, setupable, proxyUrlError, localized, listed, startPending, sourceAuthor, sourceNames, withSources, removable, requiredAlone, undoable, hmiNames, notForUnit, parseSource, pickOptions, probeStatus, neededBy, removeRefusal, sourcesMessage, tokenMessage, PHASE, percent, rowState, rowAction, groupState, statusLine, sourceLabel, sourceState,
+module.exports = { holdUpdater, updaterKind, ownToolsDue, setClusterTime, clock, setupable, proxyUrlError, localized, listed, startPending, sourceAuthor, sourceNames, withSources, removable, requiredAlone, undoable, hmiNames, notForUnit, parseSource, pickOptions, probeStatus, neededBy, removeRefusal, sourcesMessage, tokenMessage, PHASE, percent, rowState, rowAction, groupState, statusLine, sourceLabel, sourceState,
     sourcesState, sourceActions, sourceChannel, sourceAccount, tokenLabel, tokenState, tokenSources, accountsState, loginStatus, loginCode,
     phoneState, phoneAddress };

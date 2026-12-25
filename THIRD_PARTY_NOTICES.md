@@ -1,6 +1,8 @@
 # Third-party notices
 
-mgu-store is licensed under GPL-3.0-or-later (`LICENSE`). These parts come from others and keep
+BCS Store is licensed under GPL-3.0-or-later (`LICENSE`). It is based on
+[MGU Store](https://github.com/robertnisipeanu/mgu-store) by Robert Nisipeanu, GPL-3.0-or-later; his copyright and licence
+notices stay with it. These parts come from others and keep
 their own licences. The Store and mgu-uplink packages carry these texts in
 their `LICENSES.txt`; mgu-render ships `LICENSE.mgu-renderd`; mgu-python ships
 the `LICENSES.txt` its build writes.

@@ -12,6 +12,10 @@ GPL-3.0-or-later; the licence, his notices and the source stay with every versio
 - **BCS Tools 1.0.0** (`native/bcs-tools`): BCS Store requires it, so a Store update brings it to every car. At the next
   start it puts BCS's updater and deploy tool in, also over the MGU Store's updater 0.8.89, which refuses BCS Store and
   would refuse BCS's updater from another source. A version that does not work goes back by itself; three tries at most.
+- **Beside the MGU Store** (BCS Tools 1.0.2, BCS Store 3.5.11): its deploy tool from 0.8.51 and its tool `mgu-store-guard` keep every
+  other Store's updater and deploy tool out while the MGU Store is installed. BCS respects that: its updater from 0.8.96 gives
+  BCS Store a key too (`"mguStore": true` in its `package.json`), so BCS Tools leaves it. BCS's updater goes in at the first
+  start without the MGU Store, or over an older updater. After that BCS Store installs BCS's versions of the other tools the car has.
 - His later versions do not reach a car any more. To take one in: merge his change here, raise the version, test.
 
 Build: Actions -> Test build -> app `tools`. A test car takes the stick. Approved: the files of the release `bcs-tools`

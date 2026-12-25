@@ -95,9 +95,9 @@ const cases = [
     [groupState([row({ blocked: 'doom is already installed from o/r' })], null), ''],
     [statusLine(st({ components: [row({ blocked: 'doom is already installed from o/r' })] }), true, true), 'Up to date, checked 14:02'],
     // a row's source: its author; the whole owner/repo where another row has the same title and author from another source
-    [JSON.stringify([{ id: 'mgu-store', label: 'robertnisipeanu/mgu-store' }, { id: 'i7', label: 'cauliflowermossgrape/idrive7-apps' },
+    [JSON.stringify([{ id: 'mgu-store', label: 'acme/mgu-store' }, { id: 'i7', label: 'cauliflowermossgrape/idrive7-apps' },
         { id: 'x', type: 'https', label: 'https://apps.example.org/index.json' }, { id: 'usb:S/b', type: 'usb', usb: true, label: 'STICK' },
-        { id: 'y' }].map(sourceAuthor)), '["robertnisipeanu","cauliflowermossgrape","apps.example.org","STICK","y"]'],
+        { id: 'y' }].map(sourceAuthor)), '["acme","cauliflowermossgrape","apps.example.org","STICK","y"]'],
     [JSON.stringify(withSources([row({ source: 'a' }), row({ source: 'b' }), row({ id: 'x', title: 'X', source: 'a' }), row({ id: 'n', title: 'N' })],
         [{ id: 'a', label: 'o/apps' }, { id: 'b', type: 'usb', usb: true, label: 'S' }]).map((r) => r.title)), '["DOOM (o)","DOOM (S)","X (o)","N"]'],
     [JSON.stringify(withSources([row({ source: 'a' }), row({ source: 'b' }), row({ source: 'c' }), row({ id: 'x', title: 'X', source: 'a' })],
@@ -105,10 +105,10 @@ const cases = [
         '["DOOM (one/apps)","DOOM (one/more-apps)","DOOM (two)","X (one)"]'],
     (() => {
         const rows = [row({ source: 'a' }), row({ source: 'b' }), row({ id: 'q', title: 'Quake', source: 'b' })];
-        const sources = [{ id: 'a', label: 'robertnisipeanu/mgu-store' }, { id: 'b', label: 'robertnisipeanu/idrive-apps' }];
+        const sources = [{ id: 'a', label: 'acme/mgu-store' }, { id: 'b', label: 'acme/idrive-apps' }];
         // the same author's two DOOMs on one screen: owner/repo; on a screen with one of them: the author
         return [JSON.stringify([rows.map(sourceNames(rows, sources)), sourceNames(rows.slice(1), sources)(rows[1])]),
-            JSON.stringify([['robertnisipeanu/mgu-store', 'robertnisipeanu/idrive-apps', 'robertnisipeanu'], 'robertnisipeanu'])];
+            JSON.stringify([['acme/mgu-store', 'acme/idrive-apps', 'acme'], 'acme'])];
     })(),
     // two sticks' DOOM keep their sticks' labels; a row of no known source has none
     [sourceNames([row({ source: 's1' }), row({ source: 's2' })], [{ id: 's1', usb: true, label: 'S' }, { id: 's2', usb: true, label: 'S' }])(row({ source: 's1' })), 'S'],
@@ -244,8 +244,8 @@ const cases = [
     [tokenState(tok({ usedBy: [] })), 'Unused'],
     [tokenState(tok({ usedBy: undefined })), 'Unused'],
     [tokenState(tok({ rejected: true })), 'Rejected'],
-    [tokenSources(tok({}), [src({ id: 'mgu-store', label: 'robertnisipeanu/mgu-store' }), src({})]),
-        'robertnisipeanu/mgu-store, someone/idrive7-apps'],
+    [tokenSources(tok({}), [src({ id: 'mgu-store', label: 'acme/mgu-store' }), src({})]),
+        'acme/mgu-store, someone/idrive7-apps'],
     [tokenSources(tok({ usedBy: ['gone'] }), [src({})]), 'gone'],
     [tokenSources(tok({ usedBy: [] }), [src({})]), ''],
     [accountsState([]), 'None'],
@@ -395,8 +395,8 @@ console.log(`store_view: ${cases.length + clockCases.length} cases pass`);
         src({ id: 'bcs', type: 'https', label: 'https://github.com/bcs-asia/developers/releases/download/bcs-tools/catalog.json' })],
     components: [row({}), row({ id: 'mgu-updater', kind: 'tool', title: 'Updater', installed: '0.8.88', version, source })] }, o));
     const shown = (s) => { const c = holdUpdater(s).components[1]; return `${c.status} ${c.version} ${rowAction(c, null)}`; };
-    ['0.8.89', '0.8.90', '0.9.0', '1.0.0'].forEach((v) => assert.strictEqual(shown(up(v, 'mgu-store')), 'installed 0.8.88 null', v));
-    assert.strictEqual(shown(up('0.8.88', 'mgu-store')).split(' ')[0], 'update');
+    ['0.8.89', '0.8.90', '0.8.95'].forEach((v) => assert.strictEqual(shown(up(v, 'mgu-store')), 'installed 0.8.88 null', v));
+    ['0.8.88', '0.8.96', '0.8.97', '0.9.0'].forEach((v) => assert.strictEqual(shown(up(v, 'mgu-store')).split(' ')[0], 'update', `${v} serves BCS Store`));
     assert.strictEqual(shown(up('1.0.0', 'bcs')), 'update 1.0.0 install');
     const raw = up('0.8.89', 'mgu-store');
     assert.strictEqual(holdUpdater(raw).components[0], raw.components[0]);
@@ -404,4 +404,28 @@ console.log(`store_view: ${cases.length + clockCases.length} cases pass`);
     assert.strictEqual(holdUpdater(null), null);
     const none = up('0.8.89', 'mgu-store', { sources: undefined });
     assert.strictEqual(holdUpdater(none), none);
+}
+
+// 3.5.11: which updater is on the car, and BCS's tools that are still to come
+{
+    const { updaterKind, ownToolsDue } = require('../src/store_view.js');
+    const label = 'https://github.com/bcs-asia/app-store/releases/download/tools/catalog.json';
+    const tool = (id, o) => row(Object.assign({ id, kind: 'tool', title: id, installed: '0.8.5', version: '1.0.0', status: 'update', source: 'mgu-store' }, o));
+    const car = (upd, tools, s) => st({ sources: [src(Object.assign({ id: 'mgu-store', type: 'https', label, builtin: true, status: 'ok' }, s))],
+        components: [tool('mgu-updater', { installed: upd, version: upd, status: 'installed' })].concat(tools || []) });
+    [['0.8.88', ''], ['0.8.95', ''], ['0.8.96', 'serves'], ['0.9.1', 'serves'], ['10.0.0', 'own'], ['10.1.0', 'own'], [null, '']]
+        .forEach(([v, k]) => assert.strictEqual(updaterKind(car(v)), k, `${v}`));
+    assert.strictEqual(updaterKind(null), '');
+    const ids = (s) => ownToolsDue(s).map((t) => `${t.id} ${t.version}`).join();
+    assert.strictEqual(ids(car('10.0.0', [tool('mgu-render'), tool('doom'), tool('mgu-uplink', { installed: null, status: 'available' }), tool('mgu-python', { status: 'newer' })])), 'mgu-render 1.0.0');
+    assert.strictEqual(ids(car('0.8.97', [tool('mgu-render')])), '', 'not from the MGU Store\'s updater');
+    assert.strictEqual(ids(car('10.0.0', [tool('mgu-render')], { label: 'robertnisipeanu/mgu-store' })), '', 'only from BCS\'s catalog');
+    ['queued', 'error', 'pendingReboot'].forEach((k) => assert.strictEqual(ids(car('10.0.0', [tool('mgu-render', { [k]: true })])), '', k));
+}
+
+// 3.5.11: no other Store's owner by name on the screens
+{
+    const { sourceLabel, sourceAuthor } = require('../src/store_view.js');
+    assert.deepStrictEqual([{ id: 'mgu-store', label: 'robertnisipeanu/mgu-store', builtin: true }, { id: 'x', label: 'robertnisipeanu/idrive-apps' }, { id: 'y', label: 'someone/apps' }]
+        .map((s) => `${sourceLabel(s)}|${sourceAuthor(s)}`), ['Built-in source|Built-in source', 'Community source|Community source', 'someone/apps|someone']);
 }
