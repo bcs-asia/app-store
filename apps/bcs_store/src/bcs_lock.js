@@ -20,6 +20,11 @@
  * the MGU Store never came before a restart: its updater gives BCS Store no key, so the feed could not be added. An install
  * that was there before is never marked, so an update locks nobody; a car with BCS's activation token (known) is not held.
  *
+ * And a second (3.5.1), hold(): a Store that was already there but that the updater gives no key, and that BCS has never answered,
+ * is held the same way. It was installed from the GitHub source over the MGU Store before 3.4.61, so it was never marked, and
+ * without the key the feed cannot be added: it stayed open for good, with no BCS apps. A car BCS has answered even once
+ * (lock-state is there) is never held, so a customer whose key is lost for a while stays open.
+ *
  * The backdoor: tapping the BCS logo TAPS_NEEDED times, each within TAP_WINDOW_MS of the last, lifts the lock on this
  * one install without internet, to get a technician unstuck. With opts.version (BCS Store, 3.4.59) it works once for
  * each version of the app: the marker holds the version it was used in, so an update ends the exemption (a car BCS
@@ -49,6 +54,14 @@ class Lock {
      * for BCS's first answer. A marker that cannot be written leaves it open. */
     begin() {
         if (this.known && !this._read('install-id') && !this._read('lock-state') && !this._read('lock-override')) {
+            this._write('lock-pending', '1');
+        }
+    }
+
+    /* The updater runs but this Store has no key (store.js _lockStep): waits for BCS's first answer, unless there was one already.
+     * The marker stays once the key is there, until that answer comes. */
+    hold() {
+        if (this.known && !this.known() && !this.pending() && !this._read('lock-state')) {
             this._write('lock-pending', '1');
         }
     }

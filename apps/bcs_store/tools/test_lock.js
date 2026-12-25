@@ -150,4 +150,29 @@ function tmpDir() {
     eq(l.wanted(), false, 'other apps (no opts.known): open until told, as before');
 })();
 
+// --- 3.5.1: hold(), a Store without the updater's key that was there before 3.4.61 and that BCS never answered ---
+(() => {
+    const make = (dir, known) => new Lock({ dir, version: () => '3.5.1', known: () => !!known });
+    let dir = tmpDir();
+    fs.writeFileSync(path.join(dir, 'install-id'), 'x');
+    let l = make(dir); l.begin();
+    eq(l.wanted(), false, 'begin() alone leaves an older install open');
+    l.hold();
+    eq(l.wanted(), true, 'no key and never an answer: locked');
+    l = make(dir); l.begin();
+    eq(l.wanted(), true, 'still after the restart that brings the key, until BCS answers');
+    l.applyFeed([]);
+    eq(l.wanted(), false, 'BCS answers not locked: open');
+    l.hold();
+    eq(l.wanted(), false, 'answered once: a key lost later locks nobody');
+    dir = tmpDir(); l = make(dir, true); l.hold();
+    eq([l.pending(), l.wanted()], [false, false], 'a car with an activation token is not held');
+    dir = tmpDir(); l = make(dir); l.applyFeed([{ id: LOCK_COMPONENT_ID }]); l.hold();
+    eq([l.pending(), l.wanted()], [false, true], 'locked by BCS: stays its lock');
+    dir = tmpDir(); fs.writeFileSync(path.join(dir, 'lock-override'), '3.5.1'); l = make(dir); l.hold();
+    eq(l.wanted(), false, 'ten taps in this version still open it');
+    dir = tmpDir(); l = new Lock({ dir }); l.hold();
+    eq(l.wanted(), false, 'other apps (no opts.known): never held');
+})();
+
 console.log(`lock: ${checks} checks pass`);

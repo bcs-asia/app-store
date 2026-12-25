@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.5.1
+
+- Fixed: a Store installed from the GitHub source over the MGU Store by a version before 3.4.61 stayed open after an update, with
+  no BCS apps. It now shows the lock popup with the car code, until BCS has answered. A car BCS has answered before stays as it is.
+- Fixed: Apps said "You have every BCS app" when BCS's apps could not be listed. It says to restart the head unit instead.
+
 ## 3.5.0
 
 - New design, on every page and in every theme: a slim menu with the page names, large headings, calm cards, bigger buttons.

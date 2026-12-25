@@ -454,7 +454,9 @@ function storeView(m, kind) {
         online: { items: wifiChip(m) },
         grid: { items: list.map((c) => { const t = tile(m, c, busy); const k = how.get(c); if (k === 'description') { t.tag = `${tr("Description")} · ${t.tag}`; } else if (k === 'source') { t.tag = sourceLabel((sources(m) || []).find((x) => x.id === c.source) || {}); } return t; }),
             more, moreAct: more ? { do: 'load-more', kind } : null, loading: more && !!(m.more && m.more.loading), spin: m.more ? m.more.spin | 0 : 0,
-            empty: !m.connected ? (tool ? '' : headLine(m).text) : terms.length || tool || community ? tr("Nothing here") : 'You have every BCS app. Find them under Installed.' }
+            empty: !m.connected ? (tool ? '' : headLine(m).text) : terms.length || tool || community ? tr("Nothing here")
+                // without the updater's key BCS's apps cannot be listed: not "you have them all", but what to do
+                : m.secret === false ? tr("Restart the head unit to finish setup") : 'You have every BCS app. Find them under Installed.' }
     }, restarts(m));
     if (!tool) {
         // Search types the words (the speller / drawn keyboard); with a search on, its button shows the words and clears them

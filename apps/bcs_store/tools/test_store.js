@@ -244,6 +244,9 @@ const eq = (got, want, msg) => { checks += 1; assert.deepStrictEqual(got, want, 
 function run() {
     return app._setupRhmi().then(() => app._setupController()).then(() => {
         app._setVisible(true);
+        // a customer's car, which BCS has answered: without the key it is not locked (3.5.1, bcs_lock.js hold())
+        fs.mkdirSync(DATA, { recursive: true });
+        fs.writeFileSync(path.join(DATA, 'lock-state'), '0');
         // no updater yet, and it has not run since this Store was installed: no secret
         app._client.emit('down');
         return tick();
@@ -841,6 +844,26 @@ function run() {
                 eq([storeUi.view(nm).screen, storeUi.view(nm).values.note.text, storeUi.view(nm).values.also.hidden], ['confirm', 'Restart the head unit to finish setup, then press Check again', true], 'it says to restart');
                 app._ensureBcsSources(ST);
                 eq(sent.length, n0, 'nothing sent without the key');
+                {   // 3.5.1: the same car, but the Store was there before 3.4.61 (it has an id): locked at the updater's first state
+                    const held = app._dataDir;
+                    app._dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bcs-old-'));
+                    fs.writeFileSync(path.join(app._dataDir, 'install-id'), 'x');
+                    lk.begin();
+                    eq(lk.wanted(), false, 'an older install without the key: open until the updater is heard');
+                    app._lockStep(ST);
+                    eq(app._drawnModel().locked, true, 'then locked');
+                    app._dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bcs-cust-'));
+                    fs.writeFileSync(path.join(app._dataDir, 'lock-state'), '0');
+                    app._lockStep(ST);
+                    eq(app._drawnModel().locked, false, 'a customer BCS has answered: the lost key does not lock it');
+                    app._dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bcs-key-'));
+                    fs.writeFileSync(path.join(app._dataDir, 'install-id'), 'x');
+                    fs.writeFileSync(sf, st0);
+                    app._lockStep(ST);
+                    eq(app._drawnModel().locked, false, 'an older install with the key: not touched');
+                    fs.unlinkSync(sf);
+                    app._dataDir = held;
+                }
                 fs.writeFileSync(sf, st0);
                 app._ensureBcsSources(ST);
                 eq([sent.length - n0, sent[sent.length - 1].op, /feed\.json\?id=/.test(sent[sent.length - 1].url)], [1, 'source-add', true], 'with the key: BCS is asked first, before the other sources');
