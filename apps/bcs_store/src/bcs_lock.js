@@ -36,7 +36,7 @@ const { writeFileDurable, makeDir } = require('./bcs_fs.js');
 const LOCK_COMPONENT_ID = 'bcs-remote-lock';   // present in the feed's components: this install should lock; absent: should not
 const ACTIVE_COMPONENT_ID = 'bcs-activated';    // present: BCS has activated this car (the Worker sends it to 3.5.2 and later)
 const TAPS_NEEDED = 10;
-const TAP_WINDOW_MS = 2000;      // each tap must follow the last within this long, or the count starts over
+const TAP_WINDOW_MS = 4000;      // each tap must follow the last within this long, or the count starts over
 
 class Lock {
     constructor(opts) {
@@ -137,6 +137,9 @@ class Lock {
         }
         return this._read('lock-state') === '1';
     }
+
+    /* How many taps are still to come, once a few were made (3.5.10: the popup counts them down); 0 before that and after a pause. */
+    tapsLeft() { return this._taps >= 3 && Date.now() - this._tapAt <= TAP_WINDOW_MS ? TAPS_NEEDED - this._taps : 0; }
 
     /* One logo tap. Returns true exactly once per version (see _mark): the tap that completes the sequence for
      * the first time, which is also the moment it writes lock-override and spends the backdoor for good. Every

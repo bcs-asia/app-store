@@ -82,6 +82,9 @@ function ordered(st, page) {
 function itemsOf(st, page) {
     const items = [];
     const regions = [];
+    // the lock popup's taps (3.5.10): the picture and the words beside it, and room around the logo, 29 px high on iDrive 7
+    const roomy = (it, c) => (!it.act || it.act.do !== 'logo-tap' ? it : c.name === 'icon'
+        ? Object.assign(it, { x: it.x - 36, y: it.y - 32, w: it.w + 560, h: it.h + 58 }) : Object.assign(it, { x: it.x - 12, y: it.y - 12, w: it.w + 24, h: it.h + 44 }));
     ordered(st, page).forEach((c) => {
         const o = c.opts || {};
         const b = { x: c.x, y: c.y, w: c.w, h: c.h };
@@ -163,7 +166,7 @@ function itemsOf(st, page) {
             items.push({ x: b.x, y: b.y, w: b.w, h: b.h, r: 22, label: o.title || c.name, act: o.act });
         } else if ((c.gpu === 'image' || c.gpu === 'appIcon') && o.act) {
             // the lock screen's BCS logo and lock picture (store_ui.js lockedView): the backdoor's taps (bcs_lock.js)
-            items.push({ x: b.x, y: b.y, w: b.w, h: b.h, r: 0, label: 'BCS', act: o.act });
+            items.push(roomy({ x: b.x, y: b.y, w: b.w, h: b.h, r: 0, label: 'BCS', act: o.act }, c));
         }
     });
     return { items: items.filter((it) => it.act), regions };
