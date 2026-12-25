@@ -828,20 +828,39 @@ function run() {
             // the real view(): the locked screen hides search/nav and shows the contact message, with the BCS
             // logo wired to the backdoor (store_frame.js turns it into a touchable item over the real screen)
             const lockedM = { locked: true, look: 'day', tab: 'store', stack: [], connected: false, st: null, news: { unseen: 0 } };
-            const locked = storeUi.view(lockedM);
+            const locked = storeUi.view(Object.assign({}, lockedM, { carCode: 'ABCD1234' }));
             eq(locked.screen, 'confirm', 'locked: a popup');
             eq(locked.values.text.text, 'This Store is not activated, please contact your installer or BCS Team for the unlock', 'locked: its message');
-            eq(/^[0-9A-F]{8}$/.test(app._drawnModel().carCode), true, 'the car code is the start of the install id');
+            {   // 3.5.8: the car code only once BCS-stats has answered for it: a code it does not know cannot be activated there
+                const dir0 = app._dataDir, was = [app._feed, app._feedId, app._heard, app._stats._id, app._stats._settled], base = require(path.join(SRC, 'bcs_config.js')).FEED_URL;
+                app._dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bcs-heard-')); app._heard = ''; app._feedId = '';
+                app._stats._id = ''; app._stats._settled = false;
+                const code = app._carCode(), id = app._stats.id();
+                const st = (status, x) => ({ sources: [{ id: 'fd', type: 'https', status, label: `${base}?id=${x || id}&v=3.5.8&hmi=ID7` }], components: [{ id: 'bcs-remote-lock', source: 'fd' }] });
+                eq([/^[0-9A-F]{8}$/.test(code), app._drawnModel().carCode], [true, ''], 'not heard: no code');
+                ['checking', 'error', 'unknown'].forEach((s) => { app._shownFeed(st(s)); eq(app._drawnModel().carCode, '', `${s}: no answer, no code`); });
+                app._shownFeed(st('ok'));
+                eq(app._drawnModel().carCode, code, 'BCS answered: its code');
+                app._heard = ''; app._shownFeed({ sources: [], components: [] });
+                eq(app._drawnModel().carCode, code, 'kept over a restart, without internet');
+                fs.unlinkSync(path.join(app._dataDir, 'bcs-heard'));
+                eq(app._drawnModel().carCode, '', 'another id: not until BCS knows that one');
+                const say = (o) => { const v = storeUi.view(Object.assign({}, lockedM, o)).values; return [/No car code yet|Contacting BCS/.test(v.text.text), v.later.hidden, v.note.text]; };
+                eq(say({ connected: true, secret: false, st: null }), [true, true, ''], 'no key: restart');
+                eq(/Restart the head unit/.test(storeUi.view(Object.assign({}, lockedM, { connected: true, secret: false })).values.text.text), true);
+                eq(/Wi-Fi/.test(storeUi.view(lockedM).values.text.text), true, 'offline: connect it');
+                app._dataDir = dir0; [app._feed, app._feedId, app._heard, app._stats._id, app._stats._settled] = was;
+            }
             {   // 3.4.61: a new install on the MGU Store's updater (no key): locked with its code, told to restart, no endless ring
                 const lk = app._lock, dir0 = app._dataDir, tried = app._bcsSourceAttempted, asked = app._stForSources;
                 app._dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bcs-new-'));
-                app._bcsSourceAttempted = {};
+                app._bcsSourceAttempted = {}; app._heard = '';
                 const sf = path.join(DATA, 'updater-secret'), st0 = fs.readFileSync(sf, 'utf8'), n0 = sent.length;
                 fs.unlinkSync(sf);
                 lk.begin();
                 const nm = Object.assign(app._drawnModel(), { tab: 'store', stack: [] });
-                eq([nm.locked, nm.secret, nm.more, /^[0-9A-F]{8}$/.test(nm.carCode)], [true, false, null, true], 'new install without the key: locked, with a car code, no ring');
-                eq([storeUi.view(nm).screen, storeUi.view(nm).values.note.text, storeUi.view(nm).values.also.hidden], ['confirm', 'Restart the head unit to finish setup, then press Check again', true], 'it says to restart');
+                eq([nm.locked, nm.secret, nm.more, nm.carCode], [true, false, null, ''], 'new install without the key: locked, no code BCS does not know, no ring');
+                eq([storeUi.view(nm).screen, storeUi.view(nm).values.text.text, storeUi.view(nm).values.also.hidden], ['confirm', 'No car code yet: BCS cannot see this car. Restart the head unit, the code shows after it', true], 'it says to restart');
                 app._ensureBcsSources(ST);
                 eq(sent.length, n0, 'nothing sent without the key');
                 {   // 3.5.1: the same car, but the Store was there before 3.4.61 (it has an id): locked at the updater's first state
