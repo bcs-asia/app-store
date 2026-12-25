@@ -18,6 +18,12 @@ mkdir -p "$STATE" || exit 1
 [ "$was" = "$v" ] || n=0
 [ "$n" -lt 3 ] || { echo "BCS's updater did not stay after 3 tries: left as it is"; exit 0; }
 echo "$v $((n + 1))" > "$STATE/tries"
-sleep "${BCS_WAIT:-60}"
+# 1.0.1: 5 s, not 60: until this is done the Store cannot reach BCS, and the customer waits in front of it. A deploy tool still busy
+# with its own work of the start refuses: asked once more, as part of the same try
+sleep "${BCS_WAIT:-5}"
 echo "BCS's deploy tool and updater go in (try $((n + 1)))"
-exec /bin/sh "$OPT/mgu-deploy/mgu-deploy.sh" install --skip-older --artifact "$HERE/mgu-deploy.tgz" --artifact "$HERE/mgu-updater.tgz" --keep-safe-mode --yes
+put() { /bin/sh "$OPT/mgu-deploy/mgu-deploy.sh" install --skip-older --artifact "$HERE/mgu-deploy.tgz" --artifact "$HERE/mgu-updater.tgz" --keep-safe-mode --yes; }
+put && exit 0
+echo "not in yet: once more"
+sleep "${BCS_AGAIN:-45}"
+put

@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "components": [
+    {
+      "id": "bcs_store",
+      "kind": "app",
+      "title": "Store",
+      "description": "BCS Automotive Solutions: apps and head-unit tools for the BMW MGU, from BCS and community sources",
+      "version": "3.5.9",
+      "artifact": {
+        "name": "bcs_store@3.5.9.tgz",
+        "size": 4882932,
+        "sha256": "6a07d1afe718d6ec62117c4471dc3b63feb81c4eb85875e976804e7fa210b2e7",
+        "url": "https://github.com/bcs-asia/app-store/releases/download/v3.5.9/bcs_store@3.5.9.tgz"
+      },
+      "build": "unit",
+      "requires": {
+        "bcs-tools": "1.0.1",
+        "mgu-deploy": "0.8.12",
+        "mgu-updater": "0.8.28",
+        "mgu-render": "0.3.1"
+      },
+      "uninstallable": false,
+      "mguHmi": [
+        "ID7",
+        "ID8"
+      ],
+      "icon": "bcs_store.png",
+      "iconSha256": "fde27bf6c3ccc15aaa779fa3726ab981bd50b781a9cc0f0d00cf2f5fabca611a"
+    },
+    {
+      "id": "bcs-tools",
+      "kind": "tool",
+      "title": "BCS Tools",
+      "description": "Puts BCS's own updater on the head unit, so that BCS Store can remove apps, change sources and restart the head unit",
+      "version": "1.0.1",
+      "requires": {
+        "mgu-deploy": "0.8.42"
+      },
+      "mguHmi": [
+        "ID7",
+        "ID8"
+      ],
+      "artifact": {
+        "name": "bcs-tools@1.0.1.tgz",
+        "size": 4339447,
+        "sha256": "bcbff878627e82082f64674f16f7f6473f8867054cd366f44382b20faeb2f61e",
+        "url": "https://github.com/bcs-asia/app-store/releases/download/v3.5.9/bcs-tools@1.0.1.tgz"
+      }
+    }
+  ]
+}
