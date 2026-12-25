@@ -79,6 +79,7 @@ ok(cards.every((c) => c.btnAct.do === 'install' && c.btnAct.id === c.id && c.kin
 eq([f.values.viewAll.act, f.values.viewInstalled.act, f.values.viewAll.style, f.values.viewInstalled.style], [{ do: 'view', view: 'all' }, { do: 'view', view: 'community' }, 'seg', 'segOn'], 'the open half is lit');
 f = screen('store');
 eq([f.values.grid.items, f.values.grid.empty], [[], 'You have every BCS app. Find them under Installed.'], 'BCS\'s half: its one app is installed');
+eq(screen('store', { secret: false }).values.grid.empty, 'Restart the head unit to finish setup', 'without the updater\'s key: not "you have every app"');
 // Installed: every app on the car, or every tool; what waits comes first
 f = screen('owned');
 eq(f.labels.slice(0, 7), NAV);

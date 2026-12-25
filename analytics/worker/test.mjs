@@ -328,3 +328,42 @@ test('an existing customer is never locked by the 3.4.59 update', async () => {
     // but a genuinely new GitHub install that BCS never had is locked
     assert.equal(await feed('0b0e7c52-cccc-4f1d-9d38-000000000009', 'WBA7E31090KA99999'), false, 'a new GitHub-source install is locked');
 });
+
+// The whole way of a Store installed from the GitHub source, with the Store's own lock (apps/bcs_store/src/bcs_lock.js): held without a
+// key, still locked by BCS's first answer, and opened by its car code and VIN. The updater between them is not part of this.
+test('a GitHub install: locked, activated by car code and VIN, opens and stays open', async () => {
+    const { createRequire } = await import('node:module');
+    const { mkdtempSync, writeFileSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const { Lock } = createRequire(import.meta.url)('../../apps/bcs_store/src/bcs_lock.js');
+    const env = { DB: d1(), DASH_TOKEN: 's3cret', GET_RAW: async () => new Response('nope', { status: 404 }) };
+    const auth = { authorization: 'Bearer s3cret' };
+    const post = async (p, b) => { const r = await call(env, 'POST', p, b || {}, auth); return [r.status, await r.json()]; };
+    const VIN = 'WBA00000000000001';
+    const dir = mkdtempSync(join(tmpdir(), 'bcs-e2e-'));
+    writeFileSync(join(dir, 'install-id'), ID);         // it was there before 3.4.61
+    const make = (v) => new Lock({ dir, version: () => v, known: () => false });
+    const ask = async (l, v, id = ID) => l.applyFeed((await (await call(env, 'GET', `/v1/feed.json?id=${id}&v=${v}&hmi=ID7`)).json()).components);
+    await post('/api/protect-existing');
+
+    let l = make('3.5.1'); l.begin(); l.hold();
+    assert.equal(l.wanted(), true, 'locked before the restart');
+    const code = ID.slice(0, 8).toUpperCase();
+    assert.equal((await post('/api/activate', { id: code, vin: VIN }))[0], 404, 'not known to BCS before its first check-in');
+    l = make('3.5.1'); l.begin();
+    assert.equal(l.wanted(), true, 'locked after the restart, before the answer');
+    await ask(l, '3.5.1');
+    assert.equal(l.wanted(), true, 'BCS answers: not activated');
+    assert.deepEqual(await post('/api/activate', { id: code, vin: VIN }), [200, { ok: true }], 'car code and VIN');
+    assert.equal(l.wanted(), true, 'until it asks again');
+    await ask(l, '3.5.1');
+    assert.equal(l.wanted(), false, 'Check again: open');
+    l = make('3.5.2'); l.begin(); l.hold();
+    assert.equal(l.wanted(), false, 'open after the next update');
+    await ask(l, '3.5.2');
+    assert.equal(l.wanted(), false, 'and stays open');
+    await post('/api/deactivate', { id: code });
+    await ask(l, '3.5.2');
+    assert.equal(l.wanted(), true, 'taken back: locked');
+});

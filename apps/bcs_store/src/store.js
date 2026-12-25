@@ -1017,6 +1017,9 @@ class Store extends OnlineApp {
     /* When the remote lock comes on: what was being typed is dropped, and the updater's web page for phones is closed,
      * which would otherwise still install and remove. */
     _lockStep(st) {
+        if (this._connected && !readSecret()) {
+            this._lock.hold();      // installed from the GitHub source, never set up by BCS (src/bcs_lock.js)
+        }
         const locked = this._lock.wanted();
         if (locked && st.web && st.web.enabled && !this._lockWebOff && readSecret()) {
             this._lockWebOff = this._privileged({ op: 'web', enable: false });
