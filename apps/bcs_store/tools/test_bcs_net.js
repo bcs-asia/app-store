@@ -126,6 +126,22 @@ const srv = http.createServer((req, res) => {
         eq([/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/.test(s1), new Stats({ dir: path.join(blocked, 'z'), url: `${base}/v1`, seed: () => 'abc' }).id()], [true, s1], 'an id that cannot be saved comes from something stable instead: the same one every time');
     }
 
+    {
+        // 3.5.4: an id this Store made itself gives way to the one in the feed address BCS already knows, once; a known one never changes
+        const KNOWN = 'abcdef01-0000-4000-8000-000000000000', OTHER = '12345678-0000-4000-8000-000000000000';
+        const dir = path.join(tmp, 's8'); fs.mkdirSync(dir);        // (the folder is there: the updater's secret is in it)
+        const make = () => new Stats({ dir, url: '' });
+        const first = make().id();
+        eq(make().id(), first, 'saved, in a folder that is there');
+        let s = make(); s.id(); s.settle(KNOWN);
+        eq([s.id(), make().id()], [KNOWN, KNOWN], 'the car keeps the id BCS knows');
+        s = make(); s.id(); s.settle(OTHER);
+        eq([s.id(), make().id()], [KNOWN, KNOWN], 'and never changes it again');
+        const d2 = path.join(tmp, 's9'), one = new Stats({ dir: d2, url: '' }), id = one.id(); one.settle('');
+        const two = new Stats({ dir: d2, url: '' }); two.id(); two.settle(OTHER);
+        eq(two.id(), id, 'a new car: its own id, settled at the first state');
+    }
+
     srv.close();
     console.log(`bcs_net: ${checks} checks pass`);
 })().catch((e) => { console.error(e); process.exit(1); });

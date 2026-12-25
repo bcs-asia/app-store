@@ -77,7 +77,7 @@ const takeover = require('./bcs_takeover.js');
 const activation = require('./bcs_activation.js');
 const vinReader = require('./bcs_vin.js');
 const customBg = require('./bcs_custom_bg.js');
-const { writeFileDurable } = require('./bcs_fs.js');
+const { writeFileDurable, makeDir } = require('./bcs_fs.js');
 const { LookStore } = require('./bcs_look_store.js');
 const { STATS_URL, FEED_URL, FEED_ENABLED } = require('./bcs_config.js');
 const FEED_ON = !!FEED_ENABLED || process.env.BCS_FEED_TEST === '1';
@@ -87,7 +87,7 @@ const LOOP_OPS = ['source-add', 'source-remove', 'check', 'token-add', 'token-re
 const LOOP_MAX = Number(process.env.BCS_LOOP_MAX) || 10;      // the env is for the tests only
 const LOOP_MS = 10000;
 // all a Store locked by BCS still does (src/bcs_lock.js): ask BCS again, and Wi-Fi, which the answer needs
-const LOCKED_ACTS = ['logo-tap', 'check-updates', 'back', 'key', 'wifi-power', 'wifi-5ghz', 'wifi-scan', 'wifi-join', 'wifi-password', 'wifi-forget'];
+const LOCKED_ACTS = ['logo-tap', 'check-updates', 'back', 'key', 'restart', 'wifi-power', 'wifi-5ghz', 'wifi-scan', 'wifi-join', 'wifi-password', 'wifi-forget'];
 const lockedAct = (act) => LOCKED_ACTS.indexOf(act.do) >= 0 || (act.do === 'open' && lockedPage(act.page));
 const CHECK_LOCK_MS = 8000;       // Check for updates stays greyed at least this long after a press (the updater may take a moment to say it is checking)
 const { spell } = require('./speller.js');
@@ -382,8 +382,9 @@ class Store extends OnlineApp {
         // tapped - store_ui.js's headerLogo act, case 'logo-tap' below). Fails open: false until the feed has
         // actually said otherwise (see bcs_lock.js's own header for why).
         this._lock = new Lock({ dir: () => this._dataDir || DATA_DIR, version: () => this._version(),
-            known: () => !this._feedOn || !!this._tokenVin() });    // a new install waits for BCS's answer
+            held: () => !readSecret(), known: () => !this._feedOn || !!this._tokenVin() });    // a new install waits for BCS's answer
         this._lockSaid = null;          // whether the lock was on at the last look (_lockStep)
+        this._activated = false;        // BCS has just opened this Store: the sheet that offers the restart (store_ui.js activatedView)
         // A replaceable backdrop photo for Apps/Tools/USB (src/bcs_custom_bg.js): read once at launch, and again
         // whenever the look changes, so an override file dropped at <data>/background/<key>.(png|jpg|webp) shows up
         // without a new release - no cost to ordinary frames, which only ever read the in-memory result (screenOf()).
@@ -586,6 +587,7 @@ class Store extends OnlineApp {
         const rm = (file) => { try { fs.unlinkSync(file); n += 1; } catch (e) { /* not there */ } };
         try {
             rm(path.join(base, 'install-id'));
+            rm(path.join(base, 'install-id-new'));
             const dir = path.join(base, 'news');
             fs.readdirSync(dir).forEach((name) => rm(path.join(dir, name)));
             fs.rmdirSync(dir);
@@ -1003,14 +1005,18 @@ class Store extends OnlineApp {
             webText: web && web.enabled ? readFile(WEB_URL_FILE) : '', accountsNote: this._accountsNote,
             pick: this._pick && { repo: this._pick.repo, probe: this._pick.probe, tokenNote: !!this._pick.tokenNote },
             setupNote: this._setupNote || null, uplinkNote: this._uplinkNote, proxyNote: this._proxyNote, removeNote: this._removeNote, language: i18n.language(), look: this._look, lookNote: this._lookNote,
-            news: this._newsModel(), checking: this._checking(), more: this._moreModel(), limit: this._limit, query: this._query, locked: this._lock.wanted(),
-            carCode: this._carCode() };
+            news: this._newsModel(), checking: this._checking(), more: this._moreModel(), limit: this._limit, query: this._query, locked: this._lock.wanted(), activated: this._activated,
+            carCode: this._carCode(), storeGoes: this._storeGoes() };
     }
 
     /* The short code BCS finds this car by on BCS Store Live: the start of its install id, as the dashboard shows it. */
     _carCode() {
         let id = '';
         try { id = this._stats.id() || ''; } catch (e) { id = ''; }
+        // BCS STORE DEV reads BCS STORE's feed (_ensureFeed): BCS knows this car by that one's id
+        if (WHICH.DEV && this._feedId) {
+            id = this._feedId;
+        }
         return /^[0-9a-f]{8}-/.test(id) ? id.slice(0, 8).toUpperCase() : '';
     }
 
@@ -1018,15 +1024,18 @@ class Store extends OnlineApp {
      * which would otherwise still install and remove. */
     _lockStep(st) {
         if (this._connected && !readSecret()) {
-            this._lock.hold();      // installed from the GitHub source, never set up by BCS (src/bcs_lock.js)
+            this._lock.hold();      // installed from the GitHub source, not set up by BCS (src/bcs_lock.js)
         }
         const locked = this._lock.wanted();
         if (locked && st.web && st.web.enabled && !this._lockWebOff && readSecret()) {
             this._lockWebOff = this._privileged({ op: 'web', enable: false });
         }
+        const told = this._lockTold || this._lock.told();
+        this._lockTold = locked && this._lock.told();
         if (locked === this._lockSaid) {
             return;
         }
+        this._activated = this._lockSaid === true && !locked && told && !this._lock.overridden();
         this._lockSaid = locked;
         logger.info(`BCS remote lock ${locked ? 'on' : 'off'}`);
         this._lockWebOff = this._lockWebOff && locked;
@@ -1124,9 +1133,11 @@ class Store extends OnlineApp {
             break;
         }
         case 'remove': this._removeId = act.id; this._remove(act.tools); break;
+        case 'store-keep': this._storeGo(false); break;
         case 'undo': this._undoId = act.id; this._undo(); break;
         case 'setup': this._setup(act.id); break;
-        case 'restart': this._restart(); break;
+        case 'restart': this._activated = false; this._restart(); break;
+        case 'activated-later': this._activated = false; this._render(); break;
         case 'safe-mode-off': this._privileged({ op: 'safe-mode-off' }); break;
         case 'source-remove': this._sourceId = act.id; this._removeSource(); break;
         case 'account-remove': this._tokenId = act.id; this._removeAccount(); break;
@@ -1327,7 +1338,7 @@ class Store extends OnlineApp {
         this._feedOn = false;
         logger.error(`loop breaker: ${why}; feed off, Store closing`);
         try {
-            fs.mkdirSync(this._dataDir || DATA_DIR, { recursive: true });
+            makeDir(this._dataDir || DATA_DIR);
             fs.writeFileSync(this._trippedFile(), this._version());
         } catch (e) { /* the flag is a nicety; the Store still closes */ }
         this._handleShutdown('loop breaker');
@@ -1440,11 +1451,38 @@ class Store extends OnlineApp {
     _remove(tools) {
         this._closePage('remove', isConfirm('remove'));
         const row = this._component(this._removeId);
+        if (WHICH.DEV && row && row.id === 'bcs_store' && removable(row, this._st.busy)) {
+            this._storeGo(true);
+            return;
+        }
         if (row && row.id !== APP_ID && removable(row, this._st.busy)) {
             const along = Array.isArray(tools) && tools.length ? { tools } : {};
             logger.info(`uninstall ${row.id}${along.tools ? ` with ${tools.join(', ')}` : ''}`);
             this._privileged(Object.assign({ op: 'uninstall', id: row.id }, along));
         }
+    }
+
+    /* BCS STORE DEV removes BCS STORE. The updater never removes the car's Store, so it is asked for with a file in this app's data
+     * folder: the test car's tool bcs-store-dev-key (tools/store-dev-key) sees it at the next start and has the deploy tool do it. */
+    _storeGoFile() { return path.join(this._dataDir || DATA_DIR, 'remove-bcs-store'); }
+
+    _storeGoes() { return WHICH.DEV && fs.existsSync(this._storeGoFile()); }
+
+    _storeGo(on) {
+        if (!WHICH.DEV) {
+            return;
+        }
+        try {
+            if (on) {
+                writeFileDurable(this._storeGoFile(), '1');
+            } else if (this._storeGoes()) {
+                fs.unlinkSync(this._storeGoFile());
+            }
+            logger.info(`BCS STORE ${on ? 'goes at the next start' : 'stays'}`);
+        } catch (e) {
+            logger.warn(`removal of BCS STORE not ${on ? 'noted' : 'taken back'}: ${e.message}`);
+        }
+        this._render();
     }
 
     /* Set up: the tool's install step, which a firmware update left for it (the updater's setup). */
@@ -1827,7 +1865,7 @@ class Store extends OnlineApp {
             }
         } catch (e) { /* none yet */ }
         try {
-            fs.mkdirSync(this._dataDir || DATA_DIR, { recursive: true });
+            makeDir(this._dataDir || DATA_DIR);
             writeFileDurable(this._swapFile(), url);
             return fs.readFileSync(this._swapFile(), 'utf8').trim() === url;
         } catch (e) { return false; }
@@ -1860,11 +1898,15 @@ class Store extends OnlineApp {
         const feed = st.sources.find((src) => this._isFeed(src));
         if (!feed) {
             this._feed = null;
+            this._feedId = '';
+            this._settleId();
             this._news.setFeed([]);
             return st;
         }
         const rows = (st.components || []).filter((c) => c && c.source === feed.id);
         this._feed = { id: feed.id, status: feed.status, error: feed.error || '' };
+        this._feedId = (/[?&]id=([0-9a-f-]{36})(&|$)/.exec(String(feed.label || '')) || [])[1] || '';
+        this._settleId();
         // the remote lock (src/bcs_lock.js): only a real, successful read of the feed ever changes what is cached -
         // never a feed that is still checking, errored, or simply not there yet, or losing the internet connection
         // later would be a trivial way to bypass a lock that is actually in effect
@@ -1873,6 +1915,13 @@ class Store extends OnlineApp {
         }
         this._news.setFeed(rows.filter((c) => !this._lock.isMarker(c)).map((c) => ({ id: c.id, title: c.title, text: c.description, date: c.author, file: c.icon })));
         return Object.assign({}, st, { sources: st.sources.filter((src) => src !== feed), components: (st.components || []).filter((c) => !(c && c.source === feed.id)) });
+    }
+
+    /* This install's id is the one BCS already knows it by (src/bcs_stats.js settle), before any address is made from it. */
+    _settleId() {
+        if (this._feedOn && this._stats) {
+            try { this._stats.settle(this._feedId); } catch (e) { logger.warn(`install id not settled: ${e.message}`); }
+        }
     }
 
     /* Feed off: every BCS feed source an earlier version left in the updater is removed, all at once, each only once. */
@@ -1917,8 +1966,10 @@ class Store extends OnlineApp {
         const fits = (src) => src.label === url || (url.indexOf('&vin=') < 0 && String(src.label).replace(/&vin=[A-Z0-9]{17}$/, '') === url);
         const have = st.sources.filter((src) => this._isFeed(src));
         // BCS STORE DEV reads the feed of the BCS STORE beside it and never changes it: two Stores with an address each would
-        // replace each other's for ever. Only a car without BCS STORE gets one from here.
-        if (WHICH.DEV && (have.length || (st.components || []).some((c) => c && c.id === 'bcs_store' && c.installed))) {
+        // replace each other's for ever. Only a car without BCS STORE gets one from here, and (3.5.5) has the one that is left kept up:
+        // with the chassis number and this version. "Without" is the updater's own word, a row that is not installed; no row is not known
+        const other = (st.components || []).filter((c) => c && c.id === 'bcs_store');
+        if (WHICH.DEV && (other.some((c) => c.installed) || (have.length && !other.length))) {
             return false;
         }
         const keep = have.find(fits) || have[0];

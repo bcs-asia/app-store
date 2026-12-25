@@ -25,6 +25,7 @@
  *   POST /api/deactivate  Authorization: Bearer <DASH_TOKEN>  { id }          3.4.59: takes it back, and locks the car
  *   POST /api/lock-unregistered  Authorization: Bearer <DASH_TOKEN>           3.4.59: locks every car that is not activated
  *   POST /api/auto-lock   Authorization: Bearer <DASH_TOKEN>  { on }          3.4.59: new installs start locked unless activated
+ *   POST /api/need-vin    Authorization: Bearer <DASH_TOKEN>  { on }          3.5.2: every car without a registered chassis number is locked
  *   POST /api/protect-existing  Authorization: Bearer <DASH_TOKEN>        3.4.59: mark every current car safe before locking
  *   GET  /           the dashboard (asks for the token)
  * The address is shortened before it is kept (IPv4 a.b.c.0, IPv6 its first three groups); location is Cloudflare's
@@ -43,9 +44,17 @@ const ID_PREFIX = /^[0-9a-f]{8}$/;
 // 3.4.33: the remote lock, as a component on the feed catalog - must match apps/bcs_store/src/bcs_lock.js's own
 // LOCK_COMPONENT_ID exactly, since that is all the Store looks for to decide it has been remotely locked.
 const LOCK_ID = 'bcs-remote-lock';
+// 3.5.2: this car is activated (src/bcs_lock.js ACTIVE_COMPONENT_ID). Only to Stores that know it: an older one would show it in News
+const ACTIVE_ID = 'bcs-activated';
+const knowsActive = (v) => { const m = /^(\d+)\.(\d+)\.(\d+)/.exec(String(v || '')); return !!m && (m[1] * 1e6 + m[2] * 1e3 + Number(m[3])) >= 3005002; };
 
 // 3.4.59: an install's lock counts only while it is not activated (registrations.active)
-const LOCKED = 'CASE WHEN COALESCE(r.active, 0) = 1 THEN 0 ELSE i.locked END';
+// 3.5.2: with the setting need_vin on, a car counts as activated only with its chassis number: every other car is locked, those protected
+// without one too, whatever installs.locked says. The number is the one typed here, else the one an activated car sent.
+const NEED_VIN = "EXISTS (SELECT 1 FROM settings WHERE k = 'need_vin' AND v = '1')";
+const REGISTERED = "(COALESCE(r.active, 0) = 1 AND COALESCE(NULLIF(r.vin, ''), a.vin, '') != '')";
+const ACTIVE = `CASE WHEN ${NEED_VIN} THEN ${REGISTERED} ELSE COALESCE(r.active, 0) END`;
+const LOCKED = `CASE WHEN ${NEED_VIN} THEN NOT ${REGISTERED} WHEN COALESCE(r.active, 0) = 1 THEN 0 ELSE i.locked END`;
 const JOINED = 'installs i LEFT JOIN activations a ON a.install_id = i.id LEFT JOIN registrations r ON r.install_id = i.id';
 
 const json = (obj, status) => new Response(JSON.stringify(obj), { status: status || 200,
@@ -78,7 +87,7 @@ const csvCell = (v) => { let t = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.
 const iso = (t) => new Date(t * 1000).toISOString().replace('T', ' ').slice(0, 19);
 export async function exportCsv(db) {
     const { results } = await db.prepare(`SELECT i.id, i.first_seen, i.last_seen, i.ver, i.hmi, i.country, i.region, i.city, i.ip, i.pings,
-        ${LOCKED} AS locked, COALESCE(r.active, 0) AS activated, COALESCE(NULLIF(r.vin, ''), a.vin) AS vin
+        ${LOCKED} AS locked, ${ACTIVE} AS activated, COALESCE(NULLIF(r.vin, ''), a.vin) AS vin
         FROM ${JOINED} ORDER BY i.first_seen ASC`).all();
     const lines = [['install_id', 'first_seen_utc', 'last_seen_utc', 'store_version', 'idrive', 'country', 'region', 'city', 'address', 'check_ins', 'activated', 'locked', 'chassis_vin'].join(',')];
     (results || []).forEach((r) => lines.push([r.id, iso(r.first_seen), iso(r.last_seen), r.ver, r.hmi, r.country, r.region, r.city, r.ip, r.pings, r.activated ? 'yes' : 'no', r.locked ? 'yes' : 'no', r.vin || ''].map(csvCell).join(',')));
@@ -156,6 +165,7 @@ async function protectExisting(env, now) {
     return (n && n.n) || 0;
 }
 
+const needVin = async (db) => ((await db.prepare("SELECT v FROM settings WHERE k = 'need_vin'").first()) || {}).v === '1';
 const autoLock = async (db) => ((await db.prepare("SELECT v FROM settings WHERE k = 'auto_lock'").first()) || {}).v !== '0';
 
 /* The announcements (announcements/news.json on GitHub) as the components of a catalog the updater reads (README.md of the updater:
@@ -163,7 +173,7 @@ const autoLock = async (db) => ((await db.prepare("SELECT v FROM settings WHERE 
  * (a PNG of up to 128 KiB, announcements/<id>.png). 3.4.33: when `locked` is true (this install's own row says so),
  * the remote-lock marker (LOCK_ID) goes in first - a component shaped just like any other so the updater accepts it
  * without complaint, but src/bcs_lock.js on the Store only ever looks at its id. */
-export function feedCatalog(news, origin, locked) {
+export function feedCatalog(news, origin, locked, active) {
     const list = news && Array.isArray(news.items) ? news.items : [];
     const seen = new Set();
     const components = [];
@@ -171,6 +181,10 @@ export function feedCatalog(news, origin, locked) {
         components.push({ id: LOCK_ID, kind: 'app', title: 'BCS Store locked', description: 'This Store is not activated, please contact your installer or BCS Team for the unlock',
             version: '1.0.0', author: '1970-01-01', optional: true, mguHmi: ['ID7', 'ID8'],
             artifact: { name: `${LOCK_ID}@1.0.0.tgz`, size: 1, sha256: NO_SHA, url: `${origin}/v1/none.tgz` } });
+    }
+    if (active) {
+        components.push({ id: ACTIVE_ID, kind: 'app', title: 'BCS Store activated', description: 'Activated by BCS', version: '1.0.0', author: '1970-01-01', optional: true,
+            mguHmi: ['ID7', 'ID8'], artifact: { name: `${ACTIVE_ID}@1.0.0.tgz`, size: 1, sha256: NO_SHA, url: `${origin}/v1/none.tgz` } });
     }
     for (const x of list) {
         const id = `bcsnews-${String((x && x.id) || '').toLowerCase().replace(/[^a-z0-9_-]+/g, '-')}`.slice(0, 64).replace(/-+$/, '');
@@ -190,11 +204,12 @@ export async function stats(db, now) {
     const all = async (sql, ...a) => (await db.prepare(sql).bind(...a).all()).results || [];
     const t = await one('SELECT COUNT(*) AS installed, SUM(last_seen >= ?) AS online, SUM(last_seen >= ?) AS d1, SUM(last_seen >= ?) AS d7 FROM installs',
         now - ONLINE_S, now - 86400, now - 7 * 86400);
-    const l = await one(`SELECT SUM(${LOCKED}) AS locked, SUM(COALESCE(r.active, 0)) AS activated FROM ${JOINED}`);
+    const l = await one(`SELECT SUM(${LOCKED}) AS locked, SUM(${ACTIVE}) AS activated, SUM(NOT ${REGISTERED}) AS noVin FROM ${JOINED}`);
     return {
         now, onlineWindow: ONLINE_S,
         installed: t.installed || 0, online: t.online || 0, active24h: t.d1 || 0, active7d: t.d7 || 0, locked: l.locked || 0,
         activated: l.activated || 0, notActivated: (t.installed || 0) - (l.activated || 0), autoLock: await autoLock(db), fleetProtected: (await protectedAt(db)) > 0,
+        needVin: await needVin(db), noVin: l.noVin || 0,       // noVin: the cars that setting locks
         byCountry: await all("SELECT country AS k, COUNT(*) AS n, SUM(last_seen >= ?) AS online FROM installs GROUP BY country ORDER BY n DESC, k LIMIT 30", now - ONLINE_S),
         byVersion: await all('SELECT ver AS k, COUNT(*) AS n FROM installs GROUP BY ver ORDER BY n DESC, k LIMIT 20'),
         byHmi: await all('SELECT hmi AS k, COUNT(*) AS n FROM installs GROUP BY hmi ORDER BY n DESC, k'),
@@ -204,7 +219,7 @@ export async function stats(db, now) {
         // joined in here too, same as the CSV export.
         recent: await all(`SELECT substr(i.id, 1, 8) AS id, i.first_seen AS firstSeen, i.last_seen AS lastSeen, i.ver, i.hmi,
             i.country, i.region, i.city, i.ip, i.pings, ${LOCKED} AS locked,
-            COALESCE(r.active, 0) AS activated, COALESCE(r.how, '') AS how, COALESCE(NULLIF(r.vin, ''), a.vin) AS vin, a.vin AS carVin
+            ${ACTIVE} AS activated, COALESCE(r.how, '') AS how, COALESCE(NULLIF(r.vin, ''), a.vin) AS vin, a.vin AS carVin
             FROM ${JOINED} ORDER BY i.last_seen DESC LIMIT 100`)
     };
 }
@@ -260,7 +275,7 @@ export default {
             return json(row ? { found: true, id: row.install_id.slice(0, 8), activatedAt: iso(row.activated_at) } : { found: false });
         }
         // 3.4.59: activating a car by its car code and VIN, and the lock for the cars that are not activated
-        if (request.method === 'POST' && ['/api/activate', '/api/deactivate', '/api/lock-unregistered', '/api/auto-lock', '/api/protect-existing'].includes(url.pathname)) {
+        if (request.method === 'POST' && ['/api/activate', '/api/deactivate', '/api/lock-unregistered', '/api/auto-lock', '/api/need-vin', '/api/protect-existing'].includes(url.pathname)) {
             const auth = request.headers.get('authorization') || '';
             if (!env.DASH_TOKEN || !same(auth, `Bearer ${env.DASH_TOKEN}`)) { return json({ error: 'unauthorized' }, 401); }
             if (url.pathname === '/api/protect-existing') {
@@ -275,6 +290,11 @@ export default {
                 return json({ ok: true, changed: (r.meta && r.meta.changes) || 0 });
             }
             const b = await body(request);
+            if (url.pathname === '/api/need-vin') {
+                if (!b || typeof b.on !== 'boolean') { return json({ error: 'bad request' }, 400); }
+                await env.DB.prepare("INSERT INTO settings (k, v) VALUES ('need_vin', ?1) ON CONFLICT(k) DO UPDATE SET v = ?1").bind(b.on ? '1' : '0').run();
+                return json({ ok: true, on: b.on });
+            }
             if (url.pathname === '/api/auto-lock') {
                 if (!b || typeof b.on !== 'boolean') { return json({ error: 'bad request' }, 400); }
                 await env.DB.prepare("INSERT INTO settings (k, v) VALUES ('auto_lock', ?1) ON CONFLICT(k) DO UPDATE SET v = ?1").bind(b.on ? '1' : '0').run();
@@ -313,6 +333,7 @@ export default {
         if (request.method === 'GET' && url.pathname === '/v1/feed.json') {
             const id = url.searchParams.get('id') || '';
             let locked = false;
+            let active = false;
             if (UUID.test(id)) {
                 let fresh = false;
                 try { fresh = !(await env.DB.prepare('SELECT 1 FROM installs WHERE id = ?').bind(id).first()); } catch (e) { fresh = false; }
@@ -329,8 +350,9 @@ export default {
                     if (fresh && !ok && await autoLock(env.DB) && await protectedAt(env.DB)) {
                         await env.DB.prepare('UPDATE installs SET locked = 1 WHERE id = ?').bind(id).run();
                     }
-                    const row = await env.DB.prepare('SELECT locked FROM installs WHERE id = ?').bind(id).first();
-                    locked = !!(row && row.locked) && !ok;
+                    const row = await env.DB.prepare(`SELECT ${LOCKED} AS locked, ${ACTIVE} AS active FROM ${JOINED} WHERE i.id = ?`).bind(id).first();
+                    locked = !!(row && row.locked);
+                    active = !!(row && row.active) && knowsActive(url.searchParams.get('v'));
                 } catch (e) { locked = false; }
             }
             let news = null;
@@ -338,7 +360,7 @@ export default {
                 const r = await get(`${RAW}news.json`);
                 news = r.ok ? JSON.parse(await r.text()) : null;
             } catch (e) { news = null; }
-            return new Response(JSON.stringify(feedCatalog(news, url.origin, locked)), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+            return new Response(JSON.stringify(feedCatalog(news, url.origin, locked, active)), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
         }
         const img = request.method === 'GET' && /^\/v1\/img\/([^/]+)$/.exec(url.pathname);
         if (img && IMG.test(img[1])) {

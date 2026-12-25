@@ -15,7 +15,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { writeFileDurable } = require('./bcs_fs.js');
+const { writeFileDurable, makeDir } = require('./bcs_fs.js');
 
 // Matches the private key held only by the BCS activation server (tools/bcs_activation_server/). Replacing this file's
 // key requires re-signing every car's token, so treat it the same as a release's signing key.
@@ -102,7 +102,7 @@ function writeToken(dataDir, envelope, publicKeyPem) {
         return false;
     }
     try {
-        fs.mkdirSync(dataDir, { recursive: true });
+        makeDir(dataDir);
         const file = path.join(dataDir, TOKEN_FILE);
         writeFileDurable(file, JSON.stringify(envelope));
         fs.chmodSync(file, 0o644);

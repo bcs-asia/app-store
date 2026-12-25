@@ -89,6 +89,7 @@ const BCS_OWN_URL = /^https:\/\/github\.com\/bcs-asia\/bcs-apps\/releases\/downl
 const isBcsSource = (src) => !!src && (BCS_OWN_SOURCE.test(String(src.label || src.repo || '')) || BCS_OWN_URL.test(String(src.label || '')));
 // 3.4.62: BCS STORE DEV, the test build that installs beside BCS STORE as an app of its own. Only BCS's own test source has it
 // (bcs-asia/developers; on BCS's test car, never on a customer's), and only from there is it offered.
+const WHICH = require('./bcs_id.js');
 const DEV_ID = 'bcs_store_dev';
 const isDevSource = (src) => !!src && /^bcs-asia\/developers$/i.test(String(src.label || src.repo || ''));
 const isTool = (c) => c.kind !== 'app';
@@ -379,7 +380,19 @@ function ownRows(m) {
 /* The Apps page's cards: what is not installed yet, BCS's own or the community's. One that installs stays until it is in. */
 function offered(m, community) {
     const own = ownRows(m);
-    return comps(m).filter((c) => !isTool(c) && !c.installed && own(c) === !community);
+    // BCS STORE DEV (3.5.6): Made by BCS holds every one of BCS's, installed or not, with its state: the test car's owner looks for them here
+    return comps(m).filter((c) => !isTool(c) && (!c.installed || (WHICH.DEV && !community)) && own(c) === !community);
+}
+/* BCS STORE DEV only: why the test source's apps are not there ('' when they are). */
+function devTrouble(m) {
+    if (!WHICH.DEV || !m.connected || !sources(m)) {
+        return '';
+    }
+    const src = sources(m).find(isDevSource);
+    if (!src) {
+        return 'DEV source missing: add bcs-asia/developers in Settings';
+    }
+    return src.status === 'error' || src.status === 'auth-needed' ? 'DEV source not read: check its token in Settings' : '';
 }
 /* The status line (or the running install) beside a page's title. */
 function headLine(m) {
@@ -424,6 +437,8 @@ function homeView(m) {
     }, restarts(m));
 }
 
+const terms_ = (m) => !!(m.connected && String(m.query || '').trim());
+
 /* The Apps tab (kind 'app'): what can be installed, as large cards, BCS's or the community's; a search's finds, of every kind, as a
  * list. The Tools tab (kind 'tool'): every head-unit tool. */
 function storeView(m, kind) {
@@ -431,7 +446,8 @@ function storeView(m, kind) {
     const tool = kind === 'tool';
     const community = !tool && m.view === 'community';
     const own = ownRows(m);
-    const rank = (c) => (baseId(c.id) === 'bcs_store' ? 0 : own(c) ? 1 : 2);
+    const rank = (c) => (baseId(c.id) === 'bcs_store' ? 0 : own(c) ? (WHICH.DEV && /_dev$/.test(c.id) ? 0.5 : 1) : 2);
+    const trouble = tool || terms_(m) ? '' : devTrouble(m);
     const query = !tool && m.connected ? String(m.query || '').trim() : '';
     const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
     const full = (terms.length ? comps(m) : tool ? comps(m).filter(isTool) : offered(m, community)).slice().sort((a, b) => rank(a) - rank(b));
@@ -450,7 +466,7 @@ function storeView(m, kind) {
     const v = Object.assign({
         title: { text: tool ? "Tools" : tr("Apps") },
         // (Leave safe mode's button takes its place on Apps, whose header has the two halves too; it is on Home)
-        subtitle: terms.length ? { text: tr("{0} found", list.length), color: DIM } : !tool && (!m.connected || !safeModeOff(m).hidden) ? { text: '' } : headLine(m),
+        subtitle: terms.length ? { text: tr("{0} found", list.length), color: DIM } : !tool && (!m.connected || !safeModeOff(m).hidden) ? { text: '' } : trouble ? { text: trouble, color: AMBER } : headLine(m),
         online: { items: wifiChip(m) },
         grid: { items: list.map((c) => { const t = tile(m, c, busy); const k = how.get(c); if (k === 'description') { t.tag = `${tr("Description")} · ${t.tag}`; } else if (k === 'source') { t.tag = sourceLabel((sources(m) || []).find((x) => x.id === c.source) || {}); } return t; }),
             more, moreAct: more ? { do: 'load-more', kind } : null, loading: more && !!(m.more && m.more.loading), spin: m.more ? m.more.spin | 0 : 0,
@@ -701,6 +717,9 @@ function appView(m, page) {
     if (m.removeNote && m.removeNote.id === c.id && c.installed) {
         notes.push([removeRefusal(m.removeNote, rawComps(m)), AMBER]);
     }
+    if (m.storeGoes && c.id === 'bcs_store') {
+        notes.unshift(['Removed about 2 minutes after the next restart', AMBER]);
+    }
     ['note1', 'note2', 'note3'].forEach((k, i) => {
         v[k] = notes[i] ? { text: String(notes[i][0]).slice(0, 80), color: notes[i][1] } : { text: '' };
     });
@@ -727,6 +746,11 @@ function appView(m, page) {
     } else {
         v.primary = hidden;
     }
+    if (m.storeGoes && c.id === 'bcs_store') {      // only in BCS STORE DEV
+        v.primary = canRestart(m) ? button(tr("Restart head unit"), { do: 'open', page: { name: 'confirm', kind: 'restart' } }, { vicon: 'refresh', style: 'primary', color: BLUE }) : hidden;
+        v.secondary = button('Keep it', { do: 'store-keep' }, { vicon: 'back', style: 'outline' });
+        return v;
+    }
     v.secondary = removable(c, busy) && !retryRemove ? button(tr("Remove"), { do: 'open', page: { name: 'confirm', kind: 'remove', id: c.id } },
         { vicon: 'trash', style: 'outline' }) : hidden;
     return v;
@@ -744,7 +768,10 @@ function confirmView(m, page) {
     if (page.kind === 'remove') {
         title = c ? tr("Remove {0} {1}?", named(m, c), c.installed || '').replace(' ?', '?') : tr("Remove?");
         now = button(tr("Remove"), { do: 'remove', id: page.id }, { vicon: 'trash', style: 'primary', color: RED });
-        const tools = c ? requiredAlone(all, c) : [];
+        const tools = c && c.id !== 'bcs_store' ? requiredAlone(all, c) : [];
+        if (c && c.id === 'bcs_store') {
+            line = 'It goes about 2 minutes after the next restart. BCS STORE DEV stays, and can install it again from Apps.';
+        }
         if (tools.length) {
             line = tr("Tools only it uses: {0}", tools.map((t) => `${named(m, t)} ${t.installed}`).join(', '));
             also = button(tr("Remove all"), { do: 'remove', id: page.id, tools: tools.map((t) => t.id) }, { vicon: 'trash', style: 'outline' });
@@ -1085,13 +1112,28 @@ function lockedView(m) {
         icon: { vicon: 'lock', kind: 'service', colors: '#3a4352,#232a35', act: { do: 'logo-tap' } },
         title: { text: 'Store locked' },
         text: { text: LOCKED_TEXT },
-        also: wifi ? button(online ? 'Wi-Fi settings' : 'Connect to Wi-Fi', { do: 'open', page: { name: 'wifi' } }, { vicon: 'wifi', style: 'outline' }) : hidden,
+        // online: the restart (3.5.7), for what an activation in BCS-stats brings; the updater takes it only from a Store with its key
+        also: !setup && online && canRestart(m) ? button(tr("Restart head unit"), { do: 'restart' }, { vicon: 'refresh', style: 'outline' }) : wifi ? button(online ? 'Wi-Fi settings' : 'Connect to Wi-Fi', { do: 'open', page: { name: 'wifi' } }, { vicon: 'wifi', style: 'outline' }) : hidden,
         now: button(m.checking ? 'Checking...' : 'Check again', { do: 'check-updates' }, { vicon: 'refresh', style: 'primary', color: BLUE,
             disabled: !m.connected || !!m.checking }),
         later: button(m.carCode ? `Car code: ${m.carCode}` : '', null, { vicon: '', style: 'outline', hidden: !m.carCode }),
         note: { text: setup ? 'Restart the head unit to finish setup, then press Check again' : online ? '' : wifi ? 'No internet: connect to Wi-Fi, then press Check again'
             : 'No internet: connect the car to Wi-Fi or a phone hotspot, then press Check again' },
         headerLogo: { act: { do: 'logo-tap' } }
+    };
+}
+
+/* BCS has just activated this car (3.5.7): the restart that finishes it, at once or later. */
+function activatedView(m) {
+    return {
+        online: { items: wifiChip(m) },
+        icon: { vicon: 'done', kind: 'service', colors: '#1f7a4d,#0f4a2d' },
+        title: { text: 'Store activated' },
+        text: { text: 'Restart the head unit to finish.' },
+        also: hidden,
+        now: button(tr("Restart now"), { do: 'restart' }, { vicon: 'refresh', style: 'primary', color: BLUE, disabled: !canRestart(m) }),
+        later: button('Later', { do: 'activated-later' }, { vicon: '', style: 'outline' }),
+        note: { text: '' }
     };
 }
 
@@ -1103,6 +1145,11 @@ function view(m) {
     if (m.locked && !lockedPage(page)) {
         const values = lockedView(m);
         values.nav = nav(m, tabSel);        // seen behind the sheet, not pressable (store_frame.js ordered())
+        return { screen: 'confirm', values };
+    }
+    if (m.activated && !m.locked) {
+        const values = activatedView(m);
+        values.nav = nav(m, tabSel);
         return { screen: 'confirm', values };
     }
     let screen = page.name === 'main' ? m.tab : page.name;

@@ -8,7 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const net = require('./bcs_net.js');
-const { writeFileDurable } = require('./bcs_fs.js');
+const { writeFileDurable, makeDir } = require('./bcs_fs.js');
 
 const PING_MS = 5 * 60 * 1000;
 
@@ -31,7 +31,7 @@ class Stats {
 
     _write(n, v) {
         try {
-            fs.mkdirSync(this.dir, { recursive: true });
+            makeDir(this.dir);
             // fsync'd: a lost install-id (not written through to flash before an abrupt power-off) regenerates a
             // fresh one next boot, which would double-count that car in BCS's analytics every time it happens
             writeFileDurable(this._file(n), v);
@@ -54,6 +54,7 @@ class Stats {
             b[8] = (b[8] & 0x3f) | 0x80;
             const h = b.toString('hex');
             id = `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+            this._write('install-id-new', '1');     // not told to BCS yet: settle()
             this._write('install-id', id);
             if (this._read('install-id') !== id) {
                 // cannot be saved: an id made from something stable of this install, so it is still the same one every time
@@ -68,6 +69,24 @@ class Stats {
         }
         this._id = id;
         return id;
+    }
+
+    /* 3.5.4: with each state of the updater. known: the id in the BCS feed address the updater already holds ('' for none). Until 3.5.4
+     * the head unit's Node 8 never saved the id (bcs_fs.js makeDir), and each start made another, while the feed kept the first: that is
+     * the car BCS knows and has activated. An id this Store made itself gives way to it, once; one that BCS was told is never changed. */
+    settle(known) {
+        if (this._settled) {
+            return;
+        }
+        const fresh = !this._read('install-id') || this._read('install-id-new') === '1';
+        if (fresh && /^[0-9a-f-]{36}$/.test(known || '')) {
+            this._id = known;
+            this._write('install-id', known);
+        }
+        if (this._read('install-id')) {
+            try { fs.unlinkSync(this._file('install-id-new')); } catch (e) { /* none */ }
+        }
+        this._settled = true;
     }
 
     ping(ev) {

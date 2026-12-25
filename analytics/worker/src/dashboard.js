@@ -71,6 +71,8 @@ button.act:hover{border-color:var(--red)}button.act:disabled{opacity:.5;cursor:d
 <div class="btns"><button id="protectBtn" class="topbtn">Protect current fleet</button><button id="lockAll" class="topbtn danger" disabled>Lock all not activated</button><button id="unlockAll" class="topbtn">Unlock all</button></div>
 <p style="margin:8px 0 0;color:var(--dim);font-size:13px">Click <b>Protect current fleet</b> once before locking anything: it marks every car already installed as activated, so a Store update never locks an existing customer. New installs stay lockable.</p>
 <p><label><input type="checkbox" id="autoLock"> Lock new installs from the GitHub source (not activated by BCS) - on by default</label></p>
+<p><label><input type="checkbox" id="needVin"> <b>Lock every car without a registered chassis number</b> - existing customers too</label></p>
+<p id="needState" style="margin:4px 0 0;color:var(--dim);font-size:13px"></p>
 </div>
 <h2>Find by chassis number</h2>
 <div class="lockbox">
@@ -95,13 +97,13 @@ function flag(c){return c&&c.length===2?String.fromCodePoint.apply(null,c.toUppe
 function rows(el,head,list,fn){el.innerHTML='<tr>'+head.map(function(h){return '<th'+(h[1]?' class="n"':'')+'>'+h[0]+'</th>'}).join('')+'</tr>'+(list.length?list.map(fn).join(''):'<tr><td colspan="'+head.length+'" class="empty">Nothing yet</td></tr>')}
 function act(r,what,label){return '<button class="act" data-id="'+esc(r.id)+'" data-do="'+what+'" data-vin="'+esc(r.vin||'')+'">'+label+'</button>'}
 function draw(d){
- $('online').textContent=d.online;$('installed').textContent=d.installed;$('d1').textContent=d.active24h;$('d7').textContent=d.active7d;$('lockedCount').textContent=d.locked||0;$('activatedCount').textContent=d.activated||0;last=d;$('protectState').textContent=d.fleetProtected?'Fleet protected - existing cars will not be locked by updates.':'Fleet NOT protected yet - click Protect current fleet before locking.';$('protectState').style.color=d.fleetProtected?'var(--ok)':'var(--amber)';$('lockAll').disabled=!d.fleetProtected;$('protectBtn').disabled=!!d.fleetProtected;if(!$('autoLock').disabled){$('autoLock').checked=!!d.autoLock}
+ $('online').textContent=d.online;$('installed').textContent=d.installed;$('d1').textContent=d.active24h;$('d7').textContent=d.active7d;$('lockedCount').textContent=d.locked||0;$('activatedCount').textContent=d.activated||0;last=d;$('protectState').textContent=d.fleetProtected?'Fleet protected - existing cars will not be locked by updates.':'Fleet NOT protected yet - click Protect current fleet before locking.';$('protectState').style.color=d.fleetProtected?'var(--ok)':'var(--amber)';$('lockAll').disabled=!d.fleetProtected;$('protectBtn').disabled=!!d.fleetProtected;if(!$('autoLock').disabled){$('autoLock').checked=!!d.autoLock}if(!$('needVin').disabled){$('needVin').checked=!!d.needVin}$('needState').textContent=d.needVin?d.noVin+' of '+d.installed+' cars are locked by this. Activate a car with its car code and chassis number to open it.':'Turning this on locks '+d.noVin+' of '+d.installed+' cars at their next check-in.';$('unlockAll').disabled=!!d.needVin;if(d.needVin){$('lockAll').disabled=true;$('protectState').textContent='Only cars with a registered chassis number are open.';$('protectState').style.color='var(--amber)'}
  rows($('tc'),[['Country'],['Installs',1],['Online',1]],d.byCountry,function(r){return '<tr><td>'+flag(r.k)+esc(r.k||'Unknown')+'</td><td class="n">'+r.n+'</td><td class="n">'+(r.online||0)+'</td></tr>'});
  rows($('tv'),[['Version'],['Installs',1]],d.byVersion,function(r){return '<tr><td>'+esc(r.k||'Unknown')+'</td><td class="n">'+r.n+'</td></tr>'});
  rows($('th'),[['Head unit'],['Installs',1]],d.byHmi,function(r){return '<tr><td>'+esc(r.k||'Unknown')+'</td><td class="n">'+r.n+'</td></tr>'});
  rows($('tr'),[['Status'],['Car code'],['Chassis (VIN)'],['Location'],['Address'],['Store'],['iDrive'],['State'],['Last seen'],['First seen'],['']],d.recent,function(r){
   var on=d.now-r.lastSeen<=d.onlineWindow;
-  return '<tr><td><span class="dot'+(on?' on':'')+'"></span>'+(on?'Online':'Offline')+'</td><td class="id">'+esc(r.id.toUpperCase())+'</td><td>'+(r.vin?esc(r.vin):'<span class="empty">not received</span>')+(r.vin&&r.carVin&&r.carVin!==r.vin?'<br><span class="empty">car says '+esc(r.carVin)+'</span>':'')+'</td><td>'+flag(r.country)+esc([r.city,r.region,r.country].filter(Boolean).join(', ')||'Unknown')+'</td><td>'+esc(r.ip)+'</td><td>'+esc(r.ver)+'</td><td>'+esc(r.hmi)+'</td><td><span class="lock '+(r.activated?'ok':r.locked?'yes':'no')+'">'+(r.activated?'Activated':r.locked?'Locked':'Not activated')+'</span></td><td>'+ago(r.lastSeen,d.now)+'</td><td>'+ago(r.firstSeen,d.now)+'</td><td>'+(r.activated?act(r,'deactivate','Deactivate'):act(r,'fill','Activate')+' '+(r.locked?act(r,'unlock','Unlock'):act(r,'lock','Lock')))+'</td></tr>'});
+  return '<tr><td><span class="dot'+(on?' on':'')+'"></span>'+(on?'Online':'Offline')+'</td><td class="id">'+esc(r.id.toUpperCase())+'</td><td>'+(r.vin?esc(r.vin):'<span class="empty">not received</span>')+(r.vin&&r.carVin&&r.carVin!==r.vin?'<br><span class="empty">car says '+esc(r.carVin)+'</span>':'')+'</td><td>'+flag(r.country)+esc([r.city,r.region,r.country].filter(Boolean).join(', ')||'Unknown')+'</td><td>'+esc(r.ip)+'</td><td>'+esc(r.ver)+'</td><td>'+esc(r.hmi)+'</td><td><span class="lock '+(r.activated?'ok':r.locked?'yes':'no')+'">'+(r.activated?'Activated':r.locked?'Locked':'Not activated')+'</span></td><td>'+ago(r.lastSeen,d.now)+'</td><td>'+ago(r.firstSeen,d.now)+'</td><td>'+(r.activated?act(r,'deactivate','Deactivate'):act(r,'fill','Activate')+' '+(d.needVin?'':r.locked?act(r,'unlock','Unlock'):act(r,'lock','Lock')))+'</td></tr>'});
  $('stamp').textContent='Updated '+new Date().toLocaleTimeString();
 }
 function load(){
@@ -147,6 +149,11 @@ $('actVin').onkeydown=function(e){if(e.key==='Enter'){activate(false)}};
 $('autoLock').onchange=function(){
  var box=$('autoLock'),on=box.checked;box.disabled=true;
  post('/api/auto-lock',{on:on}).then(function(r){if(!r.ok){throw 0}}).catch(function(){box.checked=!on;$('stamp').textContent='Action failed'}).then(function(){box.disabled=false})};
+$('needVin').onchange=function(){
+ var box=$('needVin'),on=box.checked;
+ if(on&&!confirm('Lock '+(last?last.noVin+' of '+last.installed:'all')+' cars? Every car without a registered chassis number is locked at its next check-in, existing customers too, until you activate it.')){box.checked=false;return}
+ box.disabled=true;
+ post('/api/need-vin',{on:on}).then(function(r){if(!r.ok){throw 0}}).catch(function(){box.checked=!on;$('stamp').textContent='Action failed'}).then(function(){box.disabled=false;return load()})};
 function vinLookup(){
  var v=$('vinIn').value.trim().toUpperCase();
  if(v.length!==17){$('vinRes').textContent='A VIN is 17 characters.';return}

@@ -5,7 +5,7 @@ const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { Lock, LOCK_COMPONENT_ID, TAPS_NEEDED, TAP_WINDOW_MS } = require('../src/bcs_lock.js');
+const { Lock, LOCK_COMPONENT_ID, ACTIVE_COMPONENT_ID, TAPS_NEEDED, TAP_WINDOW_MS } = require('../src/bcs_lock.js');
 
 let checks = 0;
 const eq = (got, want, msg) => { checks += 1; assert.deepStrictEqual(got, want, msg); };
@@ -150,29 +150,45 @@ function tmpDir() {
     eq(l.wanted(), false, 'other apps (no opts.known): open until told, as before');
 })();
 
-// --- 3.5.1: hold(), a Store without the updater's key that was there before 3.4.61 and that BCS never answered ---
+// --- hold() (3.5.2): a Store without the updater's key is locked, whatever was cached, until BCS says it is activated or it has the key ---
 (() => {
-    const make = (dir, known) => new Lock({ dir, version: () => '3.5.1', known: () => !!known });
-    let dir = tmpDir();
-    fs.writeFileSync(path.join(dir, 'install-id'), 'x');
+    let key = false, version = '3.5.2';
+    const make = (dir, known) => new Lock({ dir, version: () => version, known: () => !!known, held: () => !key });
+    const put = (n, v) => { const d = tmpDir(); fs.writeFileSync(path.join(d, n), v); return d; };
+    let dir = put('install-id', 'x');
     let l = make(dir); l.begin();
     eq(l.wanted(), false, 'begin() alone leaves an older install open');
     l.hold();
-    eq(l.wanted(), true, 'no key and never an answer: locked');
-    l = make(dir); l.begin();
-    eq(l.wanted(), true, 'still after the restart that brings the key, until BCS answers');
+    eq(l.wanted(), true, 'no key: locked');
+    dir = put('lock-state', '0'); l = make(dir); l.begin(); l.hold();
+    eq(l.wanted(), true, 'no key, and an old "not locked" answer: locked (3.5.1 left it open)');
+    l.applyFeed([]); l.hold();
+    eq(l.wanted(), true, 'a feed an earlier version left in the updater does not open it');
+    key = true; l = make(dir); l.begin();
+    eq(l.wanted(), true, 'after the restart that brings the key: still, until BCS answers');
+    l.applyFeed([{ id: LOCK_COMPONENT_ID }]);
+    eq([l.pending(), l.wanted()], [false, true], 'not activated: locked');
+    l.applyFeed([{ id: ACTIVE_COMPONENT_ID }]);
+    eq(l.wanted(), false, 'activated: open');
+    key = false; l = make(dir); l.hold();
+    eq(l.wanted(), false, 'an activated car that loses its key stays open');
+    dir = put('lock-state', '0'); l = make(dir); l.hold(); l.applyFeed([{ id: ACTIVE_COMPONENT_ID }]); l.hold();
+    eq(l.wanted(), false, 'activated while it has no key, through a feed that is still there: open');
+    key = true; dir = put('lock-state', '0'); l = make(dir); l.hold();
+    eq(l.wanted(), false, 'a car with the key is never held');
     l.applyFeed([]);
-    eq(l.wanted(), false, 'BCS answers not locked: open');
-    l.hold();
-    eq(l.wanted(), false, 'answered once: a key lost later locks nobody');
-    dir = tmpDir(); l = make(dir, true); l.hold();
+    eq(l.wanted(), false, 'nor by a BCS-stats that does not send the activated marker yet');
+    key = false; l = make(tmpDir(), true); l.hold();
     eq([l.pending(), l.wanted()], [false, false], 'a car with an activation token is not held');
-    dir = tmpDir(); l = make(dir); l.applyFeed([{ id: LOCK_COMPONENT_ID }]); l.hold();
-    eq([l.pending(), l.wanted()], [false, true], 'locked by BCS: stays its lock');
-    dir = tmpDir(); fs.writeFileSync(path.join(dir, 'lock-override'), '3.5.1'); l = make(dir); l.hold();
-    eq(l.wanted(), false, 'ten taps in this version still open it');
-    dir = tmpDir(); l = new Lock({ dir }); l.hold();
+    dir = put('lock-override', '3.5.1'); l = make(dir); l.hold();
+    eq(l.wanted(), true, 'the ten taps of the version before are over');
+    dir = put('lock-override', '3.5.2'); l = make(dir); l.hold();
+    eq(l.wanted(), false, 'ten taps in this version open it');
+    l = make(path.join(put('a-file', 'x'), 'a-file', 'data')); l.hold();
+    eq(l.wanted(), true, 'locked also when nothing can be written');
+    l = new Lock({ dir: tmpDir(), held: () => true }); l.hold();
     eq(l.wanted(), false, 'other apps (no opts.known): never held');
+    eq(l.isMarker({ id: ACTIVE_COMPONENT_ID }), true, 'the activated marker is never an announcement');
 })();
 
 console.log(`lock: ${checks} checks pass`);
