@@ -1,0 +1,23 @@
+{
+  "id": "bcs-updater",
+  "kind": "tool",
+  "version": "1.0.0",
+  "license": "GPL-3.0-or-later",
+  "title": "BCS Updater",
+  "description": "BCS Store's own updater on a head unit where another Store keeps its updater",
+  "requires": { "mgu-deploy": "0.8.42", "mgu-python": "1.0.2" },
+  "mguHmi": ["ID7", "ID8"],
+  "internet": true,
+  "uids": "state/internet-uids",
+  "build": ["sh", "build.sh"],
+  "files": [
+    { "path": "bcs-updater", "from": "build/bcs-updater", "mode": "0755" },
+    { "path": "mgu-updaterd", "from": "build/mgu-updaterd", "mode": "0755" },
+    { "path": "py/sitecustomize.py", "from": "../mgu-updater/js/py/sitecustomize.py", "mode": "0644" },
+    { "path": "updater.conf", "from": "build/updater.conf", "mode": "0644" }
+  ],
+  "units": [{ "name": "bcs-updater.service", "from": "systemd/bcs-updater.service" }],
+  "enable": [{ "unit": "bcs-updater.service", "target": "multi-user.target" }],
+  "recmgr": ["bcs-updater"],
+  "restart": []
+}

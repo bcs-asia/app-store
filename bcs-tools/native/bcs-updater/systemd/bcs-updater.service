@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+[Unit]
+Description=bcs-updater: BCS Store's own updater, beside another Store's
+RequiresMountsFor=/var/opt
+After=local-fs.target mgu-updater.service
+
+[Service]
+# The supervisor stays up across the updater's own updates (bin/mgu-updater).
+ExecStart=/var/opt/bcs-updater/current/bcs-updater
+Restart=always
+RestartSec=5
+# Behind the HMI, and behind the updater it works beside.
+Slice=standard.slice
+Nice=12
+StandardOutput=journal
+
+[Install]
+WantedBy=multi-user.target

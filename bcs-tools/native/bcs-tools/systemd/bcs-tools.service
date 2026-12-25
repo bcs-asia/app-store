@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 [Unit]
-Description=bcs-tools: BCS's updater in place of the MGU Store's, once
+Description=bcs-tools: an updater of BCS's own for BCS Store
 RequiresMountsFor=/var/opt
 After=local-fs.target mgu-updater.service
 

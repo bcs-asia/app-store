@@ -67,7 +67,7 @@ const path = require('path');
 const OnlineApp = require('oap-sdk/src/core/OnlineApp.js');
 const logging = require('oap-sdk/src/logging/logging');
 const someipBuilders = require('oap-sdk/src/someip/someipBuilders');
-const { UpdaterClient } = require('./client.js');
+const { UpdaterLink, here } = require('./bcs_link.js');
 const i18n = require('./i18n.js');
 const look = require('./bcs_look.js');
 const { News } = require('./bcs_news.js');
@@ -102,7 +102,6 @@ const { PHASE, percent, rowState, rowAction, groupState, statusLine, sourceLabel
 const logger = logging.getSDKLogger();
 const tr = i18n.t;
 
-const SOCKET = '/dev/shm/mgu-updater/updater.sock';
 // the id the updater knows the Store by (updater.conf store_app)
 const WHICH = require('./bcs_id.js');
 const APP_ID = WHICH.ID;
@@ -209,8 +208,9 @@ const MORE_SHOW_MS = 2500;      // it keeps turning this long after the last sou
  * both are read again on every use. */
 const DATA_DIR = path.join(__dirname, '..', '..', 'data');
 const SETUP_S = 300;            // how long after a start BCS's updater may take to go in (bcs-tools switch.sh; _setupStage)
-const SECRET_FILE = path.join(DATA_DIR, 'updater-secret');
-const WEB_URL_FILE = path.join(DATA_DIR, 'web-url');
+// by the updater in use (src/bcs_link.js)
+const secretFile = () => path.join(DATA_DIR, here().secret);
+const webUrlFile = () => path.join(DATA_DIR, here().webUrl);
 const KEY_POLL_MS = process.env.BCS_KEY_MS !== undefined ? Number(process.env.BCS_KEY_MS) : 3000;   // no key yet: looked for this often (the env is for tests only)
 const KEY_SOON_S = 90;          // an updater that serves other Stores gives the key within 15 s of this one's install (3.5.11)
 const RECONNECT_MS = 2000;
@@ -306,7 +306,7 @@ function readFile(file) {
 const noSecret = () => tr("Restart the head unit to finish setup");
 
 function readSecret() {
-    return readFile(SECRET_FILE).trim() || null;
+    return readFile(secretFile()).trim() || null;
 }
 
 /* The HMI reads pictures as another user: QR codes live in a world-readable
@@ -450,7 +450,14 @@ class Store extends OnlineApp {
         this._limit = { app: PAGE, tool: PAGE };      // tiles of each list shown (store_ui.js PAGE, more at each scroll to the end)
         this._pageLoading = false;
         this._pageTimer = null;
-        this._client = new UpdaterClient(SOCKET, { reconnectMs: RECONNECT_MS });
+        this._client = new UpdaterLink({ reconnectMs: RECONNECT_MS });
+        // the other updater has a list of sources of its own: what was asked of the one before counts for nothing there
+        this._client.on('moved', (place) => {
+            logger.info(`updater in use: ${place.name}`);
+            this._bcsSourceAttempted = Object.create(null);
+            this._setupNote = null;
+            this._lockWebOff = false;
+        });
         this._client.on('state', (st) => {
             // each connection says which Store this is: the updater's word that its update started
             if (!this._connected) {
@@ -1010,7 +1017,7 @@ class Store extends OnlineApp {
         const web = this._connected && this._st && this._st.web;
         return { st: this._connected ? this._st : null, connected: this._connected && !!this._st, secret: !!readSecret(),
             version: this._version(), note: this._sourcesNote, login: this._login,
-            webText: web && web.enabled ? readFile(WEB_URL_FILE) : '', accountsNote: this._accountsNote,
+            webText: web && web.enabled ? readFile(webUrlFile()) : '', accountsNote: this._accountsNote,
             pick: this._pick && { repo: this._pick.repo, probe: this._pick.probe, tokenNote: !!this._pick.tokenNote },
             setupNote: this._setupNote || null, uplinkNote: this._uplinkNote, proxyNote: this._proxyNote, removeNote: this._removeNote, language: i18n.language(), look: this._look, lookNote: this._lookNote,
             news: this._newsModel(), checking: this._checking(), more: this._moreModel(), limit: this._limit, query: this._query, locked: this._lock.wanted(), activated: this._activated,
@@ -1391,7 +1398,7 @@ class Store extends OnlineApp {
     _privileged(req) {
         const secret = readSecret();
         if (!secret) {
-            logger.warn(`${req.op}: no updater secret in ${SECRET_FILE}`);
+            logger.warn(`${req.op}: no updater secret in ${secretFile()}`);
             // say so on the screens (a restart or an install pressed with no key did nothing, silently)
             this._setupNote = noSecret();
             this._render();
@@ -2717,7 +2724,7 @@ class Store extends OnlineApp {
     }
 
     _renderPhone(web) {
-        const address = web ? phoneAddress(web, web.enabled ? readFile(WEB_URL_FILE) : '') : { qr: '', text: '' };
+        const address = web ? phoneAddress(web, web.enabled ? readFile(webUrlFile()) : '') : { qr: '', text: '' };
         if (web) {
             this._set(C.phoneToggle, 'Text2ndCol', phoneState(web), 'Text');
         }

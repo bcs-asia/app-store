@@ -113,7 +113,7 @@ func (u *updater) writeSecrets() {
 			defer logPanic("store secret")
 			err := func() error {
 				defer u.secretWrites.Done()
-				return writeAs(filepath.Join(store.data, "updater-secret"), secret, store.uid, store.gid, store.groups)
+				return writeAs(filepath.Join(store.data, secretFile(conf)), secret, store.uid, store.gid, store.groups)
 			}()
 			u.locked(func() {
 				if err != nil {
@@ -170,7 +170,7 @@ func (u *updater) storeSecretOther(uid int) bool {
 	if uid == 0 {
 		return false
 	}
-	b, err := readSmall(filepath.Join(u.conf["oap_root"], fmt.Sprintf("oap_%d", uid), "data", "updater-secret"), 4096)
+	b, err := readSmall(filepath.Join(u.conf["oap_root"], fmt.Sprintf("oap_%d", uid), "data", secretFile(u.conf)), 4096)
 	return err == nil && string(b) != u.secret
 }
 
@@ -180,7 +180,7 @@ func (u *updater) storeSecretGone(uid int) bool {
 		return false
 	}
 	data := filepath.Join(u.conf["oap_root"], fmt.Sprintf("oap_%d", uid), "data")
-	_, err := os.Lstat(filepath.Join(data, "updater-secret"))
+	_, err := os.Lstat(filepath.Join(data, secretFile(u.conf)))
 	return err != nil && os.IsNotExist(err) && exists(data)
 }
 
@@ -335,9 +335,10 @@ func (u *updater) syncWebURL() {
 // file removed while the page is off. Locked; writes in the background, one
 // at a time.
 func (u *updater) writeWebURL(store *storeDataT) {
-	if u.webURL == "" && !exists(filepath.Join(store.data, "web-url")) {
+	if u.webURL == "" && !exists(filepath.Join(store.data, webURLFile(u.conf))) {
 		return
 	}
+	file := filepath.Join(store.data, webURLFile(u.conf))
 	text := ""
 	if u.webURL != "" {
 		text = u.webURL + "\n"
@@ -347,7 +348,7 @@ func (u *updater) writeWebURL(store *storeDataT) {
 		err := func() error {
 			u.webURLQueue.Lock()
 			defer u.webURLQueue.Unlock()
-			return writeAs(filepath.Join(store.data, "web-url"), text, store.uid, store.gid, store.groups)
+			return writeAs(file, text, store.uid, store.gid, store.groups)
 		}()
 		u.locked(func() {
 			if err != nil {

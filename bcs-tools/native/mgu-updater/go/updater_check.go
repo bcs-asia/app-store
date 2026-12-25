@@ -1050,8 +1050,12 @@ func (u *updater) refresh(force bool) {
 // this run, once the head unit has been up bootSettledS. Locked.
 func (u *updater) bootRefreshStart() {
 	wait := 0.0
-	if up, ok := uptimeS(u.conf); ok && up < bootSettledS {
-		wait = (bootSettledS - up) * 1000
+	settled := float64(bootSettledS)
+	if beside(u.conf) {
+		settled += besideLaterS
+	}
+	if up, ok := uptimeS(u.conf); ok && up < settled {
+		wait = (settled - up) * 1000
 	}
 	run := func() {
 		if u.refreshedAt == 0 {
@@ -1111,7 +1115,7 @@ func (u *updater) asked(id string) bool {
 
 // repairLost: apps of ours MainApp's registry lost each installed again from their kept package, once per start. Locked.
 func (u *updater) repairLost() {
-	if u.guard != nil || len(u.lost) == 0 || !mainappReady(u.conf) {
+	if beside(u.conf) || u.guard != nil || len(u.lost) == 0 || !mainappReady(u.conf) {
 		return
 	}
 	restored := strList(u.boot["restored"])
@@ -1145,7 +1149,7 @@ func (u *updater) repairLost() {
 
 // watchLost: our installed apps looked at between checks. Locked.
 func (u *updater) watchLost() {
-	if u.watchingLost {
+	if beside(u.conf) || u.watchingLost {
 		return
 	}
 	ready := mainappReady(u.conf)
@@ -1181,6 +1185,9 @@ func (u *updater) watchLost() {
 
 // repairStale: a component the deploy tool says is not working, or a tool whose install step waits, at each check. Locked.
 func (u *updater) repairStale() {
+	if beside(u.conf) {
+		return
+	}
 	online := readLeaseOnline(u.conf)
 	ids := sortedKeys(mapOfO(u.stale))
 	for _, id := range sortedKeysS(u.setup) {
@@ -1260,6 +1267,9 @@ func sortedKeysS(m map[string]string) []string {
 
 // takeOver: IterioDev's App Manager adopted once, then each app it installed given an origin. Locked.
 func (u *updater) takeOver() {
+	if beside(u.conf) {
+		return
+	}
 	u.takeOverIdrive7()
 	am := u.appmanager
 	if am != nil && truthy(am["present"]) && (am["record"] == nil || truthy(obj(am["record"])["removed"])) && !u.adoptTried {
