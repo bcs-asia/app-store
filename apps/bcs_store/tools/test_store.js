@@ -244,9 +244,9 @@ const eq = (got, want, msg) => { checks += 1; assert.deepStrictEqual(got, want, 
 function run() {
     return app._setupRhmi().then(() => app._setupController()).then(() => {
         app._setVisible(true);
-        // a customer's car, which BCS has answered: without the key it is not locked (3.5.1, bcs_lock.js hold())
+        // a customer's car, which BCS has activated: without the key it is not locked (3.5.2, bcs_lock.js hold())
         fs.mkdirSync(DATA, { recursive: true });
-        fs.writeFileSync(path.join(DATA, 'lock-state'), '0');
+        fs.writeFileSync(path.join(DATA, 'lock-ok'), '1');
         // no updater yet, and it has not run since this Store was installed: no secret
         app._client.emit('down');
         return tick();
@@ -846,23 +846,27 @@ function run() {
                 eq(sent.length, n0, 'nothing sent without the key');
                 {   // 3.5.1: the same car, but the Store was there before 3.4.61 (it has an id): locked at the updater's first state
                     const held = app._dataDir;
-                    app._dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bcs-old-'));
+                    app._dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bcs-old-')); lk._hold = false;     // as a car of its own
                     fs.writeFileSync(path.join(app._dataDir, 'install-id'), 'x');
                     lk.begin();
                     eq(lk.wanted(), false, 'an older install without the key: open until the updater is heard');
                     app._lockStep(ST);
                     eq(app._drawnModel().locked, true, 'then locked');
-                    app._dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bcs-cust-'));
+                    app._dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bcs-cust-')); lk._hold = false;     // as a car of its own
                     fs.writeFileSync(path.join(app._dataDir, 'lock-state'), '0');
                     app._lockStep(ST);
-                    eq(app._drawnModel().locked, false, 'a customer BCS has answered: the lost key does not lock it');
-                    app._dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bcs-key-'));
+                    eq(app._drawnModel().locked, true, 'an old "not locked" answer does not keep it open without the key (3.5.2)');
+                    app._dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bcs-act-')); lk._hold = false;     // as a car of its own
+                    fs.writeFileSync(path.join(app._dataDir, 'lock-ok'), '1');
+                    app._lockStep(ST);
+                    eq(app._drawnModel().locked, false, 'a customer BCS has activated: the lost key does not lock it');
+                    app._dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bcs-key-')); lk._hold = false;     // as a car of its own
                     fs.writeFileSync(path.join(app._dataDir, 'install-id'), 'x');
                     fs.writeFileSync(sf, st0);
                     app._lockStep(ST);
                     eq(app._drawnModel().locked, false, 'an older install with the key: not touched');
                     fs.unlinkSync(sf);
-                    app._dataDir = held;
+                    app._dataDir = held; lk._hold = false;
                 }
                 fs.writeFileSync(sf, st0);
                 app._ensureBcsSources(ST);
@@ -891,7 +895,7 @@ function run() {
                 eq([off.online.items[0].text, off.also.text, off.also.act], ['No WiFi', 'Connect to Wi-Fi', { do: 'open', page: { name: 'wifi' } }],
                     'locked, offline: No WiFi and Connect to Wi-Fi');
                 eq(/No internet/.test(off.note.text), true, 'and why');
-                const on = storeUi.view(wm({}, { online: true })).values;
+                const on = storeUi.view(wm({}, { online: true, rebooting: true })).values;
                 eq([on.online.items[0].bars > 0, on.also.text, on.note.text], [true, 'Wi-Fi settings', ''], 'locked, online: the signal');
                 const none = storeUi.view(wm({}, { online: false, uplink: null })).values;
                 eq([none.also.hidden, /phone hotspot/.test(none.note.text)], [true, true], 'a car without the uplink\'s Wi-Fi: told to use a hotspot');
@@ -913,7 +917,7 @@ function run() {
                 const all = new Set((fs.readFileSync(path.join(SRC, 'store.js'), 'utf8').split('    _act(act) {')[1].split('    _uplink(req) {')[0]
                     .match(/case '[a-z0-9-]+'/g) || []).map((x) => x.slice(6, -1)));
                 eq(all.size > 30, true, 'the presses were found');
-                all.forEach((what) => { if (['logo-tap', 'check-updates', 'back', 'key'].indexOf(what) < 0 && !/^wifi-/.test(what)) {
+                all.forEach((what) => { if (['logo-tap', 'check-updates', 'back', 'key', 'restart'].indexOf(what) < 0 && !/^wifi-/.test(what)) {
                     app._act({ do: what, id: 'doom', tab: 'usb', page: { name: 'settings' }, kind: 'app', key: 'a', ssid: 'x' }); } });
                 eq([sent.length - n, app._drawn.stack.length - depth], [0, 0], 'locked: no press sends or opens anything');
                 // Wi-Fi works: the updater gets its requests, and nothing but them
@@ -924,6 +928,23 @@ function run() {
                 app._lockSaid = null; app._lockWebOff = false;
                 app._lockStep({ web: { enabled: true } }); app._lockStep({ web: { enabled: true } });
                 eq(sent.slice(n).map((x) => [x.op, x.enable]), [['web', false]], 'locked: phone access is switched off once');
+            }
+            {   // 3.5.7: the restart: on the lock popup while online, and offered once BCS has activated the car
+                const c0 = states.length, n = sent.length, lm = app._drawnModel(), st1 = Object.assign({}, ST, { online: true, rebooting: false, busy: null, components: [] });
+                const v = storeUi.view(Object.assign({}, lm, { connected: true, st: st1, secret: true, locked: true, stack: [{ name: 'main' }] })).values;
+                eq([v.title.text, v.also.act], ['Store locked', { do: 'restart' }], 'locked, online: Restart head unit');
+                eq(storeUi.view(Object.assign({}, lm, { connected: true, st: st1, secret: false, locked: true, stack: [{ name: 'main' }] })).values.also.hidden, true, 'no key: the updater would refuse it');
+                app._act({ do: 'restart' });
+                eq(sent.splice(n).map((x) => x.op), ['reboot'], 'pressed while locked: the head unit restarts');
+                const dWas = app._dataDir, said = app._lockSaid; app._dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bcs-act-'));
+                app._lock.applyFeed([{ id: 'bcs-remote-lock' }]); app._lockStep({}); eq([app._lock.wanted(), app._activated], [true, false], 'locked');
+                app._lock.applyFeed([]); app._lockStep({}); eq([app._lock.wanted(), app._activated], [false, true], 'BCS activates it');
+                const am = Object.assign({}, app._drawnModel(), { connected: true, st: st1, secret: true, locked: false, stack: [{ name: 'main' }] });
+                [null, require(path.join(SRC, 'store_compact.js')).compact(1796, 632)].forEach((layout) =>
+                    eq(frame(am, { textScale: 1, focus: 0, scroll: {}, layout }).items.map((i) => i.act.do).sort(), ['activated-later', 'restart'], 'Store activated: Restart now, Later'));
+                app._act({ do: 'activated-later' }); eq(app._activated, false, 'Later: the Store as usual');
+                app._lockStep({}); eq(app._activated, false, 'and not again');
+                app._dataDir = dWas; app._lockSaid = said; sent.splice(n); states.length = c0;
             }
             // the backdoor: 9 taps do nothing, the 10th unlocks for good, and the feed can no longer re-lock it
             for (let i = 0; i < 9; i++) {
@@ -1036,6 +1057,55 @@ function run() {
                 eq(sent.length - d0, 0, 'DEV beside BCS STORE: no feed source added, replaced or removed');
                 app._ensureFeed(Object.assign({}, st0, { components: [] }));
                 eq(sent.slice(d0).map((x) => x.op), ['source-add'], 'DEV alone: the feed is added');
+                {   // 3.5.6: DEV's Apps page: every BCS app, installed or not, and a word when the test source cannot be read; BCS STORE's stays as it is
+                    const storeUi = require(path.join(SRC, 'store_ui.js')), stWas = app._st;
+                    const at = (status) => { app._st = Object.assign({}, ST, { sources: [{ id: 'pub', type: 'github', label: 'bcs-asia/app-store', status: 'ok' }, { id: 'dev', type: 'github', label: 'bcs-asia/developers', status }],
+                        components: [['bcs_store', 'pub', '3.5.1'], ['bcs_youtube', 'pub', null], ['bcs_nav_dev', 'dev', '1.8.34'], ['bcs_store_dev', 'dev', '3.5.6']].map(([id, source, installed]) =>
+                            comp({ id, source, title: id, installed, status: installed ? 'installed' : 'available' })) });
+                        const v = storeUi.view(Object.assign(app._drawnModel(), { locked: false, tab: 'store', query: '', stack: [{ name: 'main' }] })).values;
+                        return [v.grid.items.map((x) => x.id), /DEV source not read/.test(v.subtitle.text)]; };
+                    eq(at('ok'), [['bcs_store', 'bcs_store_dev', 'bcs_nav_dev', 'bcs_youtube'], false], 'DEV: all of them');
+                    eq(at('auth-needed')[1], true, 'its token gone: said');
+                    which.DEV = false;
+                    eq(at('auth-needed'), [['bcs_youtube'], false], 'BCS STORE: what is not installed, as before');
+                    which.DEV = true; app._st = stWas;
+                }
+                {   // 3.5.5: DEV keeps the feed up once BCS STORE is gone, and only then
+                    const feedOld = { id: 'fold', type: 'https', status: 'ok', label: require(path.join(SRC, 'bcs_config.js')).FEED_URL + '?id=abcdef01-0000-4000-8000-000000000000&v=3.5.1&hmi=ID7' };
+                    const at = (installed) => ({ busy: false, unit: { hmi: 'ID7' }, sources: [feedOld], components: installed === undefined ? [] : [comp({ id: 'bcs_store', installed })] });
+                    app._bcsSourceAttempted = Object.create(null);
+                    const dWas2 = app._dataDir; app._dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bcs-dev2-'));
+                    const n0 = sent.length;
+                    app._ensureFeed(at('3.5.1')); app._ensureFeed(at(undefined));
+                    eq(sent.length - n0, 0, 'BCS STORE there, or not known: not touched');
+                    app._ensureFeed(at(null));
+                    eq(sent.slice(n0).map((x) => [x.op, x.id]), [['source-remove', 'fold']], 'gone: the old address goes, its own is added next');
+                    app._dataDir = dWas2;
+                }
+                {   // 3.5.3: DEV removes BCS STORE through a file its tool reads at the next start, and shows the car code BCS knows
+                    const view_ = require(path.join(SRC, 'store_view.js')), storeUi = require(path.join(SRC, 'store_ui.js'));
+                    const stWas = app._st, dWas = app._dataDir;
+                    app._dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bcs-dev-'));
+                    const flag = path.join(app._dataDir, 'remove-bcs-store');
+                    const store = comp({ id: 'bcs_store', title: 'Store', installed: '3.5.1', status: 'installed', uninstallable: false });
+                    app._st = Object.assign({}, ST, { components: [store] });
+                    const page = () => storeUi.view(Object.assign(app._drawnModel(), { locked: false, tab: 'owned', stack: [{ name: 'main' }, { name: 'app', id: 'bcs_store' }] })).values;
+                    eq(page().secondary.act, { do: 'open', page: { name: 'confirm', kind: 'remove', id: 'bcs_store' } }, 'DEV: BCS STORE has Remove');
+                    const n9 = sent.length, c9 = states.length;
+                    app._removeId = 'bcs_store'; app._remove();
+                    eq([fs.existsSync(flag), sent.length - n9], [true, 0], 'noted for the next start, nothing asked of the updater');
+                    eq([page().note1.text, page().secondary.act], ['Removed about 2 minutes after the next restart', { do: 'store-keep' }], 'its page says so, and can take it back');
+                    app._storeGo(false);
+                    eq([fs.existsSync(flag), page().secondary.text], [false, 'Remove'], 'Keep it');
+                    app._feedId = 'ABCDEF01-0000-4000-8000-000000000000'.toLowerCase();
+                    eq(app._carCode(), 'ABCDEF01', 'DEV shows the code of the feed it reads');
+                    which.DEV = false;
+                    eq([view_.removable(store, null), page().secondary.hidden, app._carCode() === 'ABCDEF01'], [false, true, false], 'BCS STORE itself: no Remove, and its own code');
+                    app._storeGo(true);
+                    eq(fs.existsSync(flag), false, 'nor does it write the file');
+                    which.DEV = true;
+                    app._feedId = ''; app._st = stWas; app._dataDir = dWas; states.length = c9;
+                }
                 which.DEV = false;
                 app._bcsSourceAttempted = attWas;
             }

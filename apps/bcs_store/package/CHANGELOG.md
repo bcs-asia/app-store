@@ -1,5 +1,36 @@
 # Changelog
 
+## 3.5.7
+
+- New: once BCS has activated the car, the Store says so and offers Restart now. The lock popup has Restart head unit too, while online.
+
+## 3.5.6
+
+- BCS's test car only: in BCS STORE DEV, Apps > Made by BCS shows BCS STORE, BCS STORE DEV and every DEV app also when they are
+  installed, and says so when the DEV source cannot be read.
+
+## 3.5.5
+
+- BCS's test car only: BCS STORE DEV without BCS STORE beside it sends the chassis number and its own version to BCS-stats.
+
+## 3.5.4
+
+- Fixed: on the car nothing of BCS's lock was ever saved (an option the head unit's Node 8 does not have), so a Store that BCS had
+  locked opened anyway. "Locked" now holds, also after a restart and without internet.
+- Fixed, for the same reason: the car code changed with every start, and the chassis number and the Store's version did not reach
+  BCS-stats. A car keeps the code BCS already knows it by.
+
+## 3.5.3
+
+- BCS's test car only: BCS STORE DEV can remove BCS STORE (it goes after the next restart) and install it again, and its lock popup
+  shows the car code BCS-stats knows. BCS STORE itself is as 3.5.2.
+
+## 3.5.2
+
+- Fixed: a Store installed from the GitHub source still opened in 3.5.1 when an earlier version had once been told "not locked". Without
+  the updater's key it now always shows the lock popup with the car code, until BCS has answered after the restart.
+- A car BCS has activated remembers it, and stays open if it loses the key later (with the BCS-stats of 3.5.2).
+
 ## 3.5.1
 
 - Fixed: a Store installed from the GitHub source over the MGU Store by a version before 3.4.61 stayed open after an update, with

@@ -7,6 +7,7 @@
  * its announcement is shown without the photo. */
 const fs = require('fs');
 const path = require('path');
+const { makeDir } = require('./bcs_fs.js');
 const net = require('./bcs_net.js');
 const png = require('./kit_png.js');
 
@@ -60,7 +61,7 @@ class News {
 
     _write(name, data) {
         try {
-            fs.mkdirSync(this.dir, { recursive: true });
+            makeDir(this.dir);
             fs.writeFileSync(path.join(this.dir, name), data);
         } catch (e) { /* kept in memory only */ }
     }

@@ -59,7 +59,8 @@ function percent(busy) {
     return busy.total ? Math.min(100, Math.floor((100 * busy.progress) / busy.total)) : 0;
 }
 
-const { ID: APP_ID } = require('./bcs_id.js');
+const WHICH = require('./bcs_id.js');
+const APP_ID = WHICH.ID;
 const HMI_NAMES = { ID7: 'iDrive 7', ID8: 'iDrive 8' };
 
 function hmiNames(list) {
@@ -250,6 +251,9 @@ function setupable(row, busy) {
  * drops it), or whose change the last start failed to apply (the removal
  * clears the failure); not one whose removal is queued already. */
 function removable(row, busy) {
+    if (WHICH.DEV && row.id === 'bcs_store') {
+        return !!row.installed && !row.queued && !(busy && busy.id === row.id);     // BCS STORE DEV: at the next start (store.js _storeGo)
+    }
     if (row.id === 'bcs_store' || row.id === APP_ID) {
         return false;           // the head unit's Store, and this one
     }

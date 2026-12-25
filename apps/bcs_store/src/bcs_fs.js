@@ -44,4 +44,19 @@ function writeFileDurable(file, data) {
     fsyncPath(path.dirname(file));
 }
 
-module.exports = { writeFileDurable };
+/* The folder, made when it is not there. Not mkdirSync's { recursive: true }: the head unit's Node 8 does not know it and throws EEXIST
+ * on a folder that is there, so nothing after it was ever written (until 3.5.4: the lock, the install id, the feed address). */
+function makeDir(dir) {
+    try {
+        fs.mkdirSync(dir);
+    } catch (e) {
+        if (e.code === 'ENOENT' && path.dirname(dir) !== dir) {
+            makeDir(path.dirname(dir));
+            fs.mkdirSync(dir);
+        } else if (e.code !== 'EEXIST') {
+            throw e;
+        }
+    }
+}
+
+module.exports = { writeFileDurable, makeDir };
