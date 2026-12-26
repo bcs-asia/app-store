@@ -1,7 +1,0 @@
-cd377f19409c09b52bd837184d502d9dd036a688d06b1a4cb9e51582118095cd  release-assets/v3.4.51/RELEASE_NOTES.md
-2b68378bfd0615b1715d75aeceb25bc1c8d63fea2ba5be5c22c9fa4c137cb831  release-assets/v3.4.51/SETUP.md
-8fbbc40c346dc5b8cf30e1510b9c9db83401606a4de768d1705f6af4326aefef  release-assets/v3.4.51/UPGRADE.md
-fde27bf6c3ccc15aaa779fa3726ab981bd50b781a9cc0f0d00cf2f5fabca611a  release-assets/v3.4.51/bcs_store.png
-50a352c94dd0813426b562411244274682e6e48658eee8d7fa19fa4c67c2a73a  release-assets/v3.4.51/bcs_store@3.4.51.tgz
-6df1d291dc422af0b80cc229666dd9de17282b771649518931ebbab28d14361b  release-assets/v3.4.51/catalog.json
-84c4b859cad60d7d5756ef0f3058f8cc2a4b9e6cc2aeab4ac51351feaa529ae9  release-assets/v3.4.51/SHA256SUMS.txt
