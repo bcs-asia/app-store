@@ -90,6 +90,7 @@ const isBcsSource = (src) => !!src && (BCS_OWN_SOURCE.test(String(src.label || s
 // 3.4.62: BCS STORE DEV, the test build that installs beside BCS STORE as an app of its own. Only BCS's own test source has it
 // (bcs-asia/developers; on BCS's test car, never on a customer's), and only from there is it offered.
 const WHICH = require('./bcs_id.js');
+const { FEATURED } = require('./bcs_config.js');
 const DEV_ID = 'bcs_store_dev';
 const isDevSource = (src) => !!src && /^bcs-asia\/developers$/i.test(String(src.label || src.repo || ''));
 const isTool = (c) => c.kind !== 'app';
@@ -236,7 +237,7 @@ function iconOf(c) {
         colors: colors(c.id), tint: tintOf(c.id), badge: '', progress: -1 };
 }
 /* The colour an app's picture stands on: BCS's apps have their own, others a steady quiet one. A test build has its app's. */
-const TINTS = { bcs_nav: '#0c3b2b', bcs_youtube: '#4a0d14', bcs_store: '#0b2d55', bcs_sound: '#3a3f78', bcs_browser: '#14597a', bcs_cluster: '#7a2a1c' };
+const TINTS = { bcs_nav: '#0c3b2b', bcs_youtube: '#4a0d14', bcs_store: '#0b2d55', bcs_sound: '#3a3f78', bcs_browser: '#14597a', bcs_cluster_theme: '#7a2a1c' };
 const QUIET = ['#3a3f78', '#14597a', '#6b3526', '#4b515a', '#2f4a48', '#54482a', '#4a3354', '#2c4660'];
 const baseId = (id) => String(id || '').replace(/_dev$/, '').replace(/8$/, '');
 function tintOf(id) {
@@ -247,7 +248,7 @@ function tintOf(id) {
     return TINTS[baseId(id)] || QUIET[h % QUIET.length];
 }
 /* One line about it: BCS's own words for its apps, else the first sentence of the description. */
-const LINES = { bcs_nav: 'Phone maps on the cluster and HUD', bcs_youtube: 'YouTube for your BMW screen', bcs_store: 'This Store' };
+const LINES = { bcs_nav: 'Phone maps on the cluster and HUD', bcs_youtube: 'YouTube for your BMW screen', bcs_cluster_theme: 'New cluster themes with matching HUD gauges', bcs_store: 'This Store' };
 function lineOf(c) {
     return LINES[baseId(c.id)] || String(c.description || '').split(/\.\s|\n/)[0].replace(/\.$/, '').slice(0, 120);
 }
@@ -415,9 +416,9 @@ function homeView(m) {
     const busy = busyOf(m);
     const own = ownRows(m);
     const apps = comps(m).filter((c) => !isTool(c) && baseId(c.id) !== 'bcs_store');
-    // the banner: BCS NAV, else the first of BCS's apps not installed yet, else its first
+    // the banner: the first of FEATURED (bcs_config.js) that is offered here, else the first of BCS's apps not installed yet, else its first
     const mine = apps.filter(own);
-    const star = mine.find((c) => baseId(c.id) === 'bcs_nav' && !notForUnit(c)) || mine.find((c) => !c.installed && !notForUnit(c)) || mine[0] || apps[0] || comps(m).find((c) => !isTool(c)) || null;
+    const star = FEATURED.map((id) => mine.find((c) => baseId(c.id) === id && !notForUnit(c))).find(Boolean) || mine.find((c) => !c.installed && !notForUnit(c)) || mine[0] || apps[0] || comps(m).find((c) => !isTool(c)) || null;
     const due = comps(m).filter(isUpdate);
     const crowded = !safeModeOff(m).hidden || !restartNow(m).hidden;
     const it = m.news && m.news.latest;
@@ -1210,6 +1211,7 @@ function icons(v) {
     Object.keys(v.values).forEach((k) => {
         const o = v.values[k];
         add(o);
+        add(o && o.app);        // Home's banner
         (o && Array.isArray(o.items) ? o.items : []).forEach(add);
     });
     return out.filter((f, i) => out.indexOf(f) === i);

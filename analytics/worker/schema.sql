@@ -41,3 +41,17 @@ CREATE INDEX IF NOT EXISTS registrations_vin ON registrations(vin);
 
 -- 3.4.59: auto_lock 1: an install heard from for the first time starts locked, unless it is activated. Off at first.
 CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL);
+
+-- 3.6.1: BCS Cluster and its license: one row per install whose Store said (&cl= on /v1/feed.json) that BCS Cluster is on the car. ends: the
+-- last day, YYYYMMDD in Malaysia's time; six months from the first check-in, moved on from the BCS Cluster page. off 1: turned off by BCS.
+CREATE TABLE IF NOT EXISTS clusters (
+  install_id TEXT PRIMARY KEY,
+  vin        TEXT NOT NULL DEFAULT '',
+  ver        TEXT NOT NULL DEFAULT '',
+  first_seen INTEGER NOT NULL,
+  last_seen  INTEGER NOT NULL,
+  starts     TEXT NOT NULL,
+  ends       TEXT NOT NULL,
+  off        INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS clusters_vin ON clusters(vin);

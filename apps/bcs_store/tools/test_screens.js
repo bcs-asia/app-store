@@ -98,6 +98,18 @@ ok(f.values.homeApps.items.length >= 4 && f.values.homeApps.items.every((t) => !
     st.components.push(Object.assign({}, st.components.find((c) => c.id === 'bcs_store'), { id: 'bcs_nav', title: 'BCS NAV', installed: null, status: 'available' }));
     const g = frame(fixture.model({ tab: 'home' }, st), { textScale: 1, focus: 0, scroll: {} });
     eq([g.values.hero.title, g.values.hero.art, g.values.hero.act.page.id], ['BCS NAV', 'map', 'bcs_nav']);
+    // BCS CLUSTER (FEATURED, src/bcs_config.js) takes the banner once it is listed, installed or not, its test build too; not on a head unit it is not for
+    const nav = st.components[st.components.length - 1], hero = (over) => { const s2 = Object.assign({}, st, { components: st.components.concat(Object.assign({}, nav, { id: 'bcs_cluster_theme', title: 'BCS CLUSTER' }, over)) });
+        const v = frame(fixture.model({ tab: 'home' }, s2), { textScale: 1, focus: 0, scroll: {} }).values; ok(v.homeApps.items.some((t) => t.id === 'bcs_nav') === (v.hero.act.page.id !== 'bcs_nav'), 'the other one is in the row'); return [v.hero.act.page.id, v.hero.art, v.hero.tag]; };
+    const CL = 'New cluster themes with matching HUD gauges';
+    eq(hero({}), ['bcs_cluster_theme', '', CL]);
+    eq(hero({ installed: '1.31.0', status: 'current' }), ['bcs_cluster_theme', '', CL]);
+    eq(hero({ id: 'bcs_cluster_theme_dev' }), ['bcs_cluster_theme_dev', '', CL]);
+    eq(hero({ compat: 'no' })[0], 'bcs_nav');
+    {   // its picture is asked for with the page's others
+        const s2 = Object.assign({}, st, { components: st.components.concat(Object.assign({}, nav, { id: 'bcs_cluster_theme', title: 'BCS CLUSTER', icon: '/tmp/cluster.png' })) });
+        ok(frame(fixture.model({ tab: 'home' }, s2), { textScale: 1, focus: 0, scroll: {} }).icons.includes('/tmp/cluster.png'), 'the banner\'s picture is loaded');
+    }
     eq(frame(fixture.model({ tab: 'store' }, st), { textScale: 1, focus: 0, scroll: {} }).values.grid.items.map((t) => t.id), ['bcs_nav'], 'and BCS\'s half of Apps offers it');
     // a search finds apps and tools, installed or not, as a list
     const q = frame(fixture.model({ tab: 'store', query: 'er' }, st), { textScale: 1, focus: 0, scroll: {} });

@@ -1231,6 +1231,15 @@ function run() {
             app._stats.seed = () => 'stable-seed'; app._stats._id = null;
             const u1 = app._feedUrl(); app._stats._id = null; const u2 = app._feedUrl();
             eq([new RegExp(`\\?id=[0-9a-f-]{36}&v=3.4.9&hmi=${HMI}$`).test(u1), u1 === u2], [true, true], 'with something stable to come from, the same id comes out every time');
+            // 3.6.1: BCS Cluster on the car: its version goes along, is kept, and is not taken back
+            {
+                const cl = (row) => { app._ensureFeed({ busy: false, sources: [], components: row ? [Object.assign({ id: 'bcs_cluster_theme' }, row)] : [] }); return (/&cl=([^&]*)/.exec(app._feedUrl()) || [])[1]; };
+                const dirWas = app._dataDir; app._dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bcs-cl-')); app._cluster = undefined;
+                eq([cl(null), cl({ installed: null }), cl({ installed: 'x y' })], [undefined, undefined, undefined], 'no BCS Cluster: nothing said');
+                eq([cl({ installed: '1.30.0' }), cl(null), cl({ installed: null }), cl({ installed: '1.30.1' })], ['1.30.0', '1.30.0', '1.30.0', '1.30.1'], 'its version, kept while it is not listed');
+                app._cluster = undefined; eq(/&hmi=ID[78]&cl=1\.30\.1$/.test(app._feedUrl()), true, 'kept over a restart');
+                app._dataDir = dirWas; app._cluster = undefined;
+            }
             app._stats.seed = seedWas;
             app._packageJson = pjWas;
             app._stats._write = was;

@@ -80,6 +80,8 @@ const customBg = require('./bcs_custom_bg.js');
 const { writeFileDurable, makeDir } = require('./bcs_fs.js');
 const { LookStore } = require('./bcs_look_store.js');
 const { STATS_URL, FEED_URL, FEED_ENABLED } = require('./bcs_config.js');
+const CLUSTER_ID = 'bcs_cluster_theme', CLUSTER_VER = /^\d{1,3}(\.\d{1,3}){1,3}$/;
+const CLUSTER_LICENSE = /^bcs-lic-cluster-/;      // the answer's word on BCS Cluster's license: that app reads it itself; no news
 const FEED_ON = !!FEED_ENABLED || process.env.BCS_FEED_TEST === '1';
 /* The loop breaker: more than LOOP_MAX of the same one of these messages (same operation, same target) to the updater within LOOP_MS stops
  * the feed and closes the Store. */
@@ -1901,7 +1903,33 @@ class Store extends OnlineApp {
         // the source, whose address then no longer matched this one: the source was replaced straight away, often
         // before the updater had read it, and the VIN never arrived
         const vin = this._knownVin();
-        return `${FEED_URL}?id=${id}${/^[0-9][0-9A-Za-z.-]{0,15}$/.test(ver) ? `&v=${ver}` : ''}&hmi=${hmi}${vin ? `&vin=${vin}` : ''}`;
+        const cl = this._clusterSeen();
+        return `${FEED_URL}?id=${id}${/^[0-9][0-9A-Za-z.-]{0,15}$/.test(ver) ? `&v=${ver}` : ''}&hmi=${hmi}${cl ? `&cl=${cl}` : ''}${vin ? `&vin=${vin}` : ''}`;
+    }
+
+    /* 3.6.1: BCS Cluster's version, once that app was on this car: BCS keeps its license by it (analytics/worker/src/cluster.js). What was seen last is
+     * kept and never taken back, so an updater that does not list the app for a moment does not change the feed's address to and fro. */
+    _clusterSeen() {
+        if (this._cluster === undefined) {
+            const kept = readFile(path.join(this._dataDir || DATA_DIR, 'cluster-seen')).trim();
+            this._cluster = CLUSTER_VER.test(kept) ? kept : '';
+        }
+        return this._cluster;
+    }
+
+    _hearCluster(st) {
+        const row = (st.components || []).find((c) => c && c.id === CLUSTER_ID && CLUSTER_VER.test(String(c.installed || '')));
+        if (!row || row.installed === this._clusterSeen()) {
+            return;
+        }
+        const file = path.join(this._dataDir || DATA_DIR, 'cluster-seen');
+        try {
+            makeDir(this._dataDir || DATA_DIR);
+            writeFileDurable(file, String(row.installed));
+        } catch (e) { return; }                       // not saved: not said, or every start could change the address again
+        if (readFile(file).trim() === row.installed) {
+            this._cluster = String(row.installed);
+        }
     }
 
     /* This car's VIN for the feed address: the technician-typed one from the activation token (src/bcs_activation.js)
@@ -2028,7 +2056,7 @@ class Store extends OnlineApp {
             this._lock.applyFeed(rows);
             this._hearBcs();
         }
-        this._news.setFeed(rows.filter((c) => !this._lock.isMarker(c)).map((c) => ({ id: c.id, title: c.title, text: c.description, date: c.author, file: c.icon })));
+        this._news.setFeed(rows.filter((c) => !this._lock.isMarker(c) && !CLUSTER_LICENSE.test(String(c.id))).map((c) => ({ id: c.id, title: c.title, text: c.description, date: c.author, file: c.icon })));
         return Object.assign({}, st, { sources: st.sources.filter((src) => src !== feed), components: (st.components || []).filter((c) => !(c && c.source === feed.id)) });
     }
 
@@ -2072,6 +2100,7 @@ class Store extends OnlineApp {
         if (this._vinWanted() && !this._vinRead && !this._carVinCached()) {
             this._ensureVin();
         }
+        this._hearCluster(st);
         const url = this._feedUrl();
         if (!url) {
             return false;
