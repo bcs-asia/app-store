@@ -90,6 +90,7 @@ const isBcsSource = (src) => !!src && (BCS_OWN_SOURCE.test(String(src.label || s
 // 3.4.62: BCS STORE DEV, the test build that installs beside BCS STORE as an app of its own. Only BCS's own test source has it
 // (bcs-asia/developers; on BCS's test car, never on a customer's), and only from there is it offered.
 const WHICH = require('./bcs_id.js');
+const { FEATURED } = require('./bcs_config.js');
 const DEV_ID = 'bcs_store_dev';
 const isDevSource = (src) => !!src && /^bcs-asia\/developers$/i.test(String(src.label || src.repo || ''));
 const isTool = (c) => c.kind !== 'app';
@@ -236,7 +237,7 @@ function iconOf(c) {
         colors: colors(c.id), tint: tintOf(c.id), badge: '', progress: -1 };
 }
 /* The colour an app's picture stands on: BCS's apps have their own, others a steady quiet one. A test build has its app's. */
-const TINTS = { bcs_nav: '#0c3b2b', bcs_youtube: '#4a0d14', bcs_store: '#0b2d55', bcs_sound: '#3a3f78', bcs_browser: '#14597a', bcs_cluster: '#7a2a1c' };
+const TINTS = { bcs_nav: '#0c3b2b', bcs_youtube: '#4a0d14', bcs_store: '#0b2d55', bcs_sound: '#3a3f78', bcs_browser: '#14597a', bcs_cluster_theme: '#7a2a1c' };
 const QUIET = ['#3a3f78', '#14597a', '#6b3526', '#4b515a', '#2f4a48', '#54482a', '#4a3354', '#2c4660'];
 const baseId = (id) => String(id || '').replace(/_dev$/, '').replace(/8$/, '');
 function tintOf(id) {
@@ -247,7 +248,10 @@ function tintOf(id) {
     return TINTS[baseId(id)] || QUIET[h % QUIET.length];
 }
 /* One line about it: BCS's own words for its apps, else the first sentence of the description. */
-const LINES = { bcs_nav: 'Phone maps on the cluster and HUD', bcs_youtube: 'YouTube for your BMW screen', bcs_store: 'This Store' };
+const LINES = { bcs_nav: 'Phone maps on the cluster and HUD', bcs_youtube: 'YouTube for your BMW screen', bcs_cluster_theme: 'Premium cluster themes, each with its own HUD', bcs_store: 'This Store' };
+/* What its page says about it, where BCS has better words than the package's description (which other Stores show): the page has five lines, about 200 letters. */
+const ABOUT = { bcs_cluster_theme: 'Transform your iDrive 7 cluster with premium themes, each with its own animations and matching HUD gauges. '
+    + 'BCS NAV map, music, tyres and G-force on the BC button. Six-month licence included. Not a BMW product.' };
 function lineOf(c) {
     return LINES[baseId(c.id)] || String(c.description || '').split(/\.\s|\n/)[0].replace(/\.$/, '').slice(0, 120);
 }
@@ -377,11 +381,10 @@ function ownRows(m) {
     const ids = new Set((sources(m) || []).filter((s) => isBcsSource(s) || /^bcs-asia\/developers$/i.test(String(s.label || s.repo || ''))).map((s) => s.id));
     return (c) => c.id === 'bcs_store' || c.id === 'bcs_store_dev' || ids.has(c.source);
 }
-/* The Apps page's cards: what is not installed yet, BCS's own or the community's. One that installs stays until it is in. */
+/* The Apps page's cards: every app, installed or not, each with its state; BCS's own or the community's (3.6.3: until then an installed one left the page). */
 function offered(m, community) {
     const own = ownRows(m);
-    // BCS STORE DEV (3.5.6): Made by BCS holds every one of BCS's, installed or not, with its state: the test car's owner looks for them here
-    return comps(m).filter((c) => !isTool(c) && (!c.installed || (WHICH.DEV && !community)) && own(c) === !community);
+    return comps(m).filter((c) => !isTool(c) && own(c) === !community);
 }
 /* BCS STORE DEV only: why the test source's apps are not there ('' when they are). */
 function devTrouble(m) {
@@ -415,9 +418,9 @@ function homeView(m) {
     const busy = busyOf(m);
     const own = ownRows(m);
     const apps = comps(m).filter((c) => !isTool(c) && baseId(c.id) !== 'bcs_store');
-    // the banner: BCS NAV, else the first of BCS's apps not installed yet, else its first
+    // the banner: the first of FEATURED (bcs_config.js) that is offered here, else the first of BCS's apps not installed yet, else its first
     const mine = apps.filter(own);
-    const star = mine.find((c) => baseId(c.id) === 'bcs_nav' && !notForUnit(c)) || mine.find((c) => !c.installed && !notForUnit(c)) || mine[0] || apps[0] || comps(m).find((c) => !isTool(c)) || null;
+    const star = FEATURED.map((id) => mine.find((c) => baseId(c.id) === id && !notForUnit(c))).find(Boolean) || mine.find((c) => !c.installed && !notForUnit(c)) || mine[0] || apps[0] || comps(m).find((c) => !isTool(c)) || null;
     const due = comps(m).filter(isUpdate);
     const crowded = !safeModeOff(m).hidden || !restartNow(m).hidden;
     const it = m.news && m.news.latest;
@@ -439,14 +442,15 @@ function homeView(m) {
 
 const terms_ = (m) => !!(m.connected && String(m.query || '').trim());
 
-/* The Apps tab (kind 'app'): what can be installed, as large cards, BCS's or the community's; a search's finds, of every kind, as a
+/* The Apps tab (kind 'app'): every app, as large cards, BCS's or the community's; a search's finds, of every kind, as a
  * list. The Tools tab (kind 'tool'): every head-unit tool. */
 function storeView(m, kind) {
     const busy = busyOf(m);
     const tool = kind === 'tool';
     const community = !tool && m.view === 'community';
     const own = ownRows(m);
-    const rank = (c) => (baseId(c.id) === 'bcs_store' ? 0 : own(c) ? (WHICH.DEV && /_dev$/.test(c.id) ? 0.5 : 1) : 2);
+    // the Store's own card comes last on Apps: the apps people came for are on the first screen (a search finds it first)
+    const rank = (c) => (baseId(c.id) === 'bcs_store' ? (terms_(m) ? 0 : 3) : own(c) ? (WHICH.DEV && /_dev$/.test(c.id) ? 0.5 : 1) : 2);
     const trouble = tool || terms_(m) ? '' : devTrouble(m);
     const query = !tool && m.connected ? String(m.query || '').trim() : '';
     const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
@@ -471,8 +475,8 @@ function storeView(m, kind) {
         grid: { items: list.map((c) => { const t = tile(m, c, busy); const k = how.get(c); if (k === 'description') { t.tag = `${tr("Description")} · ${t.tag}`; } else if (k === 'source') { t.tag = sourceLabel((sources(m) || []).find((x) => x.id === c.source) || {}); } return t; }),
             more, moreAct: more ? { do: 'load-more', kind } : null, loading: more && !!(m.more && m.more.loading), spin: m.more ? m.more.spin | 0 : 0,
             empty: !m.connected ? (tool ? '' : headLine(m).text) : terms.length || tool || community ? tr("Nothing here")
-                // without the updater's key BCS's apps cannot be listed: not "you have them all", but what to do
-                : m.secret === false ? tr("Restart the head unit to finish setup") : 'You have every BCS app. Find them under Installed.' }
+                // without the updater's key BCS's apps cannot be listed: what to do
+                : m.secret === false ? tr("Restart the head unit to finish setup") : tr("Nothing here") }
     }, restarts(m));
     if (!tool) {
         // Search types the words (the speller / drawn keyboard); with a search on, its button shows the words and clears them
@@ -688,7 +692,7 @@ function appView(m, page) {
             c.provides && { text: c.provides }].filter(Boolean) },
         // a failure, above the description - never the updater's own raw error text (tr("Failed") is already translated:
         // tileState's own failed tiles use the same word)
-        desc: { text: c.description || '', lead: c.error && !mine ? tr("Failed") : '', leadColor: RED },
+        desc: { text: ABOUT[baseId(c.id)] || c.description || '', lead: c.error && !mine ? tr("Failed") : '', leadColor: RED },
         // what an installed tool says is wrong (the updater's problem: mgu-render's page template)
         problem: { text: c.problem || failure(m, c, mine) },
         instLabel: { text: tr("Installed") },
@@ -1210,6 +1214,7 @@ function icons(v) {
     Object.keys(v.values).forEach((k) => {
         const o = v.values[k];
         add(o);
+        add(o && o.app);        // Home's banner
         (o && Array.isArray(o.items) ? o.items : []).forEach(add);
     });
     return out.filter((f, i) => out.indexOf(f) === i);
