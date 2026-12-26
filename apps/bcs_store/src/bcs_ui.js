@@ -150,7 +150,7 @@ function poster(cv, t, c, a, icon) {
     const rows = Math.max(1, Math.floor((c.h - th - 62 - 108) / 31));
     W.wrap(cv, a.tag || '', x, c.y + th + 62, w, 24, u.dim, rows, 'label');
     const lw = (q ? q.x : c.x + c.w) - x - 16, foot = a.idle ? a.hmi : a.sub;
-    line(cv, foot, x, c.y + c.h - 52, lw, W.shrink(cv, foot, lw, 23), a.idle ? u.dim : col(t, a.subColor, u.dim));
+    line(cv, foot, x, c.y + c.h - 52, lw, W.shrink(cv, foot, lw, 23, undefined, 0.65), a.idle ? u.dim : col(t, a.subColor, u.dim));
     if (q) primary(cv, q, a.btn, 27);
 }
 

@@ -35,6 +35,8 @@ td.id{max-width:170px;overflow:hidden;text-overflow:ellipsis}
 #tr td:last-child{background:var(--panel);box-shadow:-10px 0 14px -10px rgba(0,0,0,.35)}
 #tr th:last-child{background:var(--panel2)}
 #tr tbody tr:hover td:last-child{background:var(--hover)}
+.car{border-top:1px solid var(--edge);padding:14px 0 4px;margin-top:12px;overflow-wrap:anywhere}.car .btns{margin:10px 0 6px}.car .dim{color:var(--dim);font-size:13px}
+.grid>div{min-width:0}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--dim);margin-right:8px}.dot.on{background:var(--ok);box-shadow:0 0 6px var(--ok)}
 .lock{display:inline-block;padding:3px 9px;border-radius:10px;font-size:12px;font-weight:600}.lock.yes{background:rgba(228,0,43,.15);color:var(--red)}.lock.ok{background:rgba(46,204,113,.15);color:var(--ok)}.lock.no{background:rgba(143,152,166,.15);color:var(--dim)}
 button.act{font-size:12.5px;padding:6px 12px;border-radius:6px;border:1px solid var(--edge);background:var(--panel2);color:var(--text);font-weight:600;cursor:pointer;transition:border-color .15s,background .15s}
@@ -47,7 +49,7 @@ button.act:hover{border-color:var(--red)}button.act:disabled{opacity:.5;cursor:d
 #login button{background:var(--red);border-color:var(--red);color:#fff;cursor:pointer;font-weight:600}#login button:hover{filter:brightness(1.07)}
 .err{color:var(--red);min-height:1.4em;margin-top:8px;font-size:13.5px}.empty{color:var(--dim);padding:14px;font-size:13.5px}
 </style></head><body>
-<header><i></i><b>BCS Store Live</b><span id="stamp"></span></header>
+<header><i></i><b>BCS Store Live</b><a href="/cluster" style="color:var(--text);font-weight:600">BCS Cluster</a><span id="stamp"></span></header>
 <div id="login" hidden><h2>Dashboard token</h2><input id="tok" type="password" placeholder="Token" autocomplete="off"><button id="go">Open</button><div class="err" id="err"></div></div>
 <main id="main" hidden>
 <div class="cards">
@@ -58,9 +60,15 @@ button.act:hover{border-color:var(--red)}button.act:disabled{opacity:.5;cursor:d
 <div class="card"><small>Activated</small><strong id="activatedCount">-</strong></div>
 <div class="card locked"><small>Locked</small><strong id="lockedCount">-</strong></div>
 </div>
+<h2>Find a car</h2>
+<div class="lockbox">
+<p>Type a car code or a chassis number. A part is enough, such as the last 7 characters of the chassis number.</p>
+<div class="btns"><input id="q" maxlength="24" placeholder="Car code or chassis number" aria-label="Car code or chassis number" autocomplete="off" autocapitalize="characters" spellcheck="false" style="flex:1;min-width:200px;padding:10px 12px;border-radius:6px;border:1px solid var(--edge);background:var(--panel2);color:var(--text);font:inherit;font-size:16px;text-transform:uppercase"><button id="qGo" class="topbtn danger">Find</button><button id="qClear" class="topbtn" hidden>Clear</button></div>
+<p id="qRes" role="status"></p><div id="qCars"></div>
+</div>
 <h2>Activate a car</h2>
 <div class="lockbox" id="actBox">
-<p>Type the car code (on the locked Store's popup, and in the Car code column below) and the chassis number. The car is then activated and cannot be locked. It opens at its next check-in: ask the customer to press "Check again" with the car online.</p>
+<p>Type the car code (on the locked Store's popup, and in the Car code column below) and the chassis number. The car is then activated and cannot be locked. It opens at its next check-in: ask the customer to press "Check again" with the car online. If its popup says "Restart the head unit to finish setup", you can activate it here first; it opens after the restart.</p>
 <div class="btns"><input id="actCode" maxlength="8" placeholder="Car code" autocomplete="off" style="width:130px;padding:10px 12px;border-radius:6px;border:1px solid var(--edge);background:var(--panel2);color:var(--text);font:inherit;text-transform:uppercase"><input id="actVin" maxlength="17" placeholder="17-character VIN" autocomplete="off" style="flex:1;min-width:220px;padding:10px 12px;border-radius:6px;border:1px solid var(--edge);background:var(--panel2);color:var(--text);font:inherit;text-transform:uppercase"><button id="actGo" class="topbtn danger">Activate and unlock</button></div>
 <p id="actRes"></p>
 </div>
@@ -73,12 +81,6 @@ button.act:hover{border-color:var(--red)}button.act:disabled{opacity:.5;cursor:d
 <p><label><input type="checkbox" id="autoLock"> Lock new installs from the GitHub source (not activated by BCS) - on by default</label></p>
 <p><label><input type="checkbox" id="needVin"> <b>Lock every car without a registered chassis number</b> - existing customers too</label></p>
 <p id="needState" style="margin:4px 0 0;color:var(--dim);font-size:13px"></p>
-</div>
-<h2>Find by chassis number</h2>
-<div class="lockbox">
-<p>The chassis number is also shown in the Latest installs table below. Use this box when you only have the VIN on hand (a customer calls in).</p>
-<div class="btns"><input id="vinIn" maxlength="17" placeholder="17-character VIN" style="flex:1;min-width:220px;padding:10px 12px;border-radius:6px;border:1px solid var(--edge);background:var(--panel2);color:var(--text);font:inherit;text-transform:uppercase"><button id="vinGo" class="topbtn">Find</button></div>
-<p id="vinRes"></p>
 </div>
 <div class="grid">
 <div><h2>Countries</h2><div class="wrap"><table id="tc"></table></div></div>
@@ -116,13 +118,14 @@ $('exp').onclick=function(){
  fetch('/api/export.csv',{headers:{authorization:'Bearer '+tok},cache:'no-store'}).then(function(r){if(!r.ok){throw 0}return r.blob()}).then(function(b){
   var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='bcs-store-installs.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},4000)
  }).catch(function(){$('stamp').textContent='Export failed'}).then(function(){$('exp').disabled=false})};
-$('tr').addEventListener('click',function(e){
+$('tr').addEventListener('click',pressed);
+function pressed(e){
  var b=e.target.closest('button.act');if(!b){return}
  var what=b.getAttribute('data-do'),id=b.getAttribute('data-id');
  if(what==='fill'){$('actCode').value=id.toUpperCase();$('actVin').value=b.getAttribute('data-vin');$('actRes').textContent='';$('actBox').scrollIntoView({block:'center'});$('actVin').focus();return}
  if(what==='deactivate'&&!confirm('Take back the activation of '+id.toUpperCase()+'? Its Store is locked at the next check-in.')){return}
  b.disabled=true;
- post('/api/'+what,{id:id}).then(function(r){if(!r.ok){throw 0}return load()}).catch(function(){$('stamp').textContent='Action failed'}).then(function(){b.disabled=false})});
+ post('/api/'+what,{id:id}).then(function(r){if(!r.ok){throw 0}load();if(found){return find(found)}}).catch(function(){$('stamp').textContent='Action failed'}).then(function(){b.disabled=false})}
 $('protectBtn').onclick=function(){
  if(!confirm('Mark every car currently installed as activated, so updates never lock them? Do this once, before locking anything.')){return}
  $('protectBtn').disabled=true;
@@ -142,7 +145,7 @@ function activate(move){
    if(confirm('This VIN is already activated on car '+d.other.toUpperCase()+'. Move it to '+code.toUpperCase()+'? The other one is then no longer activated.')){return activate(true)}
    $('actRes').textContent='Nothing changed.';return}
   if(!r.ok){$('actRes').textContent=d.error||'Action failed';return}
-  $('actRes').textContent=code.toUpperCase()+' is activated with '+v+'. It opens at its next check-in.';$('actCode').value='';$('actVin').value='';return load()})
+  $('actRes').textContent=d.waiting?'Saved. '+code.toUpperCase()+' has not checked in yet: compare the code with the car, then restart the head unit with the car online. It is activated by itself.':code.toUpperCase()+' is activated with '+v+'. It opens at its next check-in.';$('actCode').value='';$('actVin').value='';if(found){find(found)}return load()})
  }).catch(function(){$('actRes').textContent='Action failed'}).then(function(){$('actGo').disabled=false})}
 $('actGo').onclick=function(){activate(false)};
 $('actVin').onkeydown=function(e){if(e.key==='Enter'){activate(false)}};
@@ -154,26 +157,27 @@ $('needVin').onchange=function(){
  if(on&&!confirm('Lock '+(last?last.noVin+' of '+last.installed:'all')+' cars? Every car without a registered chassis number is locked at its next check-in, existing customers too, until you activate it.')){box.checked=false;return}
  box.disabled=true;
  post('/api/need-vin',{on:on}).then(function(r){if(!r.ok){throw 0}}).catch(function(){box.checked=!on;$('stamp').textContent='Action failed'}).then(function(){box.disabled=false;return load()})};
-function vinLookup(){
- var v=$('vinIn').value.trim().toUpperCase();
- if(v.length!==17){$('vinRes').textContent='A VIN is 17 characters.';return}
- $('vinGo').disabled=true;$('vinRes').textContent='Looking up...';
- fetch('/api/activation-lookup?vin='+encodeURIComponent(v),{headers:{authorization:'Bearer '+tok},cache:'no-store'}).then(function(r){
-  if(r.status===401){$('vinRes').textContent='Wrong token';return null}
-  if(r.status===400){$('vinRes').textContent='Not a valid VIN.';return null}
-  return r.json()}).then(function(d){
-  if(!d){return}
-  if(!d.found){$('vinRes').innerHTML='No car with that VIN yet.';return}
-  $('vinRes').innerHTML='Car code <span class="id">'+esc(d.id.toUpperCase())+'</span>, VIN known since '+esc(new Date(d.activatedAt).toLocaleString())+
-   ' - <button id="vinLock" class="act" data-id="'+esc(d.id)+'">Lock</button> <button id="vinUnlock" class="act" data-id="'+esc(d.id)+'">Unlock</button>'
- }).catch(function(){$('vinRes').textContent='Lookup failed'}).then(function(){$('vinGo').disabled=false})}
-$('vinGo').onclick=vinLookup;
-$('vinIn').onkeydown=function(e){if(e.key==='Enter'){vinLookup()}};
-$('vinRes').addEventListener('click',function(e){
- var b=e.target.closest('button.act');if(!b){return}
- var locking=b.id==='vinLock';
- b.disabled=true;
- post(locking?'/api/lock':'/api/unlock',{id:b.getAttribute('data-id')}).then(function(r){if(!r.ok){throw 0}$('vinRes').textContent=locking?'Locked.':'Unlocked.';return load()}).catch(function(){$('vinRes').textContent='Action failed'}).then(function(){b.disabled=false})});
+var found='';
+function stateOf(r){return '<span class="lock '+(r.activated?'ok':r.locked?'yes':'no')+'">'+(r.activated?'Activated':r.locked?'Locked':'Not activated')+'</span>'}
+function actsOf(r,needVin){return r.activated?act(r,'deactivate','Deactivate'):act(r,'fill','Activate')+' '+(needVin?'':r.locked?act(r,'unlock','Unlock'):act(r,'lock','Lock'))}
+function find(q){
+ return post('/api/search',{q:q}).then(function(r){return r.json().then(function(d){
+  if(!r.ok){$('qRes').textContent=r.status===401?'Wrong token':d.error||'Search failed';$('qCars').innerHTML='';found='';return}
+  found=q;$('qClear').hidden=false;
+  var n=d.cars.length+d.waiting.length;
+  $('qRes').textContent=n?(d.more?'More than 50 cars: type more of the code or chassis number.':n+(n===1?' car':' cars')+' found.'):'No car found. It may not have checked in yet: restart its head unit with the car online.';
+  $('qCars').innerHTML=d.waiting.map(function(w){return '<div class="car"><b>'+esc(w.id.toUpperCase())+'</b> <span class="lock no">Waiting for its first check-in</span><div>'+esc(w.vin)+'</div><div class="btns"><button class="act" data-id="'+esc(w.id)+'" data-do="deactivate">Cancel</button></div></div>'}).join('')+
+   d.cars.map(function(r){var on=d.now-r.lastSeen<=d.onlineWindow;
+    return '<div class="car"><b>'+esc(r.id.toUpperCase())+'</b> '+stateOf(r)+'<div>'+(r.vin?esc(r.vin):'Chassis number not received')+(r.vin&&r.carVin&&r.carVin!==r.vin?' (car says '+esc(r.carVin)+')':'')+'</div><div class="dim"><span class="dot'+(on?' on':'')+'"></span>'+(on?'Online':'Last seen '+ago(r.lastSeen,d.now))+' &middot; Store '+esc(r.ver||'?')+' &middot; '+esc(r.hmi||'?')+' &middot; '+esc([r.city,r.country].filter(Boolean).join(', ')||'Unknown')+'</div><div class="btns">'+actsOf(r,d.needVin)+'</div></div>'}).join('')})
+ }).catch(function(){$('qRes').textContent='Search failed'})}
+function startFind(){
+ var q=$('q').value.trim();
+ $('qGo').disabled=true;$('qRes').textContent='Searching...';
+ find(q).then(function(){$('qGo').disabled=false})}
+$('qGo').onclick=startFind;
+$('q').onkeydown=function(e){if(e.key==='Enter'){startFind()}};
+$('qClear').onclick=function(){found='';$('q').value='';$('qRes').textContent='';$('qCars').innerHTML='';$('qClear').hidden=true;$('q').focus()};
+$('qCars').addEventListener('click',pressed);
 $('go').onclick=function(){tok=$('tok').value.trim();sessionStorage.setItem('bcs-token',tok);load()};
 $('tok').onkeydown=function(e){if(e.key==='Enter'){$('go').onclick()}};
 if(tok){load()}else{$('login').hidden=false}

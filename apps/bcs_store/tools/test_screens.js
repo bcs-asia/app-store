@@ -32,11 +32,13 @@ function screen(name, over, stOver) {
 }
 const own = (f) => f.labels.slice(0, -7);      // a page's items before its side menu
 const text = (f, el) => (f.values[el] || {}).text;
-/* Every app's tile as the pages show it, in the updater's order: Apps' two halves and Installed (or the tools). A tile is on one of them. */
+/* Every app's tile as the pages show it, in the updater's order: Apps' two halves (or the tools). What Installed lists is on them too, with the same state (3.6.3). */
 function tiles(over, st, tool) {
-    const pages = tool ? [{ tab: 'tools' }] : [{ tab: 'store' }, { tab: 'store', view: 'community' }, { tab: 'owned' }];
-    const all = [].concat(...pages.map((p) => frame(fixture.model(Object.assign({}, over || {}, p), st), { textScale: 1, focus: -1, scroll: {} }).values.grid.items));
-    eq(all.map((t) => t.id).filter((id, i, a) => a.indexOf(id) !== i), [], 'no app on two pages');
+    const pages = tool ? [{ tab: 'tools' }] : [{ tab: 'store' }, { tab: 'store', view: 'community' }];
+    const items = (p) => frame(fixture.model(Object.assign({}, over || {}, p), st), { textScale: 1, focus: -1, scroll: {} }).values.grid.items;
+    const all = [].concat(...pages.map(items));
+    if (!tool && !(st || {}).components) { items({ tab: 'owned' }).forEach((t) => eq((all.find((a) => a.id === t.id) || {}).sub, t.sub, `${t.id}: installed, and on Apps`)); }
+    eq(all.map((t) => t.id).filter((id, i, a) => a.indexOf(id) !== i), [], 'no app in both halves of Apps');
     const at = (id) => (st || fixture.state()).components.findIndex((c) => c.id === id);
     return all.sort((a, b) => at(a.id) - at(b.id));
 }
@@ -68,18 +70,19 @@ Object.keys(UNITS).forEach((unit) => fixture.screens().forEach(([name, over, stO
     eq(out.map((it) => it.label), [], `${unit} ${name}: items and their focus ring in view`);
 }));
 
-// the Apps tab: the seven tabs, the two halves, and a large card per app that is not installed, with Install
+// the Apps tab: the seven tabs, the two halves, and a large card per app, installed or not (3.6.3), with Install or Update where there is one
 const NAV = ['Home', 'Apps', 'Tools', 'Installed', 'Updates', 'News', 'Settings'];
 let f = screen('store', { view: 'community' });
 eq(f.labels.slice(0, 10), NAV.concat(['Made by BCS', 'Community', 'Restart now']));
 const cards = f.values.grid.items;
-eq(cards.map((c) => c.id), ['car_vitals', 'drive_recorder'], 'what can be installed: nothing that is installed, no tool, nothing for another head unit');
-eq(f.labels.slice(10), ['M Vitals', 'Install', 'Drive Recorder', 'Install'], 'each card, then its button');
-ok(cards.every((c) => c.btnAct.do === 'install' && c.btnAct.id === c.id && c.kind === 'app' && c.src === ''), 'the button installs it; no source is named');
+eq(cards.map((c) => c.id), ['doom', 'gauges', 'car_vitals', 'extended_dashboard', 'drive_recorder', 'vehicle_control'], 'every app, in the list\'s order: no tool, nothing for another head unit');
+eq(cards.map((c) => c.btn || ''), ['', 'Update', 'Install', '', 'Install', 'Try again'], 'a button where there is something to do');
+eq(f.labels.filter((l) => l === 'Install').length > 0, true, 'and it can be pressed');
+ok(cards.every((c) => (!c.btn || (c.btnAct.do === 'install' && c.btnAct.id === c.id)) && c.kind === 'app' && c.src === ''), 'the button installs it; no source is named');
 eq([f.values.viewAll.act, f.values.viewInstalled.act, f.values.viewAll.style, f.values.viewInstalled.style], [{ do: 'view', view: 'all' }, { do: 'view', view: 'community' }, 'seg', 'segOn'], 'the open half is lit');
 f = screen('store');
-eq([f.values.grid.items, f.values.grid.empty], [[], 'You have every BCS app. Find them under Installed.'], 'BCS\'s half: its one app is installed');
-eq(screen('store', { secret: false }).values.grid.empty, 'Restart the head unit to finish setup', 'without the updater\'s key: not "you have every app"');
+eq(f.values.grid.items.map((t) => [t.id, t.sub, t.btn]), [['bcs_store', 'Installed', undefined]], 'BCS\'s half: its one app is installed, and stays');
+{ const st = Object.assign(fixture.state(), { busy: null }); eq(frame(fixture.model({ tab: 'store', secret: false }, st), { textScale: 1, focus: 0, scroll: {} }).values.subtitle.text, 'Restart the head unit to finish setup', 'without the updater\'s key: what to do'); }
 // Installed: every app on the car, or every tool; what waits comes first
 f = screen('owned');
 eq(f.labels.slice(0, 7), NAV);
@@ -98,7 +101,24 @@ ok(f.values.homeApps.items.length >= 4 && f.values.homeApps.items.every((t) => !
     st.components.push(Object.assign({}, st.components.find((c) => c.id === 'bcs_store'), { id: 'bcs_nav', title: 'BCS NAV', installed: null, status: 'available' }));
     const g = frame(fixture.model({ tab: 'home' }, st), { textScale: 1, focus: 0, scroll: {} });
     eq([g.values.hero.title, g.values.hero.art, g.values.hero.act.page.id], ['BCS NAV', 'map', 'bcs_nav']);
-    eq(frame(fixture.model({ tab: 'store' }, st), { textScale: 1, focus: 0, scroll: {} }).values.grid.items.map((t) => t.id), ['bcs_nav'], 'and BCS\'s half of Apps offers it');
+    // BCS CLUSTER (FEATURED, src/bcs_config.js) takes the banner once it is listed, installed or not, its test build too; not on a head unit it is not for
+    const nav = st.components[st.components.length - 1], hero = (over) => { const s2 = Object.assign({}, st, { components: st.components.concat(Object.assign({}, nav, { id: 'bcs_cluster_theme', title: 'BCS CLUSTER' }, over)) });
+        const v = frame(fixture.model({ tab: 'home' }, s2), { textScale: 1, focus: 0, scroll: {} }).values; ok(v.homeApps.items.some((t) => t.id === 'bcs_nav') === (v.hero.act.page.id !== 'bcs_nav'), 'the other one is in the row'); return [v.hero.act.page.id, v.hero.art, v.hero.tag]; };
+    const CL = 'Premium cluster themes, each with its own HUD';
+    eq(hero({}), ['bcs_cluster_theme', '', CL]);
+    eq(hero({ installed: '1.31.0', status: 'current' }), ['bcs_cluster_theme', '', CL]);
+    eq(hero({ id: 'bcs_cluster_theme_dev' }), ['bcs_cluster_theme_dev', '', CL]);
+    eq(hero({ compat: 'no' })[0], 'bcs_nav');
+    {   // its page: BCS's own words, whole (the page has five lines)
+        const s2 = Object.assign({}, st, { components: st.components.concat(Object.assign({}, nav, { id: 'bcs_cluster_theme', title: 'BCS CLUSTER', description: 'the package\'s' })) });
+        const v = frame(fixture.model({ stack: [{ name: 'main' }, { name: 'app', id: 'bcs_cluster_theme', source: nav.source, listed: 'bcs_cluster_theme' }] }, s2), { textScale: 1, focus: 0, scroll: {} }).values;
+        ok(/^Transform your iDrive 7 cluster/.test(v.desc.text) && v.desc.text.length < 215, 'the words of its page');
+    }
+    {   // its picture is asked for with the page's others
+        const s2 = Object.assign({}, st, { components: st.components.concat(Object.assign({}, nav, { id: 'bcs_cluster_theme', title: 'BCS CLUSTER', icon: '/tmp/cluster.png' })) });
+        ok(frame(fixture.model({ tab: 'home' }, s2), { textScale: 1, focus: 0, scroll: {} }).icons.includes('/tmp/cluster.png'), 'the banner\'s picture is loaded');
+    }
+    eq(frame(fixture.model({ tab: 'store' }, st), { textScale: 1, focus: 0, scroll: {} }).values.grid.items.map((t) => t.id), ['bcs_nav', 'bcs_store'], 'and BCS\'s half of Apps offers it');
     // a search finds apps and tools, installed or not, as a list
     const q = frame(fixture.model({ tab: 'store', query: 'er' }, st), { textScale: 1, focus: 0, scroll: {} });
     eq(q.screen, 'found');
@@ -139,7 +159,7 @@ ok(f.values.homeApps.items.length >= 4 && f.values.homeApps.items.every((t) => !
     st.components.push(Object.assign({}, st.components.find((c) => c.id === 'bcs_store'),
         { id: 'bcs_youtube', title: 'YouTube', version: '1.0.3', installed: null, status: 'available', source: 'bcs-apps' }));
     const g = frame(fixture.model({ tab: 'store' }, st), { textScale: 1, focus: 0, scroll: {} });
-    eq(g.values.grid.items.map((c) => c.id), ['bcs_youtube'], 'BCS YouTube is in BCS\'s half of Apps');
+    eq(g.values.grid.items.map((c) => c.id), ['bcs_youtube', 'bcs_store'], 'BCS YouTube is in BCS\'s half of Apps');
     const s = frame(fixture.model({ tab: 'sources' }, st), { textScale: 1, focus: 0, scroll: {} });
     const sLabels = s.items.map((i) => i.label);
     ok(sLabels.every((l) => l !== 'bcs-asia/app-store' && l !== 'bcs-asia/bcs-apps'), 'neither BCS source is listed on the Sources tab');
@@ -153,7 +173,7 @@ ok(f.values.homeApps.items.length >= 4 && f.values.homeApps.items.every((t) => !
     st.components.push(Object.assign({}, st.components.find((c) => c.id === 'bcs_store'),
         { id: 'bcs_youtube', title: 'YouTube', version: '1.0.3', installed: null, status: 'available', source: 'bcs-apps-id7' }));
     const g = frame(fixture.model({ tab: 'store' }, st), { textScale: 1, focus: 0, scroll: {} });
-    eq(g.values.grid.items.map((c) => c.id), ['bcs_youtube'], 'BCS YouTube is in BCS\'s half of Apps');
+    eq(g.values.grid.items.map((c) => c.id), ['bcs_youtube', 'bcs_store'], 'BCS YouTube is in BCS\'s half of Apps');
     const s = frame(fixture.model({ tab: 'sources' }, st), { textScale: 1, focus: 0, scroll: {} });
     ok(s.items.every((i) => i.label !== 'https://github.com/bcs-asia/bcs-apps/releases/download/id7/catalog.json'), 'the release-asset URL is not listed on the Sources tab either');
 }

@@ -1,0 +1,7 @@
+b1b3806ea820766b11bbf6ca7a980bad2136eeb964bae1814a20804fa834ef6c  release-assets/v3.6.4/RELEASE_NOTES.md
+2b68378bfd0615b1715d75aeceb25bc1c8d63fea2ba5be5c22c9fa4c137cb831  release-assets/v3.6.4/SETUP.md
+77ccfc3a7a6b61d1035e21ba619f0ccf2c0cb49257a4354bfc238fdaa5cbbe33  release-assets/v3.6.4/UPGRADE.md
+ccd7c9bfd7a7d2c434b503c011d5c6b5cf15feaa98be76c547f9bf30b77ce00d  release-assets/v3.6.4/bcs-tools@1.1.0.tgz
+fde27bf6c3ccc15aaa779fa3726ab981bd50b781a9cc0f0d00cf2f5fabca611a  release-assets/v3.6.4/bcs_store.png
+bcda397af6fa0fd1bc2a39bc43677cdcf11642ac35d901c488bb75a791e8b62f  release-assets/v3.6.4/bcs_store@3.6.4.tgz
+efa9256a5d72a6dd00c8397df1c9a244918bd7cae7af5898c696db45aa874ef2  release-assets/v3.6.4/catalog.json
