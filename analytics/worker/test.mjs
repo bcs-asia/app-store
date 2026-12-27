@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import worker, { shorten } from './src/index.js';
+import { monthsOn, today } from './src/cluster.js';
 
 function d1() {
     const db = new DatabaseSync(':memory:');
@@ -262,7 +263,7 @@ test('activating a car by its code and VIN; locking only the cars that are not',
     // the customer calls: the code from the popup (capitals) and the VIN
     assert.equal((await post('/api/activate', { id: 'CCCCCCCC', vin: 'SHORT' }))[0], 400);
     assert.equal((await post('/api/activate', { id: 'C', vin: V2 }))[0], 400);
-    assert.equal((await post('/api/activate', { id: '99999999', vin: V2 }))[0], 404);
+    assert.equal((await post('/api/deactivate', { id: '99999999' }))[0], 404);
     assert.deepEqual(await post('/api/activate', { id: 'CCCCCCCC', vin: V2.toLowerCase() }), [200, { ok: true }]);
     assert.equal(await open(cust), true, 'open at its next check-in');
     let s = await (await call(env, 'GET', '/api/stats', undefined, auth)).json();
@@ -352,7 +353,8 @@ test('a GitHub install: locked, activated by car code and VIN, opens and stays o
     let l = make('3.5.2'); l.begin(); l.hold();
     assert.equal(l.wanted(), true, 'locked before the restart');
     const code = ID.slice(0, 8).toUpperCase();
-    assert.equal((await post('/api/activate', { id: code, vin: VIN }))[0], 404, 'not known to BCS before its first check-in');
+    assert.deepEqual(await post('/api/activate', { id: code, vin: VIN }), [200, { ok: true, waiting: true }], 'before its first check-in: kept');
+    assert.deepEqual(await post('/api/deactivate', { id: code }), [200, { ok: true }], 'and taken back');
     key = true; l = make('3.5.2'); l.begin();
     assert.equal(l.wanted(), true, 'locked after the restart, before the answer');
     await ask(l, '3.5.2');
@@ -407,3 +409,86 @@ test('need-vin: every car without a registered chassis number is locked, protect
     assert.match(await exportCsvText(env, auth), /aaaaaaaa.*,no,yes,/);
 });
 const exportCsvText = async (env, auth) => (await call(env, 'GET', '/api/export.csv', undefined, auth)).text();
+
+test('a car activated by its code before its first check-in opens after the restart', async () => {
+    const { createRequire } = await import('node:module');
+    const { mkdtempSync, writeFileSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const { Lock } = createRequire(import.meta.url)('../../apps/bcs_store/src/bcs_lock.js');
+    const env = { DB: d1(), DASH_TOKEN: 's3cret', GET_RAW: async () => new Response('nope', { status: 404 }) };
+    const post = async (p, b) => { const r = await call(env, 'POST', p, b || {}, { authorization: 'Bearer s3cret' }); return [r.status, await r.json()]; };
+    const VIN = 'WBA00000000000001', code = ID.slice(0, 8).toUpperCase(), OTHER = 'aaaaaaaa-0000-4000-8000-000000000000';
+    const ask = async (id) => (await (await call(env, 'GET', `/v1/feed.json?id=${id}&v=3.5.7&hmi=ID7`)).json()).components.map((c) => c.id);
+    await post('/api/protect-existing'); await post('/api/need-vin', { on: true });
+    assert.equal((await post('/api/activate', { id: code, vin: 'SHORT' }))[0], 400);
+    assert.deepEqual(await post('/api/activate', { id: code, vin: VIN }), [200, { ok: true, waiting: true }]);
+    assert.deepEqual(await ask(OTHER), ['bcs-remote-lock'], 'another car stays locked');
+    const dir = mkdtempSync(join(tmpdir(), 'bcs-early-'));
+    writeFileSync(join(dir, 'install-id'), ID);
+    let key = false;
+    const make = () => new Lock({ dir, version: () => '3.5.7', known: () => false, held: () => !key });
+    let l = make(); l.begin(); l.hold(); assert.equal(l.wanted(), true);
+    key = true; l = make(); l.begin();
+    const got = await ask(ID);
+    assert.deepEqual(got, ['bcs-activated']);
+    l.applyFeed(got.map((id) => ({ id }))); assert.equal(l.wanted(), false, 'open at its first check-in');
+    assert.equal(env.DB.raw.prepare("SELECT COUNT(*) AS n FROM settings WHERE k LIKE 'early:%'").get().n, 0, 'used once');
+    assert.equal((await post('/api/activate', { id: 'bbbbbbbb', vin: VIN }))[0], 409, 'a VIN another car has');
+    await post('/api/activate', { id: 'aaaaaaab', vin: 'WBA00000000000002' });
+    env.DB.raw.exec("UPDATE settings SET v = 'WBA00000000000002 1' WHERE k = 'early:aaaaaaab'");
+    assert.deepEqual(await ask('aaaaaaab-0000-4000-8000-000000000000'), ['bcs-remote-lock'], 'after 30 days: no more');
+});
+
+test('search: by car code and by chassis number, whole or a part', async () => {
+    const env = { DB: d1(), DASH_TOKEN: 's3cret', GET_RAW: async () => new Response('nope', { status: 404 }) };
+    const auth = { authorization: 'Bearer s3cret' };
+    const post = async (p, b, h) => { const r = await call(env, 'POST', p, b || {}, h || auth); return [r.status, await r.json()]; };
+    const A = 'c429b3d5-0000-4000-8000-000000000000', B = 'c4290000-0000-4000-8000-000000000001', VA = 'WBA00000000CG9711', VB = 'WBS11111111AB1234';
+    await call(env, 'GET', `/v1/feed.json?id=${A}&v=3.5.10&hmi=ID7&vin=${VA}`); await call(env, 'GET', `/v1/feed.json?id=${B}&v=3.5.10&hmi=ID8`);
+    await post('/api/activate', { id: 'C4290000', vin: VB });
+    const ids = async (q) => (await post('/api/search', { q }))[1].cars.map((c) => c.id).sort();
+    assert.equal((await post('/api/search', { q: 'C429' }, { authorization: 'Bearer wrong' }))[0], 401);
+    for (const q of ['', 'C4', '%%%', '___', null]) { assert.equal((await post('/api/search', { q }))[0], 400, `${q}: too short`); }
+    assert.deepEqual(await ids('C429B3D5'), ['c429b3d5'], 'a car code');
+    assert.deepEqual(await ids('c429'), ['c4290000', 'c429b3d5'], 'the start of one');
+    assert.deepEqual(await ids(VA.toLowerCase()), ['c429b3d5'], 'the number the car sent');
+    assert.deepEqual(await ids(' CG9 711 '), ['c429b3d5'], 'its end, with spaces');
+    assert.deepEqual(await ids('AB1234'), ['c4290000'], 'the number typed at the activation');
+    assert.deepEqual(await ids('ZZZ999'), []);
+    const [, one] = await post('/api/search', { q: 'C4290000' });
+    assert.deepEqual([one.cars[0].activated, one.cars[0].vin, one.cars[0].hmi, one.more], [1, VB, 'ID8', false]);
+    assert.ok(!JSON.stringify(one).includes(B), 'the full install id never leaves the server');
+    await post('/api/activate', { id: 'DDDD1111', vin: 'WBA22222222222222' });
+    assert.deepEqual((await post('/api/search', { q: 'DDDD' }))[1].waiting.map((w) => w.id), ['dddd1111'], 'a car activated before its first check-in');
+    assert.equal((await post('/api/search', { q: '2222222' }))[1].waiting.length, 1);
+});
+
+test('BCS Cluster: six months from the first check-in, kept with the car, renewed, turned off and on', async () => {
+    const env = { DB: d1(), DASH_TOKEN: 's3cret', GET_RAW: async () => new Response('{"items":[]}') };
+    const A = '3fa9c21b-0000-4000-8000-000000000001', B = '71d0e4aa-0000-4000-8000-000000000002', V = 'WBASAMPLE00E12345';
+    const lic = async (id, more) => (await (await call(env, 'GET', `/v1/feed.json?id=${id}&v=3.6.1&hmi=ID7${more}`)).json()).components.map((c) => c.id).filter((x) => /^bcs-lic-/.test(x));
+    const api = async (what, b, tok) => { const r = await call(env, b ? 'POST' : 'GET', `/api/cluster${what}`, b || undefined, { authorization: `Bearer ${tok || 's3cret'}` }); return [r.status, await r.json()]; };
+    const t = today(Math.floor(Date.now() / 1000)), six = monthsOn(t, 6);
+    assert.deepEqual([monthsOn('20261226', 6), monthsOn('20270831', 6)], ['20270626', '20280229']);
+    assert.deepEqual(await lic(A, ''), [], 'a Store that does not say so hears nothing'); assert.deepEqual(await lic(A, '&cl=x'), []);
+    assert.deepEqual(await lic(A, '&cl=1.30.0'), [`bcs-lic-cluster-on-${six}`]);
+    env.DB.raw.exec("UPDATE clusters SET starts = '20260101', ends = '20260701'");
+    assert.deepEqual(await lic(A, '&cl=1.30.1&vin=' + V), ['bcs-lic-cluster-on-20260701'], 'a later check-in begins nothing anew');
+    assert.deepEqual(await lic(B, '&cl=1.30.1&vin=' + V), ['bcs-lic-cluster-on-20260701'], 'nor does the same car under a new id');
+    assert.equal(env.DB.raw.prepare('SELECT COUNT(*) AS n FROM clusters').get().n, 1);
+    // the chassis number only at the second check-in of a new id
+    assert.deepEqual(await lic(A, '&cl=1.30.1'), ['bcs-lic-cluster-on-20260701'], 'the chassis number is known by the id');
+    env.DB.raw.exec('DELETE FROM activations'); const C = 'c0c0c0c0-0000-4000-8000-000000000003'; assert.deepEqual(await lic(C, '&cl=1.30.1'), [`bcs-lic-cluster-on-${six}`]); assert.deepEqual(await lic(C, '&cl=1.30.1&vin=' + V), ['bcs-lic-cluster-on-20260701']); assert.equal(env.DB.raw.prepare('SELECT COUNT(*) AS n FROM clusters').get().n, 1);
+    // the page
+    assert.equal((await api('', null, 'no'))[0], 401); assert.equal((await api('/off', { id: V }, 'no'))[0], 401);
+    let [, d] = await api(''); assert.deepEqual([d.installed, d.active, d.expired, d.off, d.cars[0].id, d.cars[0].vin], [1, 0, 1, 0, 'c0c0c0c0', V]); assert.ok(!JSON.stringify(d).includes(C), 'never the whole id');
+    assert.equal((await api('/search', { q: 'e12345' }))[1].cars.length, 1); assert.equal((await api('/search', { q: 'C0C0' }))[1].cars.length, 1); assert.equal((await api('/search', { q: '%%%' }))[0], 400); assert.equal((await api('/search', { q: 'zzz' }))[1].cars.length, 0);
+    assert.deepEqual((await api('/renew', { id: 'C0C0C0C0' }))[1].ends, six, 'over: from today'); assert.equal((await api('/renew', { id: V }))[1].ends, monthsOn(six, 6), 'not over: from its last day');
+    assert.equal((await api('/off', { id: V }))[1].off, 1); assert.deepEqual(await lic(C, '&cl=1.30.1'), [`bcs-lic-cluster-off-${monthsOn(six, 6)}`]); assert.equal((await api('/on', { id: 'c0c0c0c0' }))[1].off, 0);
+    assert.equal((await api('/renew', { id: V, ends: '2027-02-30' }))[0], 400); assert.equal((await api('/renew', { id: V, ends: '2028-01-31' }))[1].ends, '20280131'); assert.deepEqual(await lic(C, '&cl=1.30.1'), ['bcs-lic-cluster-on-20280131']);
+    assert.equal((await api('/off', { id: 'c0c0' }))[0], 400); assert.equal((await api('/off', { id: 'ffffffff' }))[0], 404); assert.equal((await api('/x', { id: V }))[0], 404);
+    const page = await call(env, 'GET', '/cluster'); assert.equal(page.status, 200); assert.match(await page.text(), /BCS Cluster licenses/);
+    // the database without the new table: the feed answers as before
+    env.DB.raw.exec('DROP TABLE clusters'); assert.deepEqual(await lic(C, '&cl=1.30.1'), []);
+});

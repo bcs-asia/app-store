@@ -4,10 +4,11 @@
 
 The Store sends car statistics to the BCS server so BCS can plan better, and so BCS can tell which cars are activated.
 
-It sends: a random install ID (made at the first check-in), the Store version, your iDrive version (7 or 8), each time the car's
+It sends: a random install ID (made at the first check-in), the Store version, your iDrive version (7 or 8) and, if BCS Cluster is
+installed, its version, each time the car's
 updater reads the BCS feed (when the Store or its News page opens, and every six hours) with internet. The server also sees your
 internet connection: it works out your **country, region and city** from it and keeps a **shortened internet address** (the last
-part removed). This channel never receives your name, accounts, GPS position, the apps you install or anything you type. Your
+part removed). This channel never receives your name, accounts, GPS position, the other apps you install or anything you type. Your
 car's chassis number (VIN), once the Store knows it, is sent with it - see below - and is kept alongside this install's record
 so BCS staff can look up which car an install belongs to.
 
@@ -22,6 +23,11 @@ so BCS staff can identify which car an install belongs to: to activate it, to fi
 out to have been installed without BCS's authorization. The VIN comes from the technician who set the car up (with the BCS
 Installer) or, when there is none, is read by the Store from the head unit itself. BCS staff can also enter the VIN you give them,
 with the car code the Store shows, when they activate your car.
+
+## BCS Cluster's license
+
+If BCS Cluster is on the car, BCS keeps the start and the last day of its license with this install's record and the chassis number, and
+can renew it or turn BCS Cluster off from its server. The car reads this with its check-in.
 
 ## Remote lock
 

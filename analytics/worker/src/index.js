@@ -19,19 +19,24 @@
  *   GET  /api/activation-lookup?vin=  Authorization: Bearer <DASH_TOKEN>   3.4.39: this car's install id prefix (and
  *                                                               when it activated), for support when a customer gives their chassis number - the
  *                                                               only place a VIN and an install id ever meet, and only on this one deliberate lookup
+ *   POST /api/search      Authorization: Bearer <DASH_TOKEN>  { q }           3.5.11: cars by car code or any part of the VIN
  *   POST /api/activate    Authorization: Bearer <DASH_TOKEN>  { id, vin, move? }   3.4.59: this car (id: its car code, the
  *                                                               8-char prefix) is activated under this VIN and unlocked. 409 when
- *                                                               another car has the VIN, unless move is true
+ *                                                               another car has the VIN, unless move is true. A code that has not
+ *                                                               checked in yet is kept 30 days for its first check-in (waiting: true)
  *   POST /api/deactivate  Authorization: Bearer <DASH_TOKEN>  { id }          3.4.59: takes it back, and locks the car
  *   POST /api/lock-unregistered  Authorization: Bearer <DASH_TOKEN>           3.4.59: locks every car that is not activated
  *   POST /api/auto-lock   Authorization: Bearer <DASH_TOKEN>  { on }          3.4.59: new installs start locked unless activated
  *   POST /api/need-vin    Authorization: Bearer <DASH_TOKEN>  { on }          3.5.2: every car without a registered chassis number is locked
  *   POST /api/protect-existing  Authorization: Bearer <DASH_TOKEN>        3.4.59: mark every current car safe before locking
+ *   GET  /cluster, /api/cluster...                             3.6.1: BCS Cluster's licenses (src/cluster.js); the Store adds &cl= to the feed request
  *   GET  /           the dashboard (asks for the token)
  * The address is shortened before it is kept (IPv4 a.b.c.0, IPv6 its first three groups); location is Cloudflare's
  * country, region and city for the connection. The lock/unlock actions above take only the 8-char id prefix the
  * dashboard shows, never the full install id - /api/stats itself never sends that out (see its own test). */
 import { DASHBOARD } from './dashboard.js';
+import { CLUSTER_PAGE } from './cluster_page.js';
+import { api as clusterApi, checkIn } from './cluster.js';
 
 const ONLINE_S = 10 * 60;          // online: heard from in the last ten minutes (two pings missed = gone)
 const THROTTLE_S = 30;             // a check-in sooner than this after the last one is ignored
@@ -126,11 +131,31 @@ async function recordActivation(env, id, vin, now) {
     } catch (e) { /* best-effort, like the feed answers anyway on a record() failure above */ }
 }
 
+/* A car activated before its first check-in: a Store without the updater's key shows its car code but cannot ask BCS before a restart.
+ * /api/activate keeps code and VIN (settings 'early:<code>', no new table); the first check-in with that code takes it, once. */
+const EARLY_S = 30 * 86400;
+const earlyKey = (code) => `early:${code}`;
+async function claimEarly(env, id, now) {
+    const k = earlyKey(id.slice(0, 8));
+    const row = await env.DB.prepare('SELECT v FROM settings WHERE k = ?').bind(k).first();
+    if (!row) { return false; }
+    const [vin, at] = row.v.split(' ');
+    const ok = VIN.test(vin) && now - Number(at) <= EARLY_S;
+    if (ok) {
+        await env.DB.prepare('UPDATE registrations SET active = 0 WHERE vin = ? AND install_id != ?').bind(vin, id).run();
+        await env.DB.prepare("INSERT OR IGNORE INTO registrations (install_id, vin, active, how, at) VALUES (?, ?, 1, 'staff', ?)").bind(id, vin, now).run();
+        await env.DB.prepare('UPDATE installs SET locked = 0 WHERE id = ?').bind(id).run();
+    }
+    await env.DB.prepare('DELETE FROM settings WHERE k = ?').bind(k).run();
+    return ok;
+}
+
 /* Whether this install is activated. One nobody has decided on yet is, for good, when its VIN was activated before: on
  * another install of the same car, or with the BCS Installer. One BCS took back stays so, also under a new install id. */
 export async function activated(env, id, now) {
     const own = await env.DB.prepare('SELECT active FROM registrations WHERE install_id = ?').bind(id).first();
     if (own) { return !!own.active; }
+    if (await claimEarly(env, id, now)) { return true; }
     const car = await env.DB.prepare('SELECT vin FROM activations WHERE install_id = ?').bind(id).first();
     if (!car || !car.vin) { return false; }
     const same = await env.DB.prepare('SELECT MAX(active) AS active FROM registrations WHERE vin = ?').bind(car.vin).first();
@@ -173,7 +198,7 @@ const autoLock = async (db) => ((await db.prepare("SELECT v FROM settings WHERE 
  * (a PNG of up to 128 KiB, announcements/<id>.png). 3.4.33: when `locked` is true (this install's own row says so),
  * the remote-lock marker (LOCK_ID) goes in first - a component shaped just like any other so the updater accepts it
  * without complaint, but src/bcs_lock.js on the Store only ever looks at its id. */
-export function feedCatalog(news, origin, locked, active) {
+export function feedCatalog(news, origin, locked, active, license) {
     const list = news && Array.isArray(news.items) ? news.items : [];
     const seen = new Set();
     const components = [];
@@ -186,6 +211,7 @@ export function feedCatalog(news, origin, locked, active) {
         components.push({ id: ACTIVE_ID, kind: 'app', title: 'BCS Store activated', description: 'Activated by BCS', version: '1.0.0', author: '1970-01-01', optional: true,
             mguHmi: ['ID7', 'ID8'], artifact: { name: `${ACTIVE_ID}@1.0.0.tgz`, size: 1, sha256: NO_SHA, url: `${origin}/v1/none.tgz` } });
     }
+    if (license) { components.push(license); }
     for (const x of list) {
         const id = `bcsnews-${String((x && x.id) || '').toLowerCase().replace(/[^a-z0-9_-]+/g, '-')}`.slice(0, 64).replace(/-+$/, '');
         const title = String((x && x.title) || '').replace(/\s+/g, ' ').trim().slice(0, 80);
@@ -197,6 +223,27 @@ export function feedCatalog(news, origin, locked, active) {
         components.push(c);
     }
     return { schema: 2, components };
+}
+
+/* What the dashboard shows of a car: never the full install id. */
+const CARS = `SELECT substr(i.id, 1, 8) AS id, i.first_seen AS firstSeen, i.last_seen AS lastSeen, i.ver, i.hmi,
+            i.country, i.region, i.city, i.ip, i.pings, ${LOCKED} AS locked,
+            ${ACTIVE} AS activated, COALESCE(r.how, '') AS how, COALESCE(NULLIF(r.vin, ''), a.vin) AS vin, a.vin AS carVin
+            FROM ${JOINED}`;
+
+/* The dashboard's search, over every car: the start of a car code, or any part of a chassis number (the last 7 characters are what people
+ * read out). Letters and digits only are left of what was typed, so nothing in it is a pattern. */
+export async function search(db, text, now) {
+    const t = String(text || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 17);
+    if (t.length < 3) { return null; }
+    const code = /^[0-9A-F]{3,8}$/.test(t) ? `${t.toLowerCase()}%` : '';
+    const { results } = await db.prepare(`${CARS} WHERE (?1 != '' AND i.id LIKE ?1) OR r.vin LIKE ?2 OR a.vin LIKE ?2 ORDER BY i.last_seen DESC LIMIT 51`).bind(code, `%${t}%`).all();
+    // activated by their code before their first check-in (claimEarly): not in the list of cars yet
+    const early = (await db.prepare("SELECT k, v FROM settings WHERE k LIKE 'early:%'").all()).results || [];
+    const waiting = early.map((e) => ({ id: e.k.slice(6), vin: e.v.split(' ')[0], at: Number(e.v.split(' ')[1]) || 0 }))
+        .filter((e) => now - e.at <= EARLY_S && ((code && e.id.startsWith(t.toLowerCase())) || e.vin.includes(t)));
+    const cars = results || [];
+    return { now, onlineWindow: ONLINE_S, needVin: await needVin(db), cars: cars.slice(0, 50), more: cars.length > 50, waiting };
 }
 
 export async function stats(db, now) {
@@ -217,10 +264,7 @@ export async function stats(db, now) {
         // the dashboard's Lock/Unlock buttons send that same prefix back and the server matches it with LIKE.
         // 3.4.40: PRIVACY.md now says the chassis number (VIN) is kept alongside this install's record, so it's
         // joined in here too, same as the CSV export.
-        recent: await all(`SELECT substr(i.id, 1, 8) AS id, i.first_seen AS firstSeen, i.last_seen AS lastSeen, i.ver, i.hmi,
-            i.country, i.region, i.city, i.ip, i.pings, ${LOCKED} AS locked,
-            ${ACTIVE} AS activated, COALESCE(r.how, '') AS how, COALESCE(NULLIF(r.vin, ''), a.vin) AS vin, a.vin AS carVin
-            FROM ${JOINED} ORDER BY i.last_seen DESC LIMIT 100`)
+        recent: await all(`${CARS} ORDER BY i.last_seen DESC LIMIT 100`)
     };
 }
 
@@ -228,9 +272,14 @@ export default {
     async fetch(request, env) {
         const url = new URL(request.url);
         const now = Math.floor(Date.now() / 1000);
-        if (request.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
-            return new Response(DASHBOARD, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store',
+        if (request.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html' || url.pathname === '/cluster')) {
+            return new Response(url.pathname === '/cluster' ? CLUSTER_PAGE : DASHBOARD, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store',
                 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'" } });
+        }
+        if (url.pathname === '/api/cluster' ? request.method === 'GET' : (request.method === 'POST' && url.pathname.startsWith('/api/cluster/'))) {
+            const auth = request.headers.get('authorization') || '';
+            if (!env.DASH_TOKEN || !same(auth, `Bearer ${env.DASH_TOKEN}`)) { return json({ error: 'unauthorized' }, 401); }
+            return clusterApi(env, url.pathname, request.method === 'POST' ? await body(request) : null, now);
         }
         if (request.method === 'GET' && url.pathname === '/api/stats') {
             const auth = request.headers.get('authorization') || '';
@@ -274,6 +323,14 @@ export default {
                 UNION ALL SELECT install_id, activated_at FROM activations WHERE vin = ?1 LIMIT 1`).bind(vin).first();
             return json(row ? { found: true, id: row.install_id.slice(0, 8), activatedAt: iso(row.activated_at) } : { found: false });
         }
+        // 3.5.11: POST, so that a chassis number is in no address or log
+        if (request.method === 'POST' && url.pathname === '/api/search') {
+            const auth = request.headers.get('authorization') || '';
+            if (!env.DASH_TOKEN || !same(auth, `Bearer ${env.DASH_TOKEN}`)) { return json({ error: 'unauthorized' }, 401); }
+            const b = await body(request);
+            const found = await search(env.DB, b && b.q, now);
+            return found ? json(found) : json({ error: 'Type at least 3 letters or digits.' }, 400);
+        }
         // 3.4.59: activating a car by its car code and VIN, and the lock for the cars that are not activated
         if (request.method === 'POST' && ['/api/activate', '/api/deactivate', '/api/lock-unregistered', '/api/auto-lock', '/api/need-vin', '/api/protect-existing'].includes(url.pathname)) {
             const auth = request.headers.get('authorization') || '';
@@ -303,7 +360,19 @@ export default {
             const code = String((b && b.id) || '').toLowerCase();
             if (!ID_PREFIX.test(code)) { return json({ error: 'The car code is 8 characters, 0-9 and A-F.' }, 400); }
             const found = (await env.DB.prepare('SELECT id FROM installs WHERE id LIKE ?').bind(`${code}%`).all()).results || [];
-            if (found.length !== 1) { return json({ error: found.length ? 'More than one car has this code.' : 'No car with this code has checked in.' }, 404); }
+            if (found.length > 1) { return json({ error: 'More than one car has this code.' }, 404); }
+            if (!found.length) {
+                if (url.pathname === '/api/deactivate') {
+                    const gone = await env.DB.prepare('DELETE FROM settings WHERE k = ?').bind(earlyKey(code)).run();
+                    return gone.meta && gone.meta.changes ? json({ ok: true }) : json({ error: 'No car with this code has checked in.' }, 404);
+                }
+                const early = String(b.vin || '').trim().toUpperCase();
+                if (!VIN.test(early)) { return json({ error: 'The VIN is 17 characters, without I, O or Q.' }, 400); }
+                const has = await env.DB.prepare('SELECT install_id FROM registrations WHERE vin = ? AND active = 1').bind(early).first();
+                if (has && b.move !== true) { return json({ error: 'in use', other: has.install_id.slice(0, 8) }, 409); }
+                await env.DB.prepare('INSERT INTO settings (k, v) VALUES (?1, ?2) ON CONFLICT(k) DO UPDATE SET v = ?2').bind(earlyKey(code), `${early} ${now}`).run();
+                return json({ ok: true, waiting: true });
+            }
             const id = found[0].id;
             const keep = (vin, active) => env.DB.prepare(`INSERT INTO registrations (install_id, vin, active, how, at) VALUES (?1, ?2, ?3, 'staff', ?4)
                 ON CONFLICT(install_id) DO UPDATE SET vin = CASE WHEN ?2 != '' THEN ?2 ELSE registrations.vin END, active = ?3, how = 'staff', at = ?4`).bind(id, vin, active, now).run();
@@ -334,6 +403,7 @@ export default {
             const id = url.searchParams.get('id') || '';
             let locked = false;
             let active = false;
+            let license = null;
             if (UUID.test(id)) {
                 let fresh = false;
                 try { fresh = !(await env.DB.prepare('SELECT 1 FROM installs WHERE id = ?').bind(id).first()); } catch (e) { fresh = false; }
@@ -354,13 +424,15 @@ export default {
                     locked = !!(row && row.locked);
                     active = !!(row && row.active) && knowsActive(url.searchParams.get('v'));
                 } catch (e) { locked = false; }
+                const cl = url.searchParams.get('cl');
+                if (cl) { try { license = await checkIn(env, id, cl, url.origin, now); } catch (e) { license = null; } }      // (the table not made yet: no word on it)
             }
             let news = null;
             try {
                 const r = await get(`${RAW}news.json`);
                 news = r.ok ? JSON.parse(await r.text()) : null;
             } catch (e) { news = null; }
-            return new Response(JSON.stringify(feedCatalog(news, url.origin, locked, active)), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+            return new Response(JSON.stringify(feedCatalog(news, url.origin, locked, active, license)), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
         }
         const img = request.method === 'GET' && /^\/v1\/img\/([^/]+)$/.exec(url.pathname);
         if (img && IMG.test(img[1])) {

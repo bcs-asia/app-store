@@ -1,5 +1,24 @@
 # Changelog
 
+## 3.6.4
+
+- BCS CLUSTER: a new line on its card and Home's banner, and a clearer text on its page.
+
+## 3.6.3
+
+- Apps shows every app, installed or not, each with its state, in BCS's half and the community's. An app stays in its place once it is
+  installed. Tools already did; Installed still lists only what is on the car. The Store's own card comes last.
+
+## 3.6.2
+
+- Home's banner features BCS CLUSTER on iDrive 7 once it is released; until then, and on iDrive 8, it stays BCS NAV.
+- The banner's app shows its own picture; Home did not load it, so a letter could stand there.
+
+## 3.6.1
+
+- BCS Cluster's license: when BCS Cluster is on the car, the Store's check-in says so with its version, and BCS's answer carries the
+  license to BCS Cluster. A check-in is made when BCS Cluster is installed or updated.
+
 ## 3.6.0
 
 - New: BCS Updater. On a car where another Store stays, BCS Store now has an updater of its own beside that Store's. It comes with

@@ -6,4 +6,7 @@
  * STATS_URL: kept empty; the Store app cannot look up internet names itself (getaddrinfo ENOTFOUND on the car). */
 /* FEED_ENABLED: on in 3.4.0 with its safeguards (one fixed install id, one feed source, the loop breaker; store.js). Off in 3.3.5 to 3.3.63,
  *   while the feed made head units hang or lag. */
-module.exports = { FEED_URL: 'https://bcs-stats.bcs-asia.workers.dev/v1/feed.json', STATS_URL: '', FEED_ENABLED: true };
+/* FEATURED: the app in Home's banner, by its id in the catalog (without _dev, or iDrive 8's 8): the first one that a source offers for this
+ *   head unit. An app that is not public yet is passed over, so it takes the banner by itself once it is released. */
+const FEATURED = ['bcs_cluster_theme', 'bcs_nav'];
+module.exports = { FEATURED, FEED_URL: 'https://bcs-stats.bcs-asia.workers.dev/v1/feed.json', STATS_URL: '', FEED_ENABLED: true };
