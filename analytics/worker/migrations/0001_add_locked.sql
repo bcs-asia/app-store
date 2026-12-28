@@ -1,0 +1,13 @@
+-- 3.4.34: adds the remote-lock column to an EXISTING database.
+--
+-- schema.sql's CREATE TABLE IF NOT EXISTS is a no-op once the installs table already exists
+-- (which it does on every deployment made before 3.4.34), so upgrading a live database needs
+-- this ALTER TABLE run once, separately. A brand-new database created from schema.sql already
+-- has this column and does not need this file.
+--
+-- Run once, directly against the live database:
+--   npx wrangler d1 execute bcs-stats --remote --file=migrations/0001_add_locked.sql
+--
+-- Safe to run more than once accidentally: D1's SQLite rejects a column that already exists
+-- with "duplicate column name: locked", which is harmless - it only means this already ran.
+ALTER TABLE installs ADD COLUMN locked INTEGER NOT NULL DEFAULT 0;
