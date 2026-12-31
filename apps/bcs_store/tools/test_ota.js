@@ -53,5 +53,31 @@ is(ota.next(state([nav, gh, srv(move)], [store, theirs, row('bcs_nav', '1.8.45',
 is(ota.holds(state([srv(code())], [row('bcs_store', '3.7.0', '3.7.0', 's-9')]), opts()), true);
 is(ota.holds(state([srv(code())], [Object.assign({}, theirs, { installed: null })]), opts()), false);
 is(ota.holds(state([srv(code())]), opts({ always: true })), true, 'Store Lite');
+// 3.7.1, the way back of a car that has moved: everything it has belongs to the server
+const T0 = Date.UTC(2027, 0, 1), H = 3600 * 1000;
+const mineAll = [row('bcs_store', '3.7.1', '3.7.1', 's-9'), row('bcs_nav', '1.8.45', '1.8.45', 's-9')];
+const ghRow = (id, v, src) => row(`${id}@${src}`, v, null, src, { listedId: id, blocked: 'x' });
+const at = (now, more) => opts(Object.assign({ now }, more));
+is(ota.holds(state([srv(code('Active, back'))], mineAll), opts()), false, 'told to go back: it no longer holds');
+is(ota.holds(state([srv(code('Active, back'))], mineAll), opts({ always: true })), true, 'Store Lite has nowhere to go back to');
+is(ota.watch(state([srv(code('Active, back'))], mineAll), at(T0), null), { back: T0, down: 0 });
+is(ota.watch(state([srv(move)], mineAll), at(T0), null), { back: 0, down: 0 });
+is(ota.next(state([srv(move)], mineAll), opts({ back: true })), null, 'GitHub is not there yet: the server stays');
+is(ota.next(state([srv(move), gh, nav], mineAll.concat(ghRow('bcs_store', '3.7.1', gh.id))), opts({ back: true })), null, 'GitHub lacks BCS NAV');
+is(ota.next(state([srv(move), gh, nav], mineAll.concat(ghRow('bcs_store', '3.7.0', gh.id), ghRow('bcs_nav', '1.8.45', nav.id))), opts({ back: true })), null, 'GitHub is behind the car');
+is(ota.next(state([srv(move), Object.assign({}, gh, { status: 'error' }), nav], mineAll.concat(ghRow('bcs_store', '3.7.1', gh.id), ghRow('bcs_nav', '1.8.45', nav.id))), opts({ back: true })), null, 'GitHub cannot be read');
+is(ota.next(state([srv(move), gh, nav], mineAll.concat(ghRow('bcs_store', '3.7.1', gh.id), ghRow('bcs_nav', '1.8.46', nav.id))), opts({ back: true })), { op: 'source-remove', id: 's-9' });
+is(ota.next(state([gh, nav]), opts({ back: true })), null, 'and is not added again');
+// by itself: two days unreadable while others are read
+const dead = state([srv(move, 'error'), other], mineAll);
+is(ota.watch(state([srv(move, 'error')], mineAll), at(T0), null), { back: 0, down: 0 }, 'nothing else could be read: that is the car\'s internet');
+is(ota.watch(state([srv(move, 'offline'), other], mineAll), at(T0), null), { back: 0, down: 0 });
+is(ota.watch(dead, at(T0), null), { back: 0, down: T0 });
+is(ota.watch(dead, at(T0 + 47 * H), { back: 0, down: T0 }), { back: 0, down: T0 });
+is(ota.watch(dead, at(T0 + 48 * H), { back: 0, down: T0 }), { back: T0 + 48 * H, down: T0 });
+is(ota.watch(state([srv(move), other], mineAll), at(T0 + 47 * H), { back: 0, down: T0 }), { back: 0, down: 0 }, 'it answered in between');
+is(ota.watch(dead, at(1000), null), { back: 0, down: 0 }, 'a clock that is not set counts for nothing');
+is(ota.watch(state([gh]), at(T0 + 24 * H), { back: T0, down: 0 }), { back: T0, down: 0 });
+is(ota.watch(state([gh]), at(T0 + 7 * 24 * H), { back: T0, down: 0 }), { back: 0, down: 0 }, 'after a week the server is tried again');
 is(ota.isMoved('BCS-Asia/App-Store', opts().moved), true);
 console.log(`ota: ${checks} checks pass`);

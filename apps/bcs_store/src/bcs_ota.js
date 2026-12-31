@@ -14,8 +14,14 @@
  * Until all that is so GitHub stays, and the car updates as before. When BCS turns the move off again, holds() is false and the Store adds the
  * GitHub sources back. The full Store that came from the server itself has moved already, whatever the switch says.
  *
+ * The way back (3.7.1; before it a moved car could not go back: all it had then belonged to the server, see the line above). Two things start
+ * it: the server's answer says "back" for this car, or the server could not be read for two days while the car's other sources could
+ * (watch()). Then the Store wants the GitHub sources again, and once they list everything the car has from the server, at that version
+ * or a newer one, the server is removed: the updater hands the apps to GitHub, and nothing is installed again. After a week the server is tried again.
+ *
  * Pure: next() says what to ask, the caller sends it (src/store.js; Store Lite's src/lite.js). */
-const MOVE = /\bmove\b/;
+const MOVE = /\bmove\b/, BACK = /\bback\b/;
+const DOWN_MS = 48 * 3600 * 1000, BACK_MS = 7 * 24 * 3600 * 1000, CLOCK_SET = Date.UTC(2026, 11, 1);     // a head unit's clock can start in the past
 const AGAIN_MS = 10 * 60 * 1000;        // one that was refused or came to nothing is asked again after this
 const CODES_SINCE = [0, 8, 64];         // mgu-updater before this knows no codes; every BCS Updater does
 
@@ -51,7 +57,7 @@ function answer(st, o) {
 function holds(st, o) {
     const src = sourceOf(st, o);
     const a = answer(st, o);
-    if (!src || !a || !a.ok) {
+    if (o.back || !src || !a || !a.ok || (!o.always && BACK.test(String(a.status || '')))) {
         return false;
     }
     return !!o.always || MOVE.test(String(a.status || '')) || comps(st).some((c) => c.id === o.store && c.installed && c.source === src.id);
@@ -64,8 +70,33 @@ function missing(st, old, src) {
         cmp(r.version, c.version) >= 0 && cmp(r.version, c.installed) >= 0)).map((c) => baseId(c));
 }
 
+/* What is kept of the way back, from one state to the next: { back: since when, or 0, down: since when the server cannot be read, or 0 }. */
+function watch(st, o, kept) {
+    const k = { back: Number(kept && kept.back) || 0, down: Number(kept && kept.down) || 0 };
+    if (o.now < CLOCK_SET) { return k; }
+    if (k.back && (o.now - k.back >= BACK_MS || o.now < k.back)) { k.back = 0; k.down = 0; }
+    const src = sourceOf(st, o);
+    if (!src) { return k; }
+    const a = answer(st, o);
+    if (src.status === 'ok') {
+        k.down = 0;
+        if (!k.back && a && a.ok && BACK.test(String(a.status || ''))) { k.back = o.now; }
+    } else if (src.status === 'error' && st.sources.some((s) => s && s !== src && !s.usb && !s.builtin && s.type !== 'usb' && s.status === 'ok')) {
+        if (!k.down || o.now < k.down) { k.down = o.now; }
+        if (!k.back && o.now - k.down >= DOWN_MS) { k.back = o.now; }
+    }
+    return k;
+}
+
+/* On the way back: the server can go, as GitHub's sources, just read, list all the car has from it. */
+function covered(st, o, src) {
+    const olds = st.sources.filter((s) => s && s.status === 'ok' && isMoved(label(s), o.moved)).map((s) => s.id);
+    return olds.length > 0 && comps(st).filter((c) => c.source === src.id && c.installed).every((c) =>
+        comps(st).some((r) => olds.indexOf(r.source) >= 0 && baseId(r) === baseId(c) && cmp(r.version, c.installed) >= 0));
+}
+
 /* The next request for the updater, or null. o: { url, moved, store: this app's id, code: this install's id ('' while the car is not activated),
- * link: the updater in use, always: move whatever the switch says, tried: an object kept by the caller, now }. */
+ * link: the updater in use, back: on the way back (watch), always: move whatever the switch says, tried: an object kept by the caller, now }. */
 function next(st, o) {
     if (!o.url || !st || !Array.isArray(st.sources) || !o.code || st.busy) {
         return null;
@@ -76,6 +107,9 @@ function next(st, o) {
         return req;
     };
     const src = sourceOf(st, o);
+    if (o.back) {
+        return src && covered(st, o, src) ? once(`back:${src.id}`, { op: 'source-remove', id: src.id }) : null;
+    }
     if (!src) {
         return takesCodes(st, o) ? once('add', { op: 'source-add', type: 'https', url: o.url }) : null;
     }
@@ -95,4 +129,4 @@ function next(st, o) {
     return old ? once(`drop:${old.id}`, { op: 'source-remove', id: old.id }) : null;
 }
 
-module.exports = { next, holds, answer, sourceOf, missing, isMoved, takesCodes, cmp, AGAIN_MS };
+module.exports = { next, holds, watch, answer, sourceOf, missing, isMoved, takesCodes, cmp, AGAIN_MS, DOWN_MS, BACK_MS };
