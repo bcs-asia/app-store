@@ -1,4 +1,4 @@
-# BCS Store 3.7.1
+# BCS Store 3.7.3
 
-- The way back from BCS's own server to GitHub works for a car that has moved already: when BCS says so, or by itself when the server cannot be
-  reached for two days while other sources can. The apps stay as they are; nothing is installed again.
+- Community sources: two that offered copies of other people's apps are gone (Acmilangr365, aidac); the originals stay. New: Paget96 Garage (iDrive 7 and 8) and
+  the Horology cluster (iDrive 7).

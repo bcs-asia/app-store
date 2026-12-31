@@ -1258,11 +1258,36 @@ function run() {
                 const said = (inst, busy) => { app._ensureFeed({ busy: !!busy, sources: [], components: [{ id: 'bcs_cluster_theme', kind: 'app', installed: inst }] }); return (/&ct=([^&]*)/.exec(app._feedUrl()) || [])[1]; };
                 fresh(); put('bcs-theme-cluster-7.json', '{"theme":"anya","at":5}');
                 eq([said(null), said('1.49.0', true)], [undefined, undefined], 'no BCS Cluster, or the updater at work: no theme said');
-                eq(said('1.49.0'), 'anya', 'the theme BCS Cluster shows'); put('bcs-theme-cluster-7.json', '{"theme":"eve","at":9}'); eq(said('1.49.0'), 'anya', 'one word a run: the address does not change with each theme tried');
+                eq(said('1.49.0'), 'anya', 'the theme BCS Cluster shows'); put('bcs-theme-cluster-7.json', '{"theme":"eve","at":9}'); eq(said('1.49.0'), 'anya', 'a theme just switched to is not said yet');
                 fresh(); eq(/&apps=bcs_cluster_theme:1\.49\.0&ct=anya(&|$)/.test(app._feedUrl()), true, 'kept over a restart'); eq(said('1.49.0'), 'eve', 'the next start says the new one');
                 fresh(); fs.unlinkSync(path.join(shm, 'bcs-theme-cluster-7.json')); eq(said('1.49.0'), 'eve', 'BCS Cluster not started yet: the last one');
                 put('bcs-theme-cluster-8.json', '{"theme":"x&vin=1","at":9}'); put('bcs-theme-cluster-9.json', '{"the'); fs.symlinkSync('/etc/passwd', path.join(shm, 'bcs-theme-cluster-10.json')); eq(said('1.49.0'), 'eve', 'anything else is not taken');
                 put('bcs-theme-cluster-7.json', '{"theme":"mroad","at":0}'); eq(said('1.49.0'), 'mroad', 'found once it is there'); eq(said(null), undefined, 'BCS Cluster removed: no theme');
+                {
+                    // 3.7.2: switched while the Store runs. to(theme) on the cluster, min(n) later
+                    const upWas = process.uptime, sentWas = app._client.send, attWas = app._bcsSourceAttempted; let up = 1000; process.uptime = () => up;
+                    try {
+                        const to = (x) => put('bcs-theme-cluster-7.json', JSON.stringify({ theme: x, at: 1 })), min = (n) => { up += n * 60; };
+                        fresh(); app._themeNext = null; app._themeAt = undefined; app._bcsSourceAttempted = Object.create(null); fs.unlinkSync(path.join(shm, 'bcs-theme-cluster-10.json'));
+                        to('anya'); eq(said('1.49.0'), 'anya', 'the first of a run counts at once'); min(10);
+                        to('eve'); said('1.49.0'); min(0.5); eq(said('1.49.0'), 'anya', 'not before it has stood a minute');
+                        to('mroad'); said('1.49.0'); min(0.6); eq(said('1.49.0'), 'anya', 'another one tried: the minute begins again');
+                        min(0.5); eq(said('1.49.0'), 'mroad', 'the one that stands is said, the Store still running');
+                        to('anya'); said('1.49.0'); min(2); eq(said('1.49.0'), 'mroad', 'at most one in five minutes'); min(3.1); eq(said('1.49.0'), 'anya', 'and back to an earlier one');
+                        to('eve'); said('1.49.0'); min(1); to('anya'); said('1.49.0'); min(9); eq(said('1.49.0'), 'anya', 'tried and put back: nothing to say');
+                        // the updater's side: each switch takes the feed source out once, also when it has an id it had before
+                        const row = [{ id: 'bcs_cluster_theme', kind: 'app', installed: '1.49.0' }], out = [], priv = app._privileged; app._privileged = (r) => { out.push(r.op); return true; };
+                        try {
+                            const src = () => ({ busy: false, online: true, sources: [{ id: 'same', type: 'https', label: at, status: 'ok' }], components: row }); let at = app._feedUrl();
+                            for (const x of ['eve', 'anya', 'eve']) {
+                                to(x); app._ensureFeed(src()); min(6); app._ensureFeed(Object.assign(src(), { online: false })); eq(out.length, 0, 'offline: the source stays as it is');
+                                app._ensureFeed(src()); app._ensureFeed(src()); app._ensureFeed(src()); eq(out.splice(0), ['source-remove'], `${x}: taken out once`);
+                                app._ensureFeed(Object.assign(src(), { sources: [] })); app._ensureFeed(Object.assign(src(), { sources: [] })); eq(out.splice(0), ['source-add'], `${x}: put back once`); at = app._feedUrl();
+                                app._ensureFeed(src()); eq(out.length, 0, 'then quiet');
+                            }
+                        } finally { app._privileged = priv; }
+                    } finally { process.uptime = upWas; app._client.send = sentWas; app._bcsSourceAttempted = attWas; app._themeNext = null; app._themeAt = undefined; }
+                }
                 if (shmWas === undefined) { delete process.env.BCS_THEME_DIR; } else { process.env.BCS_THEME_DIR = shmWas; }
                 app._dataDir = dirWas; fresh();
             }
@@ -1283,7 +1308,7 @@ function run() {
             const mm = app._moreModel();
             // BCS_SOURCES minus CORE_SOURCES, counting only this HMI's own sources (the ID7-only and ID8-only ones are
             // mutually exclusive, so the two HMIs wait on a different number; see store.js's _wantedSources)
-            eq([mm.pending, mm.loading], [HMI === 'ID8' ? 18 : 30, false], `${HMI === 'ID8' ? 18 : 30} sources wait, nothing loads`);
+            eq([mm.pending, mm.loading], [HMI === 'ID8' ? 17 : 30, false], `${HMI === 'ID8' ? 17 : 30} sources wait, nothing loads`);
             const sui = require('../src/store_ui.js');
             const vm = (more, view) => sui.view({ st: Object.assign({ components: [], catalog: { checking: false }, online: true, busy: null }, stSources), connected: true, secret: true, version: 'x', look: 'red', stack: [{ name: 'main' }], tab: 'store', filter: 'all',
                 view, held: null, more, news: { count: 0, unseen: 0, index: 0, item: null, error: '', busy: false }, checking: false, language: 'en' }).values.grid;

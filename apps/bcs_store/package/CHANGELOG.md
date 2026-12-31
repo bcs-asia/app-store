@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.7.3
+
+- Community sources: two that offered copies of other people's apps are gone (Acmilangr365, aidac); the originals stay. New: Paget96 Garage (iDrive 7 and 8) and
+  the Horology cluster (iDrive 7).
+
+## 3.7.2
+
+- A BCS Cluster theme switched while the Store runs is told to BCS once it has stood for a minute (at most one every five minutes), so BCS sees the
+  theme each car uses now. Until 3.7.1 it was told only at the Store's next start.
+
 ## 3.7.1
 
 - The way back from BCS's own server to GitHub works for a car that has moved already: when BCS says so, or by itself when the server cannot be

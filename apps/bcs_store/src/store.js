@@ -82,6 +82,8 @@ const { writeFileDurable, makeDir } = require('./bcs_fs.js');
 const { LookStore } = require('./bcs_look_store.js');
 const { STATS_URL, FEED_URL, FEED_ENABLED, OTA_URL, OTA_MOVED } = require('./bcs_config.js');
 const ota = require('./bcs_ota.js');
+// 3.7.2: a switched theme is told once it has stood THEME_STANDS_MS, at most one every THEME_GAP_MS; looked for every THEME_LOOK_MS
+const THEME_LOOK_MS = 30000, THEME_STANDS_MS = 60000, THEME_GAP_MS = 5 * 60000;
 const CLUSTER_ID = 'bcs_cluster_theme', CLUSTER_VER = /^\d{1,3}(\.\d{1,3}){1,3}$/;
 const APPS_SAID = /^(none|bcs_[a-z0-9_]{1,30}:[0-9.]{3,15}(,bcs_[a-z0-9_]{1,30}:[0-9.]{3,15}){0,11})$/;      // 3.6.5: what _hearApps keeps
 const THEME_SAID = /^[a-z0-9_]{1,24}$/, THEME_FILE = /^bcs-theme-cluster-\d{1,6}\.json$/;      // 3.6.6: what _hearTheme keeps, and where BCS Cluster says it (its theme_link.js)
@@ -117,7 +119,9 @@ const APP_ID = WHICH.ID;
 // "latest", not necessarily the car's own head unit, so it is replaced below by a release-asset URL per head unit; a car that
 // already added the old github source (3.4.30-3.4.31) has it dropped here, once, and the new URL takes its place.
 const RETIRED_SOURCE = new RegExp('^(bcs-develop/|bcs-asia/bcs-apps$|' + ['eroobeeroo/idrive7-apps', 'arefahmad/idrive7-apps', 'nickgcode/idrive7-apps',
-    'aurelmarius/bmw-games', 'isaakbruno2/carplay-map-cluster', 'istt1899/x3', 'waliworld/MGU-Styles2'].map((r) => r.replace(/[/-]/g, '\\$&') + '$').join('|') + ')', 'i');
+    'aurelmarius/bmw-games', 'isaakbruno2/carplay-map-cluster', 'istt1899/x3', 'waliworld/MGU-Styles2',
+    // 3.7.3, the owner's word: repositories that offer other people's apps over again. What a car has from them goes to the original's source by its id and title
+    'Acmilangr365/idrive7-apps', 'aidac/apps'].map((r) => r.replace(/[/-]/g, '\\$&') + '$').join('|') + ')', 'i');
 // [repo, channel]: BCS's own source first, then the community feeds BCS Store adds when they are missing
 /* [repo, channel, head unit (optional: only for cars with that head unit)]; channel 'https' means repo is actually a direct
  * release-asset URL (added as an https source, not a github one) - see _ensureBcsSources. */
@@ -139,7 +143,6 @@ const BCS_SOURCES = [
     ['JustAnotherPU/moonride', 'releases'],
     ['JustAnotherPU/waze-hud', 'releases'],
     ['pllanaio/mgu-browser', 'releases'],
-    ['aidac/apps', 'branch:main'],
     // 3.2.2: BeeMTube2 for iDrive 8 (a fork of RideTube; releases), the best-known collection (MIT, car-tested) and IterioDev's apps (iDrive 8 and 7, car-tested; its tools have their own ids)
     ['waliworld/iDrive8-RideTube', 'releases'],
     ['cauliflowermossgrape/idrive7-apps', 'branch:main'],
@@ -182,7 +185,6 @@ const BCS_SOURCES = [
     // cluster themes and cluster tools (3.4.24; all open licences: MIT or GPL-3.0)
     ['FDX100/KB', 'branch:main', 'ID7'],
     ['james10424/idrive7-custom', 'branch:main', 'ID7'],
-    ['Acmilangr365/idrive7-apps', 'branch:main'],            // a fork of cauliflowermossgrape's with mcluster (needs BimmerCode M cluster design)
     ['Hyperionism/idrive7-cockpit-plus', 'releases', 'ID7'],
     ['chyiz/mgu-apps', 'releases', 'ID7'],
     ['cruzen991/Cluster', 'branch:main', 'ID7'],
@@ -195,7 +197,11 @@ const BCS_SOURCES = [
     // from the branch their own README names (ANIMOTION's default branch is "own-pack", not "main" - its built
     // app, kept separate from its "main" dev branch).
     ['animotion-app/animotion', 'branch:own-pack', 'ID7'],
-    ['schnimo/qm-apps', 'branch:main']
+    ['schnimo/qm-apps', 'branch:main'],
+    // 3.7.3: Paget96's own apps (health check, datalog, exhaust, lights, HUD, standby; iDrive 7 and 8; GPL-3.0; its renderer is a 90 MB download, only with an
+    // app of his) and SzymonStach19's watchmaker's cluster (iDrive 7; MIT; drawn by cluster-render)
+    ['Paget96/Paget96-Garage', 'releases'],
+    ['SzymonStach19/horology-cluster', 'branch:main', 'ID7']
 ];
 // The first CORE_SOURCES are added at once; the rest wait until the list is scrolled to its end (a spinner), MORE_BATCH at a time: every source
 // is one more the updater reads at each check, and a car that adds a dozen at once is slow
@@ -469,6 +475,7 @@ class Store extends OnlineApp {
             this._setupNote = null;
             this._lockWebOff = false;
         });
+        this._watchTheme();
         this._client.on('state', (st) => {
             // each connection says which Store this is: the updater's word that its update started
             if (!this._connected) {
@@ -1985,8 +1992,9 @@ class Store extends OnlineApp {
     }
 
     /* 3.6.6: the theme BCS Cluster shows, for BCS's count of its themes (analytics/worker/src/apps.js). BCS Cluster says it in memory
-     * (bcs-theme-cluster-<its user>.json, theme_link.js). Taken once in a run of the Store, so a theme only tried out does not change the
-     * feed's address again and again: the one the car is started with counts. */
+     * (bcs-theme-cluster-<its user>.json, theme_link.js). Every new word changes the feed's address, and the updater then replaces that
+     * source: so the first one of a run counts at once, and (3.7.2) a switch later on only once it has stood for a minute, with the car
+     * online, and five minutes after the last one. Themes only tried out are never said. */
     _themeSeen() {
         if (this._theme === undefined) {
             const kept = readFile(path.join(this._dataDir || DATA_DIR, 'theme-seen')).trim();
@@ -1996,7 +2004,7 @@ class Store extends OnlineApp {
     }
 
     _hearTheme(st) {
-        if (this._themeHeard || st.busy || this._appsSeen().indexOf(`${CLUSTER_ID}:`) < 0) {
+        if (st.busy || this._appsSeen().indexOf(`${CLUSTER_ID}:`) < 0) {
             return;
         }
         const dir = process.env.BCS_THEME_DIR || '/dev/shm';
@@ -2015,9 +2023,19 @@ class Store extends OnlineApp {
         if (!best) {
             return;                                   // BCS Cluster has not started yet
         }
+        const first = !this._themeHeard, now = process.uptime() * 1000;      // (not the clock: the car sets it while the Store runs)
         this._themeHeard = true;
         if (best.theme === this._themeSeen()) {
+            this._themeNext = null;
             return;
+        }
+        if (!first) {
+            if (!this._themeNext || this._themeNext.theme !== best.theme) {
+                this._themeNext = { theme: best.theme, at: now };
+            }
+            if (st.online === false || now - this._themeNext.at < THEME_STANDS_MS || (this._themeAt !== undefined && now - this._themeAt < THEME_GAP_MS)) {
+                return;
+            }
         }
         const file = path.join(this._dataDir || DATA_DIR, 'theme-seen');
         try {
@@ -2026,6 +2044,29 @@ class Store extends OnlineApp {
         } catch (e) { return; }                       // not saved: not said (_hearCluster)
         if (readFile(file).trim() === best.theme) {
             this._theme = best.theme;
+            this._themeNext = null;
+            this._themeAt = now;
+            // a new address: the feed source may be replaced once more in this run, also when the updater gives it an id it had before
+            (st.sources || []).filter((src) => this._isFeed(src)).forEach((src) => { delete this._bcsSourceAttempted[`feeddrop:${src.id}`]; });
+        }
+    }
+
+    /* 3.7.2: a theme switched while the Store runs brings no state of the updater with it, so it is looked for: one small file in memory.
+     * Only a change goes on to the sources, by the way every state goes. */
+    _watchTheme() {
+        clearInterval(this._themeTimer);
+        this._themeTimer = setInterval(() => {
+            const st = this._stForSources, was = this._themeSeen();
+            if (this._shutdownPromise || !this._feedOn || !this._connected || !st) {
+                return;
+            }
+            try {
+                this._hearTheme(st);
+                if (this._themeSeen() !== was) { this._ensureBcsSources(st); }
+            } catch (e) { logger.warn(`theme not said: ${e.message}`); }
+        }, THEME_LOOK_MS);
+        if (this._themeTimer.unref) {
+            this._themeTimer.unref();
         }
     }
 
@@ -3058,6 +3099,7 @@ class Store extends OnlineApp {
         logger.info(`store shutting down (${reason})`);
         clearTimeout(this._hideTimer);
         clearTimeout(this._stateTimer);
+        clearInterval(this._themeTimer);
         clearTimeout(this._checkLockTimer);
         this._spinStop();
         clearTimeout(this._pageTimer);

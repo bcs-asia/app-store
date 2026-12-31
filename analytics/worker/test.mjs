@@ -538,8 +538,9 @@ test('All apps: what each car has, by app and by the country of its first check-
 test('BCS Cluster themes: one a car, the most used first', async () => {
     const env = { DB: d1(), DASH_TOKEN: 's3cret', GET_RAW: async () => new Response('{"items":[]}') }, id = (n) => `aaaa000${n}-0000-4000-8000-00000000000${n}`;
     const feed = async (n, more) => { const r = await call(env, 'GET', `/v1/feed.json?id=${id(n)}&v=3.6.6&hmi=ID7${more}`); assert.equal(r.status, 200); env.DB.raw.exec('UPDATE installs SET last_seen = last_seen - 60'); };
-    const get = async () => (await (await call(env, 'GET', '/api/apps', undefined, { authorization: 'Bearer s3cret' })).json()).themes, top = async () => (await get()).list.filter((t) => t.cars).map((t) => [t.title, t.cars]);
+    const get = async () => (await (await call(env, 'GET', '/api/cluster', undefined, { authorization: 'Bearer s3cret' })).json()).themes, top = async () => (await get()).list.filter((t) => t.cars).map((t) => [t.title, t.cars]);
     const C = '&cl=1.49.0&apps=bcs_cluster_theme:1.49.0';
+    assert.equal((await (await call(env, 'GET', '/api/apps', undefined, { authorization: 'Bearer s3cret' })).json()).themes, undefined, 'on the Cluster page only');
     assert.deepEqual([(await get()).cars, (await get()).list.length], [0, 8], 'every theme is listed, with no car too');
     await feed(1, `${C}&ct=eve`); await feed(2, `${C}&ct=anya`); await feed(3, `${C}&ct=eve`); await feed(4, C); await feed(5, '&apps=bcs_nav:1.0.0&ct=eve');
     assert.deepEqual(await top(), [['Blue Racer Eve', 2], ['Pink Racer Anya', 1]], 'only cars with BCS Cluster');

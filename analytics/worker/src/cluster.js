@@ -1,11 +1,12 @@
 /* BCS Cluster's license (3.6.1). The Store adds &cl=<BCS Cluster's version> to its check-in when that app is on the car; the answer then has one component more,
  * "bcs-lic-cluster-on-20270626" (or "-off-"), which BCS Cluster reads from the updater's state (apps/bcs_cluster_theme/license.js). The six months count from the first
  * check-in with BCS Cluster. They belong to the car: a new install id with a chassis number that is known goes on where the old one was.
- *   GET  /cluster              the page      GET /api/cluster   its numbers and the latest 200 cars
+ *   GET  /cluster              the page      GET /api/cluster   its numbers, its themes (the most used first) and the latest 200 cars
  *   POST /api/cluster/search   { q }         by car code or any part of the chassis number
  *   POST /api/cluster/renew    { id, from?, ends? } a year on from the last day (over already: from today), or to the day given (YYYY-MM-DD); on again too.
  *                              from: the last day the page showed; 409 when it is another by now, so one press never adds two years
  *   POST /api/cluster/on|off   { id }        id: the car code or the whole chassis number */
+import { themes } from './apps.js';
 const MONTHS = 6;                 // the trial, from the first check-in
 const RENEW = 12;                 // each renewal
 const VER = /^\d{1,3}(\.\d{1,3}){1,3}$/;
@@ -62,7 +63,7 @@ async function list(db, now) {
     const n = await db.prepare(`SELECT COUNT(*) AS installed, SUM(off = 0 AND ends >= ?1) AS active, SUM(off = 0 AND ends >= ?1 AND ends <= ?2) AS soon, SUM(off = 0 AND ends < ?1) AS expired, SUM(off = 1) AS off FROM clusters`).bind(t, soon).first();
     // the ones that need BCS first: over, then those that end soonest
     const cars = (await db.prepare(`${CARS} ORDER BY c.off ASC, c.ends ASC, c.last_seen DESC LIMIT 200`).all()).results || [];
-    return { now, today: t, installed: n.installed || 0, active: n.active || 0, soon: n.soon || 0, expired: n.expired || 0, off: n.off || 0, cars: cars.map((r) => told(r, t)) };
+    return { now, today: t, installed: n.installed || 0, active: n.active || 0, soon: n.soon || 0, expired: n.expired || 0, off: n.off || 0, themes: await themes(db, now), cars: cars.map((r) => told(r, t)) };
 }
 
 async function search(db, text, now) {
