@@ -2258,12 +2258,13 @@ class Store extends OnlineApp {
     _ensureOta(st) {
         const o = { url: OTA_URL, moved: OTA_MOVED, store: APP_ID, code: this._lock.active() ? this._stats.id() : '', link: here().name,
             tried: this._otaTried || (this._otaTried = Object.create(null)), now: Date.now() };
+        o.back = this._otaBack(st, o);
         this._otaHolds = ota.holds(st, o);
         const req = ota.next(st, o);
         if (!req) {
             return false;
         }
-        if (req.op === 'source-remove') {
+        if (req.op === 'source-remove' && !o.back) {
             try {
                 makeDir(this._dataDir || DATA_DIR);
                 writeFileDurable(this._otaFile(), '1');
@@ -2272,8 +2273,31 @@ class Store extends OnlineApp {
         if (!this._privileged(req)) {
             return false;
         }
-        logger.info(`BCS server: ${req.op}`);        // never the code
+        logger.info(`BCS server: ${req.op}${o.back ? ' (back to GitHub)' : ''}`);        // never the code
         return true;
+    }
+
+    /* 3.7.1: whether this car is on its way back to GitHub, or there (src/bcs_ota.js watch). Kept in a file, written only when it changes. */
+    _otaBack(st, o) {
+        const file = path.join(this._dataDir || DATA_DIR, 'ota-back');
+        if (!this._otaKept) {
+            const m = /^(\d{1,15}) (\d{1,15})$/.exec(readFile(file).trim());
+            this._otaKept = { back: m ? Number(m[1]) : 0, down: m ? Number(m[2]) : 0 };
+        }
+        const was = this._otaKept, now = ota.watch(st, o, was);
+        if (now.back !== was.back || now.down !== was.down) {
+            this._otaKept = now;
+            if (!!now.back !== !!was.back) {
+                this._otaTried = o.tried = Object.create(null);
+                OTA_MOVED.concat('bcs-asia/developers').forEach((r) => { delete this._bcsSourceAttempted[r.toLowerCase()]; });
+                logger.info(now.back ? 'BCS server: back to the GitHub sources' : 'BCS server: tried again');
+            }
+            try {
+                makeDir(this._dataDir || DATA_DIR);
+                writeFileDurable(file, `${now.back} ${now.down}`);
+            } catch (e) { logger.warn(`ota-back not kept: ${e.message}`); }
+        }
+        return !!now.back;
     }
 
     _otaFile() { return path.join(this._dataDir || DATA_DIR, 'ota-moved'); }

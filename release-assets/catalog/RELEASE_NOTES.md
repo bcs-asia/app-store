@@ -1,5 +1,4 @@
-# BCS Store 3.7.0
+# BCS Store 3.7.1
 
-- BCS's own server can give the Store and BCS's apps to activated cars, with no sign-in. The Store adds it beside GitHub and moves the car over only
-  once BCS has turned that on for the car and the server lists everything the car has; nothing is installed again. Until then updates come from
-  GitHub as before, and they do again if BCS turns it off.
+- The way back from BCS's own server to GitHub works for a car that has moved already: when BCS says so, or by itself when the server cannot be
+  reached for two days while other sources can. The apps stay as they are; nothing is installed again.

@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.7.1
+
+- The way back from BCS's own server to GitHub works for a car that has moved already: when BCS says so, or by itself when the server cannot be
+  reached for two days while other sources can. The apps stay as they are; nothing is installed again.
+
 ## 3.7.0
 
 - BCS's own server can give the Store and BCS's apps to activated cars, with no sign-in. The Store adds it beside GitHub and moves the car over only

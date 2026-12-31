@@ -2788,12 +2788,12 @@ function runPaging() {
 /* 3.7.0: BCS's own server beside GitHub, then in its place, and back (src/bcs_ota.js; the updater's part is in ota/test/e2e.mjs). */
 function checkOta() {
     const { OTA_URL, OTA_MOVED } = require(path.join(SRC, 'bcs_config.js'));
-    const keep = ['_dataDir', '_connected', '_halted', '_bcsSourceAttempted', '_otaTried', '_otaHolds', '_feedOn', '_moreBudget', '_stForSources'].map((k) => [k, app[k]]);
+    const keep = ['_dataDir', '_connected', '_halted', '_bcsSourceAttempted', '_otaTried', '_otaHolds', '_otaKept', '_feedOn', '_moreBudget', '_stForSources'].map((k) => [k, app[k]]);
     const statId = app._stats._id;
     app._dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bcs-ota-'));
     fs.writeFileSync(path.join(app._dataDir, 'updater-secret'), 'x');
     app._connected = true; app._halted = false; app._feedOn = false; app._moreBudget = 0;
-    app._otaTried = null; app._otaHolds = false;
+    app._otaTried = null; app._otaHolds = false; app._otaKept = null;
     app._stats._id = '0b0e7c52-4c3e-4f1d-9d38-0123456789ab';
     const srcs = app._wantedSources().map((e, i) => ({ id: `w${i}`, label: e[0], type: e[1] === 'https' ? 'https' : 'github', status: 'ok' }));
     const ghCount = srcs.filter((x) => OTA_MOVED.indexOf(x.label) >= 0).length;
@@ -2813,6 +2813,22 @@ function checkOta() {
     eq(app._wantedSources().some((e) => e[0] === 'bimmer-lab/apps'), true, 'community sources stay');
     step(state([srv('Active')]));
     eq(app._wantedSources().length, srcs.length, 'turned off again: GitHub is wanted again');
+    // 3.7.1: a car that has moved (the Store itself belongs to the server) is told to go back
+    const STORE_ID = 'bcs_store';
+    const others = srcs.filter((x) => OTA_MOVED.indexOf(x.label) < 0);
+    const moved = (status, more, comps) => ({ busy: false, updater: { version: '10.0.2' }, unit: { hmi: HMI }, sources: others.concat([srv(status)], more || []),
+        components: [{ id: STORE_ID, version: '3.7.1', installed: '3.7.1', source: 'srv' }].concat(comps || []) });
+    const go = (st) => { const n = sent.length; app._ensureBcsSources(st); return sent.slice(n).map(secretless); };
+    eq(go(moved('Active')), [], 'moved, the switch off: it stays');
+    eq(app._wantedSources().length, srcs.length - ghCount);
+    const back = go(moved('Active, back'));
+    eq([back.length, back[0].op, OTA_MOVED.indexOf(back[0].repo || back[0].url) >= 0], [1, 'source-add', true], 'told to go back: a GitHub source is added first');
+    eq(app._wantedSources().length, srcs.length);
+    eq(/^\d+ 0$/.test(fs.readFileSync(path.join(app._dataDir, 'ota-back'), 'utf8')), true, 'and that is kept');
+    app._otaKept = null;       // a new start of the Store, the server gone meanwhile
+    const ghs = srcs.filter((x) => OTA_MOVED.indexOf(x.label) >= 0);
+    eq(go(moved('', ghs, [{ id: `${STORE_ID}@w0`, listedId: STORE_ID, version: '3.7.1', installed: null, source: ghs[0].id }])), [{ op: 'source-remove', id: 'srv' }], 'GitHub has it all: the server goes');
+    eq(go(state([], [{ id: STORE_ID, version: '3.7.1', installed: '3.7.1', source: ghs[0].id }])), [], 'and is not added again');
     eq(require(path.join(SRC, 'store_ui.js')).isBcsSource({ label: OTA_URL }), true, 'the server\'s address is on no screen');
     keep.forEach(([k, v]) => { app[k] = v; });
     app._stats._id = statId;
