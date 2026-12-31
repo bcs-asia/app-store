@@ -75,6 +75,9 @@ class Lock {
     /* BCS's own last word was "locked", or it is that this car is activated: not a new install that merely waited for its first answer. */
     told() { return this._read('lock-state') === '1' || this._read('lock-ok') === '1'; }
 
+    /* BCS's last word: this car is activated (3.7.0: what the full Store and its updates from BCS's server need). */
+    active() { return this._read('lock-ok') === '1'; }
+
     /* What the marker holds when the backdoor was used here: the app's version, or '1' where the app gives none. */
     _mark() { return String(this.version() || '') || '1'; }
 

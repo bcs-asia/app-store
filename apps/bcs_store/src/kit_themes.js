@@ -32,13 +32,13 @@ const THEMES = {
         glow: '#d4b36a40', stripes: ['#d4b36a'], oil: '#d4b36a', bar: '#d4b36a', sel: '#d4b36a', marker: '#ffffff', ramp: ['#7a6330', '#d4b36a', '#f3e2b3'], upd: '#ecd39a',
         hotRamp: ['#7a6330', '#b8914a', '#d4b36a', '#ff9d4a', '#ff4040'],
     },
-    m_xmas: {
-        name: 'BCS Christmas',
-        bg: '#050b1c', panelTop: '#15294d', panelBottom: '#0a1630', panelEdge: '#24386b',
-        tab: '#e4002b', track: '#1a2744', tick: '#56627f', text: '#eef3fb', dim: '#a9b7d0',
-        accent: '#e4002b', accent2: '#4fc3e8', ok: '#e4002b', warn: '#ffb31a', crit: '#ff4a5a', cold: '#8fd3ff',
-        glow: '#e4002b40', stripes: ['#4fc3e8', '#1a3fae', '#e4002b'], oil: '#e4002b', bar: '#1a3fae', sel: '#e4002b', marker: '#ffffff', ramp: ['#153a8a', '#1a3fae', '#4fc3e8'], upd: '#f0cf74',
-        hotRamp: ['#153a8a', '#1a3fae', '#4fc3e8', '#ff9d4a', '#ff4a5a'],
+    m_newyear: {
+        name: 'Happy New Year',
+        bg: '#030a20', panelTop: '#0f2a63', panelBottom: '#07173c', panelEdge: '#274a90',
+        tab: '#dfe7f2', track: '#142a5a', tick: '#5b72a6', text: '#ffffff', dim: '#b3c3e2',
+        accent: '#9cc8ff', accent2: '#dfe7f2', ok: '#dfe7f2', warn: '#ffc04d', crit: '#ff5a64', cold: '#8fc6ff',
+        glow: '#9cc8ff40', stripes: ['#4fa3e8', '#1a4fb0', '#e8213a'], oil: '#9cc8ff', bar: '#2f62c4', sel: '#dfe7f2', marker: '#ffffff', ramp: ['#1a3f96', '#2f62c4', '#9cc4ff'], upd: '#ffd59a',
+        hotRamp: ['#1a3f96', '#2f62c4', '#9cc4ff', '#ff9d4a', '#ff5a64'],
     },
     m_tricolour: {
         name: 'M Tricolour',

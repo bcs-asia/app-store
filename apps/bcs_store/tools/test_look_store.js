@@ -58,12 +58,12 @@ const empty = (dir) => fs.readdirSync(dir).forEach((n) => rm(path.join(dir, n)))
     const c = car();
     fs.writeFileSync(path.join(c.ram, `${RAM_PREFIX}99999`), 'red');
     eq(c.start().load().id, 'red');
-    fs.writeFileSync(path.join(c.ram, `${RAM_PREFIX}99999.new`), 'xmas');
+    fs.writeFileSync(path.join(c.ram, `${RAM_PREFIX}99999.new`), 'newyear');
     eq(c.start().load().id, 'red', 'a half-made file is not a copy');
 }
 {   // an earlier uid's copy that cannot be replaced does not beat a newer choice
     const c = car(), old = path.join(c.ram, `${RAM_PREFIX}99999`);
-    fs.writeFileSync(old, 'xmas');
+    fs.writeFileSync(old, 'newyear');
     fs.utimesSync(old, Date.now() / 1000 - 60, Date.now() / 1000 - 60);
     c.start().load();
     c.start().save('red');
@@ -80,7 +80,7 @@ const empty = (dir) => fs.readdirSync(dir).forEach((n) => rm(path.join(dir, n)))
 }
 {   // the choice changed: every copy follows
     const c = car(['share', 'kvs']);
-    ['red', 'carbon', 'xmas'].forEach((id) => {
+    ['red', 'carbon', 'newyear'].forEach((id) => {
         c.start().save(id);
         eq([c.file, path.join(c.home, 'share', SIDE_NAME), path.join(c.home, 'kvs', SIDE_NAME)].map(read), [id, id, id]);
         eq(c.start().load().id, id);

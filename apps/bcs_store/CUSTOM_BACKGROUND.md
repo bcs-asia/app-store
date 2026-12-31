@@ -2,14 +2,14 @@
 
 Since 3.4.27, each look's background photo - the one behind the Apps, Tools and USB cards - can be swapped on a
 car without building or publishing a new BCS Store release. This is for seasonal promotions, a refreshed BCS
-Christmas scene, or anything else that's just artwork, not a code change.
+season's scene, or anything else that's just artwork, not a code change.
 
 ## Where the files go
 
 On the car, under the Store's data folder (the same place `activation.json` and `look` live):
 
 ```
-data/background/xmas.png      BCS Christmas
+data/background/newyear.png   Happy New Year
 data/background/carbon.jpg    Luxury Carbon
 data/background/red.webp      Performance Red
 ```
@@ -28,7 +28,7 @@ The three built-in backdrops were hand-faded so the title text and cards stay re
 usually isn't, so one is added automatically (about 22% black) unless a `.overlay` file says otherwise:
 
 ```
-data/background/xmas.overlay   a single number from 0 (no darkening) to 1 (black)
+data/background/newyear.overlay  a single number from 0 (no darkening) to 1 (black)
 ```
 
 A look with an override photo but no `.overlay` file gets the default (0.22). A look with no override photo gets

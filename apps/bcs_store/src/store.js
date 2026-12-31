@@ -77,15 +77,19 @@ const takeover = require('./bcs_takeover.js');
 const activation = require('./bcs_activation.js');
 const vinReader = require('./bcs_vin.js');
 const customBg = require('./bcs_custom_bg.js');
+const seasonBg = require('./bcs_season.js');
 const { writeFileDurable, makeDir } = require('./bcs_fs.js');
 const { LookStore } = require('./bcs_look_store.js');
-const { STATS_URL, FEED_URL, FEED_ENABLED } = require('./bcs_config.js');
+const { STATS_URL, FEED_URL, FEED_ENABLED, OTA_URL, OTA_MOVED } = require('./bcs_config.js');
+const ota = require('./bcs_ota.js');
 const CLUSTER_ID = 'bcs_cluster_theme', CLUSTER_VER = /^\d{1,3}(\.\d{1,3}){1,3}$/;
+const APPS_SAID = /^(none|bcs_[a-z0-9_]{1,30}:[0-9.]{3,15}(,bcs_[a-z0-9_]{1,30}:[0-9.]{3,15}){0,11})$/;      // 3.6.5: what _hearApps keeps
+const THEME_SAID = /^[a-z0-9_]{1,24}$/, THEME_FILE = /^bcs-theme-cluster-\d{1,6}\.json$/;      // 3.6.6: what _hearTheme keeps, and where BCS Cluster says it (its theme_link.js)
 const CLUSTER_LICENSE = /^bcs-lic-cluster-/;      // the answer's word on BCS Cluster's license: that app reads it itself; no news
 const FEED_ON = !!FEED_ENABLED || process.env.BCS_FEED_TEST === '1';
 /* The loop breaker: more than LOOP_MAX of the same one of these messages (same operation, same target) to the updater within LOOP_MS stops
  * the feed and closes the Store. */
-const LOOP_OPS = ['source-add', 'source-remove', 'check', 'token-add', 'token-remove'];
+const LOOP_OPS = ['source-add', 'source-remove', 'check', 'token-add', 'token-remove', 'code-add', 'code-remove'];
 const LOOP_MAX = Number(process.env.BCS_LOOP_MAX) || 10;      // the env is for the tests only
 const LOOP_MS = 10000;
 // all a Store locked by BCS still does (src/bcs_lock.js): ask BCS again, and Wi-Fi, which the answer needs
@@ -396,6 +400,9 @@ class Store extends OnlineApp {
         // whenever the look changes, so an override file dropped at <data>/background/<key>.(png|jpg|webp) shows up
         // without a new release - no cost to ordinary frames, which only ever read the in-memory result (screenOf()).
         customBg.refresh(DATA_DIR);
+        this._season = new seasonBg.Season({ dir: path.join(DATA_DIR, 'season') });     // the country's New Year picture
+        this._season.load();
+        seasonBg.use(this._season);
         this._news = new News({ dir: path.join(DATA_DIR, 'news') });     // Announcements (src/bcs_news.js)
         this._newsIndex = 0;            // the announcement on the page
         this._newsFresh = new Set();    // ids that were new when shown (their NEW stays while this run lasts)
@@ -457,6 +464,8 @@ class Store extends OnlineApp {
         this._client.on('moved', (place) => {
             logger.info(`updater in use: ${place.name}`);
             this._bcsSourceAttempted = Object.create(null);
+            this._otaTried = null;
+            this._otaHolds = false;
             this._setupNote = null;
             this._lockWebOff = false;
         });
@@ -1424,7 +1433,7 @@ class Store extends OnlineApp {
             return true;
         }
         // the same message to the same target: a fresh install legitimately adds a dozen different sources in a row, which is not a loop
-        const key = `${req.op}:${req.repo || req.url || req.id || ''}`;
+        const key = `${req.op}:${req.repo || req.url || req.id || req.source || ''}`;
         const now = Date.now();
         this._sendTimes = this._sendTimes.filter((t) => now - t.at < LOOP_MS);
         this._sendTimes.push({ at: now, key });
@@ -1903,8 +1912,8 @@ class Store extends OnlineApp {
         // the source, whose address then no longer matched this one: the source was replaced straight away, often
         // before the updater had read it, and the VIN never arrived
         const vin = this._knownVin();
-        const cl = this._clusterSeen();
-        return `${FEED_URL}?id=${id}${/^[0-9][0-9A-Za-z.-]{0,15}$/.test(ver) ? `&v=${ver}` : ''}&hmi=${hmi}${cl ? `&cl=${cl}` : ''}${vin ? `&vin=${vin}` : ''}`;
+        const cl = this._clusterSeen(), apps = this._appsSeen(), ct = apps.indexOf(`${CLUSTER_ID}:`) >= 0 ? this._themeSeen() : '';
+        return `${FEED_URL}?id=${id}${/^[0-9][0-9A-Za-z.-]{0,15}$/.test(ver) ? `&v=${ver}` : ''}&hmi=${hmi}${cl ? `&cl=${cl}` : ''}${apps ? `&apps=${apps}` : ''}${ct ? `&ct=${ct}` : ''}${vin ? `&vin=${vin}` : ''}`;
     }
 
     /* 3.6.1: BCS Cluster's version, once that app was on this car: BCS keeps its license by it (analytics/worker/src/cluster.js). What was seen last is
@@ -1929,6 +1938,94 @@ class Store extends OnlineApp {
         } catch (e) { return; }                       // not saved: not said, or every start could change the address again
         if (readFile(file).trim() === row.installed) {
             this._cluster = String(row.installed);
+        }
+    }
+
+    /* 3.6.5: the BCS apps on this car with their versions, "bcs_nav:1.8.41,bcs_youtube:1.0.23", for BCS's count of its own apps
+     * (analytics/worker/src/apps.js); "none" once the last one is removed, '' before the first. No other app is ever named. */
+    _appsSeen() {
+        if (this._apps === undefined) {
+            const kept = readFile(path.join(this._dataDir || DATA_DIR, 'apps-seen')).trim();
+            this._apps = APPS_SAID.test(kept) ? kept : '';
+        }
+        return this._apps;
+    }
+
+    /* An app goes only when the updater, not at work, lists it as not installed; one it does not list for a moment stays, so the feed's
+     * address does not change to and fro. Test builds (_dev) and the Store itself are not in it. */
+    _hearApps(st) {
+        if (st.busy) {
+            return;
+        }
+        const was = this._appsSeen(), have = {}, listed = {};
+        (was && was !== 'none' ? was.split(',') : []).forEach((x) => { const p = x.split(':'); have[p[0]] = p[1]; });
+        (st.components || []).forEach((c) => {
+            if (!c || (c.kind && c.kind !== 'app') || !/^bcs_[a-z0-9_]{1,30}$/.test(String(c.id)) || /_dev$/.test(c.id) || c.id === 'bcs_store') {
+                return;
+            }
+            if (!c.installed) {
+                listed[c.id] = listed[c.id] || '';
+            } else if (CLUSTER_VER.test(String(c.installed))) {
+                listed[c.id] = String(c.installed);
+            }
+        });
+        Object.keys(listed).forEach((id) => { if (listed[id]) { have[id] = listed[id]; } else { delete have[id]; } });
+        const now = Object.keys(have).sort().slice(0, 12).map((id) => `${id}:${have[id]}`).join(',') || (was ? 'none' : '');
+        if (now === was || !APPS_SAID.test(now)) {
+            return;
+        }
+        const file = path.join(this._dataDir || DATA_DIR, 'apps-seen');
+        try {
+            makeDir(this._dataDir || DATA_DIR);
+            writeFileDurable(file, now);
+        } catch (e) { return; }                       // not saved: not said (_hearCluster)
+        if (readFile(file).trim() === now) {
+            this._apps = now;
+        }
+    }
+
+    /* 3.6.6: the theme BCS Cluster shows, for BCS's count of its themes (analytics/worker/src/apps.js). BCS Cluster says it in memory
+     * (bcs-theme-cluster-<its user>.json, theme_link.js). Taken once in a run of the Store, so a theme only tried out does not change the
+     * feed's address again and again: the one the car is started with counts. */
+    _themeSeen() {
+        if (this._theme === undefined) {
+            const kept = readFile(path.join(this._dataDir || DATA_DIR, 'theme-seen')).trim();
+            this._theme = THEME_SAID.test(kept) ? kept : '';
+        }
+        return this._theme;
+    }
+
+    _hearTheme(st) {
+        if (this._themeHeard || st.busy || this._appsSeen().indexOf(`${CLUSTER_ID}:`) < 0) {
+            return;
+        }
+        const dir = process.env.BCS_THEME_DIR || '/dev/shm';
+        let best = null;
+        try {
+            fs.readdirSync(dir).filter((n) => THEME_FILE.test(n)).slice(0, 8).forEach((n) => {
+                try {
+                    const file = path.join(dir, n), s = fs.lstatSync(file);
+                    const j = s.isFile() && s.size <= 200 ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
+                    if (j && THEME_SAID.test(j.theme) && typeof j.theme === 'string' && (!best || s.mtimeMs > best.t)) {
+                        best = { theme: j.theme, t: s.mtimeMs };
+                    }
+                } catch (e) { /* half written or not ours: the next state looks again */ }
+            });
+        } catch (e) { return; }
+        if (!best) {
+            return;                                   // BCS Cluster has not started yet
+        }
+        this._themeHeard = true;
+        if (best.theme === this._themeSeen()) {
+            return;
+        }
+        const file = path.join(this._dataDir || DATA_DIR, 'theme-seen');
+        try {
+            makeDir(this._dataDir || DATA_DIR);
+            writeFileDurable(file, best.theme);
+        } catch (e) { return; }                       // not saved: not said (_hearCluster)
+        if (readFile(file).trim() === best.theme) {
+            this._theme = best.theme;
         }
     }
 
@@ -2055,8 +2152,9 @@ class Store extends OnlineApp {
         if (feed.status === 'ok') {
             this._lock.applyFeed(rows);
             this._hearBcs();
+            this._season.hear(rows, () => setImmediate(() => this._renderState()));
         }
-        this._news.setFeed(rows.filter((c) => !this._lock.isMarker(c) && !CLUSTER_LICENSE.test(String(c.id))).map((c) => ({ id: c.id, title: c.title, text: c.description, date: c.author, file: c.icon })));
+        this._news.setFeed(rows.filter((c) => !this._lock.isMarker(c) && !this._season.isPart(c) && !CLUSTER_LICENSE.test(String(c.id))).map((c) => ({ id: c.id, title: c.title, text: c.description, date: c.author, file: c.icon })));
         return Object.assign({}, st, { sources: st.sources.filter((src) => src !== feed), components: (st.components || []).filter((c) => !(c && c.source === feed.id)) });
     }
 
@@ -2101,6 +2199,8 @@ class Store extends OnlineApp {
             this._ensureVin();
         }
         this._hearCluster(st);
+        this._hearApps(st);
+        this._hearTheme(st);
         const url = this._feedUrl();
         if (!url) {
             return false;
@@ -2146,8 +2246,40 @@ class Store extends OnlineApp {
     /* The sources that wait for the list's end: not in the updater and not asked for yet in this run. */
     /* The sources for this car: the ones meant for the other head unit (iDrive 7 or 8) are left out once the RHMI says which this is. */
     _wantedSources() {
-        return BCS_SOURCES.filter((e) => !e[2] || !this._hmi || e[2] === this._hmi);
+        const list = BCS_SOURCES.filter((e) => !e[2] || !this._hmi || e[2] === this._hmi);
+        // 3.7.0: a car that takes BCS's apps from BCS's own server (src/bcs_ota.js) no longer wants the GitHub sources it gave up for it
+        if (this._otaHolds) {
+            return list.filter((e) => !ota.isMoved(e[0], OTA_MOVED));
+        }
+        return WHICH.DEV && this._otaGaveUp() ? [['bcs-asia/developers', 'releases']].concat(list) : list;
     }
+
+    /* 3.7.0: BCS's own server beside, and then in place of, BCS's GitHub sources: at most one request for each state (src/bcs_ota.js says which). */
+    _ensureOta(st) {
+        const o = { url: OTA_URL, moved: OTA_MOVED, store: APP_ID, code: this._lock.active() ? this._stats.id() : '', link: here().name,
+            tried: this._otaTried || (this._otaTried = Object.create(null)), now: Date.now() };
+        this._otaHolds = ota.holds(st, o);
+        const req = ota.next(st, o);
+        if (!req) {
+            return false;
+        }
+        if (req.op === 'source-remove') {
+            try {
+                makeDir(this._dataDir || DATA_DIR);
+                writeFileDurable(this._otaFile(), '1');
+            } catch (e) { /* only BCS STORE DEV reads it */ }
+        }
+        if (!this._privileged(req)) {
+            return false;
+        }
+        logger.info(`BCS server: ${req.op}`);        // never the code
+        return true;
+    }
+
+    _otaFile() { return path.join(this._dataDir || DATA_DIR, 'ota-moved'); }
+
+    /* BCS STORE DEV gave up the test source: it comes back when BCS turns the move off again. */
+    _otaGaveUp() { return readFile(this._otaFile()).trim() === '1'; }
 
     /* 3.4.41: how many of the wanted list are added at once: the first CORE_SOURCES entries as before, plus each BCS
      * release-asset catalog after the first (BCS NAV after BCS TUBE's), so adding a BCS catalog never pushes a
@@ -2272,6 +2404,7 @@ class Store extends OnlineApp {
         if (this._dropRetiredSources(st)) {
             return;
         }
+        try { if (this._ensureOta(st)) { return; } } catch (e) { logger.warn(`BCS server not set up: ${e.message}`); }
         const have = (repo) => st.sources.some((src) => String(src.label || src.repo || '').toLowerCase() === repo.toLowerCase());
         // the wanted list's own position decides core vs waits (not BCS_SOURCES' raw index): a head unit that skips an
         // ID7-only or ID8-only entry sees everyone after it one slot earlier, so the two must agree on the same position

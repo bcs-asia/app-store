@@ -82,15 +82,16 @@ const plural = (n, word) => tr(`{0} ${word}${n === 1 ? '' : 's'}`, n);
 // always treated as ours even from a source row that isn't one of these (compsOf's own() below handles that case).
 // bcs-asia/bcs-apps is matched as a bare repo name too, even though 3.4.31 no longer adds it that way: a car updating from
 // 3.4.30-3.4.31 can still have that leftover github source until store.js's retirement cleanup removes it.
+const { FEATURED, OTA_URL } = require('./bcs_config.js');
+const isOta = (src) => !!OTA_URL && !!src && String(src.label || '') === OTA_URL;     // 3.7.0: BCS's own server
 const BCS_OWN_SOURCE = /^bcs-asia\/(app-store|bcs-apps)$/i;
 // 3.4.31: BCS YouTube (bcs-asia/bcs-apps) is added as a direct release-asset URL, one per head unit, so it is matched by
 // its URL (any head unit's tag) too - see store.js's BCS_SOURCES.
 const BCS_OWN_URL = /^https:\/\/github\.com\/bcs-asia\/bcs-apps\/releases\/download\//i;
-const isBcsSource = (src) => !!src && (BCS_OWN_SOURCE.test(String(src.label || src.repo || '')) || BCS_OWN_URL.test(String(src.label || '')));
+const isBcsSource = (src) => !!src && (BCS_OWN_SOURCE.test(String(src.label || src.repo || '')) || BCS_OWN_URL.test(String(src.label || '')) || isOta(src));
 // 3.4.62: BCS STORE DEV, the test build that installs beside BCS STORE as an app of its own. Only BCS's own test source has it
 // (bcs-asia/developers; on BCS's test car, never on a customer's), and only from there is it offered.
 const WHICH = require('./bcs_id.js');
-const { FEATURED } = require('./bcs_config.js');
 const DEV_ID = 'bcs_store_dev';
 const isDevSource = (src) => !!src && /^bcs-asia\/developers$/i.test(String(src.label || src.repo || ''));
 const isTool = (c) => c.kind !== 'app';
@@ -110,7 +111,7 @@ function compsOf(m) {
         }
         const src = (sources(m) || []).find((x) => x.id === c.source);
         if (id === DEV_ID) {
-            return !!c.installed || isDevSource(src);
+            return !!c.installed || isDevSource(src) || isOta(src);
         }
         return !src || !!src.usb || isBcsSource(src);
     };

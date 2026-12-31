@@ -3,9 +3,11 @@
  * check-in with BCS Cluster. They belong to the car: a new install id with a chassis number that is known goes on where the old one was.
  *   GET  /cluster              the page      GET /api/cluster   its numbers and the latest 200 cars
  *   POST /api/cluster/search   { q }         by car code or any part of the chassis number
- *   POST /api/cluster/renew    { id, ends? } six months on from the last day (over already: from today), or to the day given (YYYY-MM-DD); on again too
+ *   POST /api/cluster/renew    { id, from?, ends? } a year on from the last day (over already: from today), or to the day given (YYYY-MM-DD); on again too.
+ *                              from: the last day the page showed; 409 when it is another by now, so one press never adds two years
  *   POST /api/cluster/on|off   { id }        id: the car code or the whole chassis number */
-const MONTHS = 6;
+const MONTHS = 6;                 // the trial, from the first check-in
+const RENEW = 12;                 // each renewal
 const VER = /^\d{1,3}(\.\d{1,3}){1,3}$/;
 const VIN = /^[A-HJ-NPR-Z0-9]{17}$/;
 const NO_SHA = '0'.repeat(64);
@@ -49,15 +51,18 @@ export async function checkIn(env, id, ver, origin, now) {
         artifact: { name: `${name}@1.0.0.tgz`, size: 1, sha256: NO_SHA, url: `${origin}/v1/none.tgz` } };
 }
 
-const CARS = `SELECT substr(c.install_id, 1, 8) AS id, c.vin, c.ver, c.first_seen AS firstSeen, c.last_seen AS lastSeen, c.starts, c.ends, c.off, COALESCE(i.city, '') AS city, COALESCE(i.country, '') AS country
-    FROM clusters c LEFT JOIN installs i ON i.id = c.install_id`;
+const CARS = `SELECT substr(c.install_id, 1, 8) AS id, c.vin, c.ver, c.first_seen AS firstSeen, c.last_seen AS lastSeen, c.starts, c.ends, c.off, COALESCE(NULLIF(o.city, ''), CASE WHEN o.install_id IS NULL THEN i.city END, '') AS city, COALESCE(NULLIF(o.country, ''), i.country, '') AS country
+    FROM clusters c LEFT JOIN installs i ON i.id = c.install_id LEFT JOIN origins o ON o.install_id = c.install_id`;
+/* the day a renewal would bring, and whether these are still the first six months */
+const renewed = (ends, t) => monthsOn(ends > t ? ends : t, RENEW);
+const told = (r, t) => Object.assign(r, { next: renewed(r.ends, t), trial: r.ends === monthsOn(r.starts, MONTHS) });
 
 async function list(db, now) {
     const t = today(now), soon = today(now + 30 * DAY);
     const n = await db.prepare(`SELECT COUNT(*) AS installed, SUM(off = 0 AND ends >= ?1) AS active, SUM(off = 0 AND ends >= ?1 AND ends <= ?2) AS soon, SUM(off = 0 AND ends < ?1) AS expired, SUM(off = 1) AS off FROM clusters`).bind(t, soon).first();
     // the ones that need BCS first: over, then those that end soonest
     const cars = (await db.prepare(`${CARS} ORDER BY c.off ASC, c.ends ASC, c.last_seen DESC LIMIT 200`).all()).results || [];
-    return { now, today: t, installed: n.installed || 0, active: n.active || 0, soon: n.soon || 0, expired: n.expired || 0, off: n.off || 0, cars };
+    return { now, today: t, installed: n.installed || 0, active: n.active || 0, soon: n.soon || 0, expired: n.expired || 0, off: n.off || 0, cars: cars.map((r) => told(r, t)) };
 }
 
 async function search(db, text, now) {
@@ -65,7 +70,7 @@ async function search(db, text, now) {
     if (t.length < 3) { return null; }
     const code = /^[0-9A-F]{3,8}$/.test(t) ? `${t.toLowerCase()}%` : '';
     const { results } = await db.prepare(`${CARS} WHERE (?1 != '' AND c.install_id LIKE ?1) OR c.vin LIKE ?2 ORDER BY c.last_seen DESC LIMIT 50`).bind(code, `%${t}%`).all();
-    return { now, today: today(now), cars: results || [] };
+    return { now, today: today(now), cars: (results || []).map((r) => told(r, today(now))) };
 }
 
 /* GET /api/cluster and POST /api/cluster/...; the caller has checked the token. b: the request's body */
@@ -85,11 +90,12 @@ export async function api(env, path, b, now) {
     const r = rows[0];
     let ends = r.ends, off = what === 'off' ? 1 : 0;
     if (what === 'renew') {
+        if (b.from !== undefined && String(b.from) !== r.ends) { return json({ error: 'This license has changed since the page was loaded. Nothing was renewed: look at its new last day first.' }, 409); }
         if (b.ends !== undefined) {
             const day = String(b.ends).replace(/-/g, '');
             if (!/^20\d{6}$/.test(day) || ymd(dateOf(day)) !== day) { return json({ error: 'The day is written YYYY-MM-DD.' }, 400); }
             ends = day;
-        } else { const t = today(now); ends = monthsOn(r.ends > t ? r.ends : t, MONTHS); }
+        } else { ends = renewed(r.ends, today(now)); }
     }
     await env.DB.prepare('UPDATE clusters SET ends = ?, off = ? WHERE install_id = ?').bind(ends, off, r.install_id).run();
     return json({ ok: true, id: r.install_id.slice(0, 8), ends, off });

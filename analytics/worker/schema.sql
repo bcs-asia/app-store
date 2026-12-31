@@ -55,3 +55,33 @@ CREATE TABLE IF NOT EXISTS clusters (
   off        INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS clusters_vin ON clusters(vin);
+
+-- 3.6.5: where a car was first heard from: its first check-in's place, never changed after (installs has the latest one). Cars from before this
+-- table start with the last place known then.
+CREATE TABLE IF NOT EXISTS origins (
+  install_id TEXT PRIMARY KEY,
+  country    TEXT NOT NULL DEFAULT '',
+  region     TEXT NOT NULL DEFAULT '',
+  city       TEXT NOT NULL DEFAULT '',
+  at         INTEGER NOT NULL
+);
+INSERT OR IGNORE INTO origins (install_id, country, region, city, at) SELECT id, country, region, city, first_seen FROM installs WHERE country != '';
+
+-- 3.6.5: the BCS apps on each car (&apps= on /v1/feed.json, src/apps.js); a row goes when the app does. No license here: these follow BCS Store's
+-- activation; BCS Cluster's own is in clusters.
+CREATE TABLE IF NOT EXISTS app_installs (
+  install_id TEXT NOT NULL,
+  app        TEXT NOT NULL,
+  ver        TEXT NOT NULL DEFAULT '',
+  first_seen INTEGER NOT NULL,
+  PRIMARY KEY (install_id, app)
+);
+CREATE INDEX IF NOT EXISTS app_installs_app ON app_installs(app);
+INSERT OR IGNORE INTO app_installs (install_id, app, ver, first_seen) SELECT install_id, 'bcs_cluster_theme', ver, first_seen FROM clusters;
+
+-- 3.6.6: the theme BCS Cluster shows on each car (&ct= on /v1/feed.json, src/apps.js): the latest one only; the row goes with BCS Cluster.
+CREATE TABLE IF NOT EXISTS cluster_themes (
+  install_id TEXT PRIMARY KEY,
+  theme      TEXT NOT NULL,
+  since      INTEGER NOT NULL       -- when this theme was first heard of
+);

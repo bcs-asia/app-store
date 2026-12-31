@@ -69,6 +69,7 @@ function compact(W, H) {
         after('subtitle', X + 100, hx - 72 - X - 130),
         restartNow(), safeMode(),
         button('search', hx - 72, M, 72, 64, '', 'round', 25, { vicon: 'search' }),
+        el('greeting', 'image', hx - 72 - 24 - 190, M - 2, 190, 68, { src: '', radius: 0, hidden: true, shift: { subtitle: [0, -214] } }),      // Happy New Year's (store_frame.js)
         online(),
         el('hero', 'hero', X, TOP, CW - SIDE - 20, HERO_H, { title: '', tag: '', btn: '' }),
         el('homeUpdates', 'statTile', R - SIDE, TOP, SIDE, 134, { count: 0, title: '', sub: '' }),

@@ -90,6 +90,7 @@ function screens() {
     const main = [{ name: 'main' }];
     return [
         ['home', { tab: 'home', stack: main }],
+        ['home-newyear', { tab: 'home', stack: main, look: 'newyear' }, Object.assign(idleSt(st), { components: idleSt(st).components.map((c) => Object.assign({}, c, { pendingReboot: false })) })],
         ['store', { tab: 'store', stack: main }],
         ['store-community', { tab: 'store', view: 'community', stack: main, focus: 10 }],
         ['search', { tab: 'store', query: 'er', stack: main }],

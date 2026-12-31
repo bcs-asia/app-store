@@ -9,4 +9,13 @@
 /* FEATURED: the app in Home's banner, by its id in the catalog (without _dev, or iDrive 8's 8): the first one that a source offers for this
  *   head unit. An app that is not public yet is passed over, so it takes the banner by itself once it is released. */
 const FEATURED = ['bcs_cluster_theme', 'bcs_nav'];
-module.exports = { FEATURED, FEED_URL: 'https://bcs-stats.bcs-asia.workers.dev/v1/feed.json', STATS_URL: '', FEED_ENABLED: true };
+/* OTA_URL (3.7.0): BCS's own server (ota/README.md), an https source that lists the full Store and BCS's apps to activated cars. The updater sends this
+ *   install's id with it as a code, so nobody signs in. OTA_MOVED: the GitHub sources it takes the place of, removed once it offers all
+ *   that came from them and BCS has turned the move on for this car (src/bcs_ota.js). Empty OTA_URL: GitHub only, as before 3.7.0.
+ *   BCS STORE DEV reads the server's DEV list and gives up BCS's test source instead. */
+const { DEV } = require('./bcs_id.js');
+const OTA = 'https://bcs-ota.bcs-asia.workers.dev';
+const OTA_URL = DEV ? `${OTA}/dev/catalog.json` : `${OTA}/catalog.json`;
+const APPS = 'https://github.com/bcs-asia/bcs-apps/releases/download';
+const OTA_MOVED = DEV ? ['bcs-asia/developers'] : ['bcs-asia/app-store', `${APPS}/id7/catalog.json`, `${APPS}/id8/catalog.json`, `${APPS}/nav/catalog.json`];
+module.exports = { OTA_URL, OTA_MOVED, FEATURED, FEED_URL: 'https://bcs-stats.bcs-asia.workers.dev/v1/feed.json', STATS_URL: '', FEED_ENABLED: true };

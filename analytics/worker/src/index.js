@@ -30,13 +30,19 @@
  *   POST /api/need-vin    Authorization: Bearer <DASH_TOKEN>  { on }          3.5.2: every car without a registered chassis number is locked
  *   POST /api/protect-existing  Authorization: Bearer <DASH_TOKEN>        3.4.59: mark every current car safe before locking
  *   GET  /cluster, /api/cluster...                             3.6.1: BCS Cluster's licenses (src/cluster.js); the Store adds &cl= to the feed request
+ *   GET  /apps, /api/apps...                                   3.6.5: every BCS app on every car, by country (src/apps.js); the Store adds &apps=
+ *                                                               and (3.6.6) &ct=, the theme BCS Cluster shows
+ *   GET/POST /api/season  Authorization: Bearer <DASH_TOKEN>  { id, country }   3.6.8: one car shown another country's New Year picture (src/season.js)
  *   GET  /           the dashboard (asks for the token)
  * The address is shortened before it is kept (IPv4 a.b.c.0, IPv6 its first three groups); location is Cloudflare's
  * country, region and city for the connection. The lock/unlock actions above take only the 8-char id prefix the
  * dashboard shows, never the full install id - /api/stats itself never sends that out (see its own test). */
 import { DASHBOARD } from './dashboard.js';
 import { CLUSTER_PAGE } from './cluster_page.js';
-import { api as clusterApi, checkIn } from './cluster.js';
+import { api as clusterApi, checkIn, today } from './cluster.js';
+import { APPS_PAGE } from './apps_page.js';
+import { seasonApi, seasonCountry, seasonParts } from './season.js';
+import { api as appsApi, heard, heardTheme } from './apps.js';
 
 const ONLINE_S = 10 * 60;          // online: heard from in the last ten minutes (two pings missed = gone)
 const THROTTLE_S = 30;             // a check-in sooner than this after the last one is ignored
@@ -172,6 +178,14 @@ export async function activated(env, id, now) {
     return !!active;
 }
 
+/* 3.7.0, for BCS's own update server (ota/worker, the same database): whether this install may have the full Store and the apps. The very
+ * rule the feed goes by, need_vin included. Throws when the database cannot be read: no answer is not "no". */
+export async function mayDownload(env, id, now) {
+    await activated(env, id, now);
+    const row = await env.DB.prepare(`SELECT ${ACTIVE} AS active FROM ${JOINED} WHERE i.id = ?`).bind(id).first();
+    return !!(row && row.active);
+}
+
 // 3.4.59: ON by default (the user's "anyone who downloads from the GitHub source, lock it"): a brand-new install that
 // BCS has not activated starts locked. Turned off only by an explicit auto_lock = '0' from the dashboard.
 // 3.4.59: the fleet has been grandfathered at least once. Until it has, auto-lock stays inert, so turning auto-lock on
@@ -198,7 +212,7 @@ const autoLock = async (db) => ((await db.prepare("SELECT v FROM settings WHERE 
  * (a PNG of up to 128 KiB, announcements/<id>.png). 3.4.33: when `locked` is true (this install's own row says so),
  * the remote-lock marker (LOCK_ID) goes in first - a component shaped just like any other so the updater accepts it
  * without complaint, but src/bcs_lock.js on the Store only ever looks at its id. */
-export function feedCatalog(news, origin, locked, active, license) {
+export function feedCatalog(news, origin, locked, active, license, season) {
     const list = news && Array.isArray(news.items) ? news.items : [];
     const seen = new Set();
     const components = [];
@@ -212,6 +226,7 @@ export function feedCatalog(news, origin, locked, active, license) {
             mguHmi: ['ID7', 'ID8'], artifact: { name: `${ACTIVE_ID}@1.0.0.tgz`, size: 1, sha256: NO_SHA, url: `${origin}/v1/none.tgz` } });
     }
     if (license) { components.push(license); }
+    components.push(...(season || []));
     for (const x of list) {
         const id = `bcsnews-${String((x && x.id) || '').toLowerCase().replace(/[^a-z0-9_-]+/g, '-')}`.slice(0, 64).replace(/-+$/, '');
         const title = String((x && x.title) || '').replace(/\s+/g, ' ').trim().slice(0, 80);
@@ -272,14 +287,19 @@ export default {
     async fetch(request, env) {
         const url = new URL(request.url);
         const now = Math.floor(Date.now() / 1000);
-        if (request.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html' || url.pathname === '/cluster')) {
-            return new Response(url.pathname === '/cluster' ? CLUSTER_PAGE : DASHBOARD, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store',
+        if (request.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html' || url.pathname === '/cluster' || url.pathname === '/apps')) {
+            return new Response(url.pathname === '/cluster' ? CLUSTER_PAGE : url.pathname === '/apps' ? APPS_PAGE : DASHBOARD, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store',
                 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'" } });
         }
         if (url.pathname === '/api/cluster' ? request.method === 'GET' : (request.method === 'POST' && url.pathname.startsWith('/api/cluster/'))) {
             const auth = request.headers.get('authorization') || '';
             if (!env.DASH_TOKEN || !same(auth, `Bearer ${env.DASH_TOKEN}`)) { return json({ error: 'unauthorized' }, 401); }
             return clusterApi(env, url.pathname, request.method === 'POST' ? await body(request) : null, now);
+        }
+        if (url.pathname === '/api/apps' ? request.method === 'GET' : (request.method === 'POST' && url.pathname.startsWith('/api/apps/'))) {
+            const auth = request.headers.get('authorization') || '';
+            if (!env.DASH_TOKEN || !same(auth, `Bearer ${env.DASH_TOKEN}`)) { return json({ error: 'unauthorized' }, 401); }
+            return appsApi(env, url.pathname, request.method === 'POST' ? await body(request) : null, now, { JOINED, LOCKED, ACTIVE }, today(now));
         }
         if (request.method === 'GET' && url.pathname === '/api/stats') {
             const auth = request.headers.get('authorization') || '';
@@ -332,6 +352,14 @@ export default {
             return found ? json(found) : json({ error: 'Type at least 3 letters or digits.' }, 400);
         }
         // 3.4.59: activating a car by its car code and VIN, and the lock for the cars that are not activated
+        if (url.pathname === '/api/season' && (request.method === 'GET' || request.method === 'POST')) {
+            const auth = request.headers.get('authorization') || '';
+            if (!env.DASH_TOKEN || !same(auth, `Bearer ${env.DASH_TOKEN}`)) { return json({ error: 'unauthorized' }, 401); }
+            const b = request.method === 'POST' ? await body(request) : null;
+            if (request.method === 'POST' && !b) { return json({ error: 'bad request' }, 400); }
+            const r = await seasonApi(env, b);
+            return r.status ? json({ error: r.error }, r.status) : json(r);
+        }
         if (request.method === 'POST' && ['/api/activate', '/api/deactivate', '/api/lock-unregistered', '/api/auto-lock', '/api/need-vin', '/api/protect-existing'].includes(url.pathname)) {
             const auth = request.headers.get('authorization') || '';
             if (!env.DASH_TOKEN || !same(auth, `Bearer ${env.DASH_TOKEN}`)) { return json({ error: 'unauthorized' }, 401); }
@@ -425,6 +453,8 @@ export default {
                     active = !!(row && row.active) && knowsActive(url.searchParams.get('v'));
                 } catch (e) { locked = false; }
                 const cl = url.searchParams.get('cl');
+                try { await heard(env, id, request.cf, clean, url.searchParams.get('apps'), cl, now); } catch (e) { /* the tables not made yet, or not reachable: said again at the next check-in */ }
+                try { await heardTheme(env, id, url.searchParams.get('ct'), now); } catch (e) { /* the same */ }
                 if (cl) { try { license = await checkIn(env, id, cl, url.origin, now); } catch (e) { license = null; } }      // (the table not made yet: no word on it)
             }
             let news = null;
@@ -432,7 +462,7 @@ export default {
                 const r = await get(`${RAW}news.json`);
                 news = r.ok ? JSON.parse(await r.text()) : null;
             } catch (e) { news = null; }
-            return new Response(JSON.stringify(feedCatalog(news, url.origin, locked, active, license)), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+            return new Response(JSON.stringify(feedCatalog(news, url.origin, locked, active, license, seasonParts(UUID.test(id) ? await seasonCountry(env, id, (request.cf || {}).country) : (request.cf || {}).country, url.searchParams.get('v'), url.origin))), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
         }
         const img = request.method === 'GET' && /^\/v1\/img\/([^/]+)$/.exec(url.pathname);
         if (img && IMG.test(img[1])) {
@@ -446,6 +476,7 @@ export default {
             const b = await body(request);
             if (!b || !UUID.test(b.id)) { return json({ error: 'bad request' }, 400); }
             await env.DB.prepare('DELETE FROM installs WHERE id = ?').bind(b.id).run();
+            for (const t of ['origins', 'app_installs', 'cluster_themes']) { try { await env.DB.prepare(`DELETE FROM ${t} WHERE install_id = ?`).bind(b.id).run(); } catch (e) { /* not made yet */ } }
             return json({ ok: true });
         }
         return json({ error: 'not found' }, 404);
