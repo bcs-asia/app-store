@@ -45,8 +45,8 @@ what is there; running it twice does no harm). A car's country is that of its fi
 the file is run. BCS NAV, BCS TUBE and new apps are counted from BCS Store 3.6.5 on. A BCS Cluster renewal now adds a year (the first six
 months are the trial) and asks first.
 
-**3.6.6 (BCS Cluster's themes, on `/apps`):** the same again, `schema.sql` **before** `wrangler deploy` (one new table, `cluster_themes`). A car is counted with the theme it
-was last started with, from BCS Store 3.6.6 and BCS Cluster 1.37.0 on.
+**3.6.6 (BCS Cluster's themes, on `/cluster`):** the same again, `schema.sql` **before** `wrangler deploy` (one new table, `cluster_themes`). A car is counted once, with the theme it
+uses now (Store 3.7.2: a switch is told within minutes; before: at the Store's next start), from BCS Store 3.6.6 and BCS Cluster 1.37.0 on.
 
 **3.6.8 (the New Year picture by country):** `wrangler deploy` also uploads `public/season` (`bake_season.py` makes it from the pictures, named by country code). A car gets the picture of the
 country it is online from, from BCS Store 3.6.8 on; no new table.

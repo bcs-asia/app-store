@@ -1,8 +1,8 @@
 /* Every BCS app on every car (3.6.5). The Store adds &apps=bcs_nav:1.8.41,bcs_youtube:1.0.23 to its check-in (or "none" once the last one is gone).
  * An older Store says only BCS Cluster's version (&cl=): that counts for BCS Cluster and says nothing about the others.
- * 3.6.6: &ct=<theme> is the theme BCS Cluster shows; the latest one is kept a car.
+ * 3.6.6: &ct=<theme> is the theme BCS Cluster shows; the latest one is kept a car. Their numbers are on the BCS Cluster page (cluster.js).
  *   GET  /apps            the page
- *   GET  /api/apps        the numbers: each app's cars, versions and countries; BCS Cluster's themes, the most used first
+ *   GET  /api/apps        the numbers: each app's cars, versions and countries
  *   POST /api/apps/cars   { app?, country?, q? }   up to 200 cars, the latest first; country: where the car was first heard from ('-': not known) */
 const APP = /^bcs_[a-z0-9_]{1,30}$/;
 const VER = /^\d{1,3}(\.\d{1,3}){1,3}$/;
@@ -90,7 +90,7 @@ async function numbers(db, now) {
 }
 
 /* How many cars show each theme, the most used first. Only cars that still have BCS Cluster count. */
-async function themes(db, now) {
+export async function themes(db, now) {
     try {
         const rows = (await db.prepare(`SELECT t.theme AS id, COUNT(*) AS n, SUM(i.last_seen >= ?) AS week FROM cluster_themes t JOIN installs i ON i.id = t.install_id
             JOIN app_installs x ON x.install_id = t.install_id AND x.app = '${CLUSTER}' GROUP BY t.theme`).bind(now - WEEK).all()).results || [];
@@ -120,7 +120,7 @@ async function cars(db, b, now, sql, today) {
 /* the caller has checked the token; sql: the dashboard's own words for locked and activated */
 export async function api(env, path, b, now, sql, today) {
     try {
-        if (path === '/api/apps') { return json(Object.assign(await numbers(env.DB, now), { themes: await themes(env.DB, now) })); }
+        if (path === '/api/apps') { return json(await numbers(env.DB, now)); }
         if (path === '/api/apps/cars') { const d = await cars(env.DB, b || {}, now, sql, today); return d ? json(d) : json({ error: 'Type at least 3 letters or digits.' }, 400); }
     } catch (e) {
         if (/no such table/i.test(String(e && e.message))) { return json({ error: 'The database is not up to date: run schema.sql, then load this page again.' }, 503); }
