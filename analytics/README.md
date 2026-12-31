@@ -17,7 +17,7 @@ The updater reads it like any catalog whenever it checks its sources (when the S
 request is the check-in. The answer is a catalog whose entries are the announcements (title, text, date, photo); the Store hides the source and
 shows them under News. The Worker keeps GitHub's `announcements/` answer for about five minutes. It adds what any server sees of a connection:
 Cloudflare's country, region and city for it, and the address, which it **shortens before saving** (IPv4 `a.b.c.0`, IPv6 the first three
-groups). From Store 3.4.59 the address also has `&vin=` once the Store knows the car's chassis number. No name, email, account, location from the car's GPS or list of installed apps (3.6.1: but BCS Cluster's version, `&cl=`, when it is on the car). To delete an install on request, call
+groups). From Store 3.4.59 the address also has `&vin=` once the Store knows the car's chassis number. No name, email, account, location from the car's GPS or app that is not BCS's (3.6.1: BCS Cluster's version, `&cl=`, when it is on the car; 3.6.5: every BCS app on the car with its version, `&apps=`; 3.6.6: the theme BCS Cluster shows, `&ct=`). To delete an install on request, call
 `/v1/optout` with its id (or delete the row in D1). See [PRIVACY.md](../PRIVACY.md). "Online now" counts installs that checked in during the
 last 10 minutes, so it means "the Store was just opened" rather than "the car is on"; Active 24 hours and 7 days are the useful numbers.
 
@@ -39,6 +39,17 @@ so that one has to exist in the same Cloudflare account.
 
 **3.6.1 (BCS Cluster's licenses):** the same again: the `d1 execute ... --file=schema.sql` line **before** `wrangler deploy` (one new table, `clusters`).
 The page is `/cluster`, behind the same token (`src/cluster.js`). Cars show there from BCS Store 3.6.1 on, once BCS Cluster is installed.
+
+**3.6.5 (all BCS apps, `/apps`):** the same again, `schema.sql` **before** `wrangler deploy` (two new tables, `origins` and `app_installs`, filled from
+what is there; running it twice does no harm). A car's country is that of its first check-in; for cars from before this, the last one known when
+the file is run. BCS NAV, BCS TUBE and new apps are counted from BCS Store 3.6.5 on. A BCS Cluster renewal now adds a year (the first six
+months are the trial) and asks first.
+
+**3.6.6 (BCS Cluster's themes, on `/apps`):** the same again, `schema.sql` **before** `wrangler deploy` (one new table, `cluster_themes`). A car is counted with the theme it
+was last started with, from BCS Store 3.6.6 and BCS Cluster 1.37.0 on.
+
+**3.6.8 (the New Year picture by country):** `wrangler deploy` also uploads `public/season` (`bake_season.py` makes it from the pictures, named by country code). A car gets the picture of the
+country it is online from, from BCS Store 3.6.8 on; no new table.
 
 Open that address for the dashboard. Then tell the Store where it is: in `apps/bcs_store/src/bcs_config.js` set `FEED_URL` to
 `https://bcs-stats.<your-account>.workers.dev/v1/feed.json` and release the Store again. Until `FEED_URL` is set, nothing is sent and News stays

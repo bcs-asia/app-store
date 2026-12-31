@@ -26,19 +26,19 @@ const PNG_1X1 = Buffer.from(
 (() => {
     const dir = tmpDir();
     customBg.refresh(dir);
-    eq(customBg.get('xmas', 'EMBEDDED'), 'EMBEDDED', 'no background/ dir yet: the embedded picture is used');
-    eq(customBg.overlay('xmas'), 0, 'no override: no overlay either');
+    eq(customBg.get('newyear', 'EMBEDDED'), 'EMBEDDED', 'no background/ dir yet: the embedded picture is used');
+    eq(customBg.overlay('newyear'), 0, 'no override: no overlay either');
 })();
 
 // --- a live override photo: picked up, round-trips, and gets the default overlay ---
 (() => {
     const dir = tmpDir();
-    fs.writeFileSync(path.join(bgDir(dir), 'xmas.png'), PNG_1X1);
+    fs.writeFileSync(path.join(bgDir(dir), 'newyear.png'), PNG_1X1);
     customBg.refresh(dir);
-    const src = customBg.get('xmas', 'EMBEDDED');
+    const src = customBg.get('newyear', 'EMBEDDED');
     ok(src.startsWith('data:image/png;base64,'), 'a .png override is served as an image/png data URI');
     eq(Buffer.from(src.slice(src.indexOf(',') + 1), 'base64'), PNG_1X1, 'the bytes round-trip exactly');
-    eq(customBg.overlay('xmas'), customBg.DEFAULT_OVERLAY, 'no .overlay file: falls back to the default darkening');
+    eq(customBg.overlay('newyear'), customBg.DEFAULT_OVERLAY, 'no .overlay file: falls back to the default darkening');
     eq(customBg.get('carbon', 'EMBEDDED'), 'EMBEDDED', 'a different look with no file of its own is untouched');
     eq(customBg.overlay('red'), 0, 'a different look with no file of its own gets no overlay either');
 })();
@@ -74,23 +74,23 @@ const PNG_1X1 = Buffer.from(
 // --- refresh() is cheap to call again: an unchanged file is not re-read (same data URI instance back) ---
 (() => {
     const dir = tmpDir();
-    fs.writeFileSync(path.join(bgDir(dir), 'xmas.png'), PNG_1X1);
+    fs.writeFileSync(path.join(bgDir(dir), 'newyear.png'), PNG_1X1);
     customBg.refresh(dir);
-    const first = customBg.get('xmas', 'EMBEDDED');
+    const first = customBg.get('newyear', 'EMBEDDED');
     customBg.refresh(dir);
-    ok(customBg.get('xmas', 'EMBEDDED') === first, 'an untouched file is not re-read on the next refresh()');
+    ok(customBg.get('newyear', 'EMBEDDED') === first, 'an untouched file is not re-read on the next refresh()');
 
-    fs.writeFileSync(path.join(bgDir(dir), 'xmas.png'), Buffer.concat([PNG_1X1, Buffer.from([0])]));
+    fs.writeFileSync(path.join(bgDir(dir), 'newyear.png'), Buffer.concat([PNG_1X1, Buffer.from([0])]));
     customBg.refresh(dir);
-    ok(customBg.get('xmas', 'EMBEDDED') !== first, 'a changed file (different size) is re-read on the next refresh()');
+    ok(customBg.get('newyear', 'EMBEDDED') !== first, 'a changed file (different size) is re-read on the next refresh()');
 })();
 
 // --- integration: store_frame.js's screenOf() paints a dark rect over an override photo, matching its box ---
 (() => {
     const dir = tmpDir();
-    fs.writeFileSync(path.join(bgDir(dir), 'xmas.png'), PNG_1X1);
+    fs.writeFileSync(path.join(bgDir(dir), 'newyear.png'), PNG_1X1);
     customBg.refresh(dir);
-    const st = storeFrame.layoutOf(fixture.model({ look: 'xmas', tab: 'store' }), {}).st;
+    const st = storeFrame.layoutOf(fixture.model({ look: 'newyear', tab: 'store' }), {}).st;
     const photo = st.components.find((c) => c.name === 'bgPhoto');
     const overlay = st.components.find((c) => c.name === 'bgOverlay');
     ok(photo && overlay, 'an override photo in effect gets a bgOverlay sibling component');
@@ -98,7 +98,7 @@ const PNG_1X1 = Buffer.from(
     eq(overlay.opts.color, '#00000038', 'its alpha matches the default overlay strength (0.22 of 255 ≈ 0x38)');
 
     customBg.refresh(tmpDir());    // an empty dir: no override left for any look
-    const stPlain = storeFrame.layoutOf(fixture.model({ look: 'xmas', tab: 'store' }), {}).st;
+    const stPlain = storeFrame.layoutOf(fixture.model({ look: 'newyear', tab: 'store' }), {}).st;
     ok(!stPlain.components.some((c) => c.name === 'bgOverlay'), 'no override in effect: no bgOverlay, screen unchanged from before this feature');
 })();
 

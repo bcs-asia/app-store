@@ -1,5 +1,29 @@
 # Changelog
 
+## 3.7.0
+
+- BCS's own server can give the Store and BCS's apps to activated cars, with no sign-in. The Store adds it beside GitHub and moves the car over only
+  once BCS has turned that on for the car and the server lists everything the car has; nothing is installed again. Until then updates come from
+  GitHub as before, and they do again if BCS turns it off.
+
+## 3.6.8
+
+- Happy New Year shows the picture of the country the car is online from (29 countries); everywhere else Kuala Lumpur, as before. Only that one picture
+  is downloaded, and it is kept for when the car has no internet.
+
+## 3.6.7
+
+- New theme Happy New Year, the default: a red M4 before Kuala Lumpur's skyline and fireworks, night-blue cards, red buttons. It takes White Christmas's
+  place: a car that had White Christmas shows Happy New Year; Titanium, Performance Red and Luxury Carbon stay as chosen.
+
+## 3.6.6
+
+- The Store's check-in names the theme BCS Cluster shows, so BCS can see which themes are used most.
+
+## 3.6.5
+
+- The Store's check-in names the BCS apps on the car with their versions, so BCS can count its own apps. Other apps are never named.
+
 ## 3.6.4
 
 - BCS CLUSTER: a new line on its card and Home's banner, and a clearer text on its page.

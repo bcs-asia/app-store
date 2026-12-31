@@ -26,7 +26,7 @@ function tmpDir() {
 (() => {
     const dir = tmpDir();
     const file = path.join(dir, 'look');
-    writeFileDurable(file, 'xmas');
+    writeFileDurable(file, 'newyear');
     writeFileDurable(file, 'carbon');
     eq(fs.readFileSync(file, 'utf8'), 'carbon', 'a second write replaces the first, not appends to it');
 })();

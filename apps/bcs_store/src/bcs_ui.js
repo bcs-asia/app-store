@@ -11,7 +11,7 @@ const { withAlpha } = require('./kit_canvas.js');
 const { vicon } = require('./kit_vicons.js');
 const W = require('./am_widgets.js');
 const look = require('./bcs_look.js');
-const XMAS = require('./bcs_xmas_assets.js');
+const NEWYEAR = require('./bcs_newyear_assets.js');
 
 const R = 22;                                   // a card's corner
 const STRIPES = ['#2c7fc4', '#0b4a7e', '#d94a2b'];     // the BCS logo's
@@ -49,10 +49,10 @@ function label(cv, b, text, size, c, icon) {
 const NAV_ICON = { grid: 'apps', check: 'download', display: 'news', gear: 'sliders' };
 /** items: { label, vicon, badge }; o.sel the open one; o.rail the whole column it stands on (the logo's place with it). */
 function nav(cv, t, b, o, items) {
-    const u = ui(), ih = b.h / Math.max(1, items.length), rail = o.rail || b, ls = o.labelSize || 25, xmas = look.get().id === 'xmas';
-    if (xmas) {         // White Christmas: midnight blue, a light edge, snow settled at the bottom
-        cv.gradientRect(rail.x, rail.y, rail.w, rail.h, [[0, '#1b3655'], [0.3, '#0f2440'], [0.85, '#0b1b33'], [1, '#29486b']]);
-        cv.fillRect(rail.x + rail.w - 2, rail.y, 2, rail.h, withAlpha('#9fd0f5', 0.5));
+    const u = ui(), ih = b.h / Math.max(1, items.length), rail = o.rail || b, ls = o.labelSize || 25, fest = look.get().id === 'newyear';
+    if (fest) {         // Happy New Year: the night sky's blue, a silver edge
+        cv.gradientRect(rail.x, rail.y, rail.w, rail.h, [[0, '#0d2d74'], [0.4, '#081c4b'], [1, '#040f2c']]);
+        cv.fillRect(rail.x + rail.w - 2, rail.y, 2, rail.h, withAlpha('#dfe7f2', 0.45));
     } else {
         cv.fillRect(rail.x, rail.y, rail.w, rail.h, u.rail);
     }
@@ -114,15 +114,10 @@ function top(cv, b, h, tint) {
     });
 }
 
-/* White Christmas: string lights along a card's top edge, a gift in its corner (BCS's own artwork). */
-function festive(cv, b, gift) {
-    const lights = W.picture(XMAS.LIGHTS), h = 22;
-    if (lights) {
-        const w = h * lights.w / lights.h, n = Math.max(1, Math.floor((b.w - 24) / (w - 6)));
-        for (let i = 0; i < n; i++) cv.image(lights, b.x + 12 + i * (w - 6), b.y + 2, w, h, 0);
-    }
-    const g = gift && W.picture(XMAS.GIFT);
-    if (g) cv.image(g, b.x + b.w - gift * g.w / g.h - 22, b.y + 150, gift * g.w / g.h, gift, 0);
+/* Happy New Year: one of the artwork's fireworks in the corner of a card's top (h high). */
+function festive(cv, b, h) {
+    const g = W.picture(NEWYEAR.SPARK);
+    if (g) { const gh = h * 0.66; cv.image(g, b.x + b.w - gh * g.w / g.h - 6, b.y + 6, gh * g.w / g.h, gh, 0); }
 }
 
 /* A card says the state in words: no badge on its picture as well. */
@@ -144,7 +139,7 @@ function poster(cv, t, c, a, icon) {
     top(cv, c, th, a.tint || '#34424f');
     cv.fillRect(c.x, c.y + th, c.w, R, u.surfSolid);
     icon(cv, t, a, c.x + 30, c.y + th - is - 26, is, a.tint);
-    if (look.get().id === 'xmas') festive(cv, c, 46);
+    if (look.get().id === 'newyear') festive(cv, c, th);
     const x = c.x + 30, w = c.w - 60, ns = W.shrink(cv, a.title, w, 34, 'wide', 0.75);
     line(cv, a.title, x, c.y + th + 52, w, ns, u.text, 'wide');
     const rows = Math.max(1, Math.floor((c.h - th - 62 - 108) / 31));

@@ -49,7 +49,7 @@ button.act:hover{border-color:var(--red)}button.act:disabled{opacity:.5;cursor:d
 #login button{background:var(--red);border-color:var(--red);color:#fff;cursor:pointer;font-weight:600}#login button:hover{filter:brightness(1.07)}
 .err{color:var(--red);min-height:1.4em;margin-top:8px;font-size:13.5px}.empty{color:var(--dim);padding:14px;font-size:13.5px}
 </style></head><body>
-<header><i></i><b>BCS Store Live</b><a href="/cluster" style="color:var(--text);font-weight:600">BCS Cluster</a><span id="stamp"></span></header>
+<header><i></i><b>BCS Store Live</b><a href="/cluster" style="color:var(--text);font-weight:600">BCS Cluster</a><a href="/apps" style="color:var(--text);font-weight:600">All apps</a><span id="stamp"></span></header>
 <div id="login" hidden><h2>Dashboard token</h2><input id="tok" type="password" placeholder="Token" autocomplete="off"><button id="go">Open</button><div class="err" id="err"></div></div>
 <main id="main" hidden>
 <div class="cards">

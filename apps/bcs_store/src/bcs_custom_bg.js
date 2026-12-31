@@ -1,11 +1,11 @@
 'use strict';
 /**
  * BCS Store: a replaceable backdrop photo for the Apps/Tools/USB cards (bgPhoto), swapped in without a new release -
- * for a seasonal promotion, a refreshed BCS Christmas scene, or anything else - by dropping a file on the car at
+ * for a seasonal promotion, a new season's scene, or anything else - by dropping a file on the car at
  *
  *   <data>/background/<key>.(png|jpg|jpeg|webp)
  *
- * where <key> is the look's photo id (src/bcs_look.js: 'xmas', 'carbon', 'red'). A look with no override file keeps
+ * where <key> is the look's photo id (src/bcs_look.js: 'newyear', 'carbon', 'red'). A look with no override file keeps
  * its own built-in picture (src/bcs_bg.js). No network, no app rebuild, no catalog release - the Store just needs to
  * start again (or be told to look again, refresh()) to pick up a new file placed at that path over SSH.
  *
@@ -24,7 +24,7 @@ const path = require('path');
 
 const EXT_MIME = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' };
 const EXTS = Object.keys(EXT_MIME);
-const KEYS = ['xmas', 'carbon', 'red'];
+const KEYS = ['newyear', 'carbon', 'red'];
 const MAX_BYTES = 6 * 1024 * 1024;     // a sanity cap, not a quality target - see the BCS-admin README this ships with
 const DEFAULT_OVERLAY = 0.22;
 

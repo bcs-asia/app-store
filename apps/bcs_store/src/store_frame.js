@@ -27,8 +27,10 @@ const { record } = require('./am_gpu.js');
 const { Recorder } = require('./kit_record.js');
 const { withAlpha } = require('./kit_canvas.js');
 const look = require('./bcs_look.js');
-const { BG, CARBON, XMAS } = require('./bcs_bg.js');
+const { BG, CARBON } = require('./bcs_bg.js');
+const { PHOTO, WORD } = require('./bcs_newyear_assets.js');
 const customBg = require('./bcs_custom_bg.js');
+const season = require('./bcs_season.js');
 const { view, icons } = require('./store_ui.js');
 const { tabCells } = require('./am_widgets.js');
 const { gridView, listView, navItems, rightBoxes, keyBoxes, shown, cardBox } = require('./am_store_widgets.js');
@@ -191,10 +193,15 @@ function screenOf(v, scroll, layout) {
         const opts = look.paint(Object.assign(translated(c.opts), v.values[c.name] || {}));
         if (c.name === 'bgPhoto') {
             const key = look.get().photo || 'red';
-            const embedded = key === 'xmas' ? XMAS : key === 'carbon' ? CARBON : BG;
+            const embedded = key === 'newyear' ? season.get() || PHOTO : key === 'carbon' ? CARBON : BG;
             opts.src = customBg.get(key, embedded);        // a live override file for this look, else its own picture
             opts.scrim = look.get().ui.scrim;              // darkened, so the words on it read
             opts.scrimColor = look.get().ui.bg;
+        }
+        if (c.name === 'greeting' && look.get().id === 'newyear') {        // the season's words in Home's header, while no button needs the room
+            const taken = ['restartNow', 'safeModeOff'].some((n) => v.values[n] && !v.values[n].hidden);
+            opts.src = WORD;
+            opts.hidden = taken;
         }
         SIZES.filter((k) => c.opts[k] !== undefined).forEach((k) => { opts[k] = c.opts[k]; });
         if (c.gpu === 'rect' && SURFACES[opts.color]) {

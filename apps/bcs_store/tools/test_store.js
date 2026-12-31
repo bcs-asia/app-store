@@ -1234,11 +1234,37 @@ function run() {
             // 3.6.1: BCS Cluster on the car: its version goes along, is kept, and is not taken back
             {
                 const cl = (row) => { app._ensureFeed({ busy: false, sources: [], components: row ? [Object.assign({ id: 'bcs_cluster_theme' }, row)] : [] }); return (/&cl=([^&]*)/.exec(app._feedUrl()) || [])[1]; };
-                const dirWas = app._dataDir; app._dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bcs-cl-')); app._cluster = undefined;
+                const dirWas = app._dataDir; app._dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bcs-cl-')); app._cluster = undefined; app._apps = undefined;
                 eq([cl(null), cl({ installed: null }), cl({ installed: 'x y' })], [undefined, undefined, undefined], 'no BCS Cluster: nothing said');
                 eq([cl({ installed: '1.30.0' }), cl(null), cl({ installed: null }), cl({ installed: '1.30.1' })], ['1.30.0', '1.30.0', '1.30.0', '1.30.1'], 'its version, kept while it is not listed');
-                app._cluster = undefined; eq(/&hmi=ID[78]&cl=1\.30\.1$/.test(app._feedUrl()), true, 'kept over a restart');
-                app._dataDir = dirWas; app._cluster = undefined;
+                app._cluster = undefined; eq(/&hmi=ID[78]&cl=1\.30\.1(&|$)/.test(app._feedUrl()), true, 'kept over a restart');
+                app._dataDir = dirWas; app._cluster = undefined; app._apps = undefined;
+            }
+            // 3.6.5: the BCS apps on the car, BCS's own only
+            {
+                const dirWas = app._dataDir; app._dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bcs-apps-')); app._cluster = undefined; app._apps = undefined;
+                const said = (rows, busy) => { app._ensureFeed({ busy: !!busy, sources: [], components: rows.map((r) => ({ id: r[0], installed: r[1], kind: r[2] || 'app' })) }); return (/&apps=([^&]*)/.exec(app._feedUrl()) || [])[1]; };
+                eq([said([]), said([['bcs_nav', null], ['doom', '1.0.0'], ['bcs_store', '3.6.5'], ['bcs_engine_dev', '0.2.0'], ['bcs_link', '1.0.0', 'tool']])], [undefined, undefined], 'no BCS app: nothing said, and no other app is ever named');
+                eq(said([['bcs_youtube', '1.0.23'], ['bcs_nav', '1.8.41'], ['bcs_nav', null], ['doom', '1.0.0']]), 'bcs_nav:1.8.41,bcs_youtube:1.0.23', 'each once, installed from either source');
+                eq([said([]), said([['bcs_nav', null]], true), said([['bcs_nav', '1.8.42']])], ['bcs_nav:1.8.41,bcs_youtube:1.0.23', 'bcs_nav:1.8.41,bcs_youtube:1.0.23', 'bcs_nav:1.8.42,bcs_youtube:1.0.23'], 'kept while not listed or at work; an update goes along');
+                eq([said([['bcs_nav', null]]), said([['bcs_youtube', null]])], ['bcs_youtube:1.0.23', 'none'], 'a removed app goes');
+                app._apps = undefined; eq(/&hmi=ID[78]&apps=none$/.test(app._feedUrl()), true, 'kept over a restart');
+                app._dataDir = dirWas; app._cluster = undefined; app._apps = undefined;
+            }
+            // 3.6.6: BCS Cluster's theme, once a run, only with BCS Cluster on the car
+            {
+                const dirWas = app._dataDir, shmWas = process.env.BCS_THEME_DIR, shm = fs.mkdtempSync(path.join(os.tmpdir(), 'bcs-shm-')); app._dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bcs-ct-')); process.env.BCS_THEME_DIR = shm;
+                const fresh = () => { app._cluster = undefined; app._apps = undefined; app._theme = undefined; app._themeHeard = false; }, put = (n, s) => fs.writeFileSync(path.join(shm, n), s);
+                const said = (inst, busy) => { app._ensureFeed({ busy: !!busy, sources: [], components: [{ id: 'bcs_cluster_theme', kind: 'app', installed: inst }] }); return (/&ct=([^&]*)/.exec(app._feedUrl()) || [])[1]; };
+                fresh(); put('bcs-theme-cluster-7.json', '{"theme":"anya","at":5}');
+                eq([said(null), said('1.49.0', true)], [undefined, undefined], 'no BCS Cluster, or the updater at work: no theme said');
+                eq(said('1.49.0'), 'anya', 'the theme BCS Cluster shows'); put('bcs-theme-cluster-7.json', '{"theme":"eve","at":9}'); eq(said('1.49.0'), 'anya', 'one word a run: the address does not change with each theme tried');
+                fresh(); eq(/&apps=bcs_cluster_theme:1\.49\.0&ct=anya(&|$)/.test(app._feedUrl()), true, 'kept over a restart'); eq(said('1.49.0'), 'eve', 'the next start says the new one');
+                fresh(); fs.unlinkSync(path.join(shm, 'bcs-theme-cluster-7.json')); eq(said('1.49.0'), 'eve', 'BCS Cluster not started yet: the last one');
+                put('bcs-theme-cluster-8.json', '{"theme":"x&vin=1","at":9}'); put('bcs-theme-cluster-9.json', '{"the'); fs.symlinkSync('/etc/passwd', path.join(shm, 'bcs-theme-cluster-10.json')); eq(said('1.49.0'), 'eve', 'anything else is not taken');
+                put('bcs-theme-cluster-7.json', '{"theme":"mroad","at":0}'); eq(said('1.49.0'), 'mroad', 'found once it is there'); eq(said(null), undefined, 'BCS Cluster removed: no theme');
+                if (shmWas === undefined) { delete process.env.BCS_THEME_DIR; } else { process.env.BCS_THEME_DIR = shmWas; }
+                app._dataDir = dirWas; fresh();
             }
             app._stats.seed = seedWas;
             app._packageJson = pjWas;
@@ -1524,7 +1550,7 @@ function runWidgetsExtra() {
         eq(sent.map(secretless), [{ op: 'uninstall', id: 'doom', tools: ['mgu-renderd'] }], 'as the drawn Remove all does');
         {   // Settings > Theme: the look is kept and drawn
             const lf = path.join(DATA, 'look'), had = require('fs').existsSync(lf) ? require('fs').readFileSync(lf, 'utf8') : null;
-            eq(app._drawnModel().look, 'xmas', 'BCS Christmas by default');
+            eq(app._drawnModel().look, 'newyear', 'Happy New Year by default');
             app._act({ do: 'look', id: 'red' });
             eq([app._drawnModel().look, require('fs').readFileSync(lf, 'utf8')], ['red', 'red'], 'the look chosen is kept');
             app._act({ do: 'look', id: 'carbon' });
@@ -2759,8 +2785,42 @@ function runPaging() {
     });
 }
 
+/* 3.7.0: BCS's own server beside GitHub, then in its place, and back (src/bcs_ota.js; the updater's part is in ota/test/e2e.mjs). */
+function checkOta() {
+    const { OTA_URL, OTA_MOVED } = require(path.join(SRC, 'bcs_config.js'));
+    const keep = ['_dataDir', '_connected', '_halted', '_bcsSourceAttempted', '_otaTried', '_otaHolds', '_feedOn', '_moreBudget', '_stForSources'].map((k) => [k, app[k]]);
+    const statId = app._stats._id;
+    app._dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bcs-ota-'));
+    fs.writeFileSync(path.join(app._dataDir, 'updater-secret'), 'x');
+    app._connected = true; app._halted = false; app._feedOn = false; app._moreBudget = 0;
+    app._otaTried = null; app._otaHolds = false;
+    app._stats._id = '0b0e7c52-4c3e-4f1d-9d38-0123456789ab';
+    const srcs = app._wantedSources().map((e, i) => ({ id: `w${i}`, label: e[0], type: e[1] === 'https' ? 'https' : 'github', status: 'ok' }));
+    const ghCount = srcs.filter((x) => OTA_MOVED.indexOf(x.label) >= 0).length;
+    eq(ghCount >= 2, true, 'BCS\'s GitHub sources are wanted at first');
+    const state = (more, comps) => ({ busy: false, updater: { version: '10.0.2' }, unit: { hmi: HMI }, sources: srcs.concat(more || []), components: comps || [] });
+    const step = (st) => { const n = sent.length; app._bcsSourceAttempted = Object.create(null); srcs.forEach((x) => { app._bcsSourceAttempted[x.label.toLowerCase()] = true; }); app._ensureBcsSources(st); return sent.slice(n).map(secretless); };
+    eq(step(state()), [], 'a car that is not activated asks nothing of the server');
+    fs.writeFileSync(path.join(app._dataDir, 'lock-ok'), '1');
+    eq(step(state()), [{ op: 'source-add', type: 'https', url: OTA_URL }], 'activated: the server goes in');
+    const srv = (status) => ({ id: 'srv', type: 'https', label: OTA_URL, status: 'ok', codes: status ? [{ id: 'aaaaaaaa', last4: '89ab', ok: true, status }] : [] });
+    eq(step(state([srv()])), [{ op: 'code-add', source: 'srv', code: app._stats.id() }]);
+    eq(step(state([srv('Active')])), [], 'not turned on for this car: GitHub stays');
+    eq(app._wantedSources().length, srcs.length);
+    const first = srcs.find((x) => OTA_MOVED.indexOf(x.label) >= 0);
+    eq(step(state([srv('Active, move')])), [{ op: 'source-remove', id: first.id }], 'turned on');
+    eq(app._wantedSources().length, srcs.length - ghCount, 'and GitHub is not added back');
+    eq(app._wantedSources().some((e) => e[0] === 'bimmer-lab/apps'), true, 'community sources stay');
+    step(state([srv('Active')]));
+    eq(app._wantedSources().length, srcs.length, 'turned off again: GitHub is wanted again');
+    eq(require(path.join(SRC, 'store_ui.js')).isBcsSource({ label: OTA_URL }), true, 'the server\'s address is on no screen');
+    keep.forEach(([k, v]) => { app[k] = v; });
+    app._stats._id = statId;
+}
+
 /* 3.4.54, 3.4.59: the car's own VIN, read from the head unit (src/bcs_vin.js) and sent on the feed. */
 function runVin() {
+    checkOta();
     const fs2 = require('fs');
     const os2 = require('os');
     const feedAdds = () => sent.map(secretless).filter((x) => x.op === 'source-add' && x.type === 'https' && /workers\.dev\/v1\/feed\.json/.test(x.url || ''));

@@ -3,7 +3,7 @@
  * BCS Store's looks, the choice in Settings > Theme. One layout for all (3.5, src/bcs_ui.js); each has its colours (ui):
  *
  *   titan  Titanium         graphite with light titanium buttons, no backdrop photo (the lightest to draw)
- *   xmas   White Christmas  the default: midnight blue and gold over the snowy backdrop, string lights on the cards
+ *   newyear Happy New Year  the default: night blue, silver and the M4's red over Kuala Lumpur's fireworks (3.6.7, in White Christmas's place)
  *   red    Performance Red  black and red, the M4 GT3 backdrop
  *   carbon Luxury Carbon    black carbon fibre, gold buttons
  *
@@ -18,9 +18,9 @@ const LOOKS = {
     titan: { id: 'titan', name: 'Titanium', theme: 'm_titan', accent: '#5aaeeb', photo: '',
         ui: { bg: '#0a0c0f', rail: '#101317', surf: '#14181d', surf2: '#171c22', surfSolid: '#14181d', surf2Solid: '#171c22', btn: '#262d36', btn2: '#2e3640',
             text: '#f3f5f7', soft: '#d3d9e0', dim: '#a3adb8', p: ['#eef1f5', '#d9dfe6'], pt: '#0e1115', a: '#5aaeeb', scrim: 0, swatch: '#0a0c0f' } },
-    xmas: { id: 'xmas', name: 'White Christmas', theme: 'm_xmas', accent: '#e8c25a', photo: 'xmas',
-        ui: { bg: '#050b1c', rail: '#0f2440', surf: '#0d2039e6', surf2: '#112847eb', surfSolid: '#0d2039', surf2Solid: '#112847', btn: '#23416a', btn2: '#2c5183',
-            text: '#f4f8fd', soft: '#dbe6f4', dim: '#b4c6de', p: ['#ffe4a0', '#d6aa58'], pt: '#17120a', a: '#f0cf74', scrim: 0.42, swatch: '#0f2440' } },
+    newyear: { id: 'newyear', name: 'Happy New Year', theme: 'm_newyear', accent: '#9cc8ff', photo: 'newyear',
+        ui: { bg: '#030a20', rail: '#081a45', surf: '#07173ce0', surf2: '#0a1d49e6', surfSolid: '#07173c', surf2Solid: '#0a1d49', btn: '#1a3773', btn2: '#26498f',
+            text: '#ffffff', soft: '#dfe8f8', dim: '#b3c3e2', p: ['#e8213a', '#ab0c22'], pt: '#ffffff', a: '#dfe7f2', scrim: 0.22, swatch: '#081a45' } },
     red: { id: 'red', name: 'Performance Red', theme: 'm_red', accent: '#ff4560', photo: 'red',
         ui: { bg: '#050506', rail: '#0c0c0d', surf: '#141416e6', surf2: '#19191ceb', surfSolid: '#141416', surf2Solid: '#19191c', btn: '#2a2a2f', btn2: '#35353b',
             text: '#ffffff', soft: '#dedee2', dim: '#a9abb3', p: ['#e4002b', '#c10024'], pt: '#ffffff', a: '#ff4560', scrim: 0.2, swatch: '#0c0c0d' } },
@@ -28,8 +28,8 @@ const LOOKS = {
         ui: { bg: '#050505', rail: '#0d0d0e', surf: '#151516e6', surf2: '#1a1a1beb', surfSolid: '#151516', surf2Solid: '#1a1a1b', btn: '#2b2a27', btn2: '#393630',
             text: '#f7f4ee', soft: '#e2ddd3', dim: '#b3ada1', p: ['#ecd39a', '#c19a52'], pt: '#17120a', a: '#d4b36a', scrim: 0.2, swatch: '#0d0d0e' } }
 };
-const ORDER = ['titan', 'xmas', 'red', 'carbon'];
-const DEFAULT = 'xmas';        // a car that chose BCS Blue before 3.4.25 has no such look now and gets this one
+const ORDER = ['titan', 'newyear', 'red', 'carbon'];
+const DEFAULT = 'newyear';     // a car that chose a look that is gone (White Christmas, BCS Blue) gets this one
 let current = LOOKS[DEFAULT];
 
 const known = (id) => Object.prototype.hasOwnProperty.call(LOOKS, id);

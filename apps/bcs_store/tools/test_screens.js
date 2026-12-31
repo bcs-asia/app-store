@@ -580,18 +580,18 @@ eq(rowIds(f), ['wifi', 'usb', 'phone', 'sources', 'system', 'accounts', 'prefer'
 eq(rowIds(screen('settings', {}, { uplink: null, web: null, proxy: null, tokens: null })), ['usb', 'sources', 'system'], 'only USB, Sources and System without the uplink, the phone page, the proxy and accounts');
 f.values.pages.items.forEach((i) => eq(i.act.do, ['sources', 'usb'].indexOf(i.id) >= 0 ? 'tab' : 'open', `${i.id} opens its page`));
 eq([rowOf(f, 'usb').sub, rowOf(screen('settings', {}, { sources: [] }), 'usb').sub], ['USB STICK', 'Plug in a stick to begin']);
-// the looks: Titanium, White Christmas (the default), Performance Red and Luxury Carbon; the one in use is marked, the others a tap away
+// the looks: Titanium, Happy New Year (the default), Performance Red and Luxury Carbon; the one in use is marked, the others a tap away
 const looks = (g) => g.values.themes.items.map((i) => [i.title, i.selected, i.act]);
-eq(looks(f), [['Titanium', false, { do: 'look', id: 'titan' }], ['White Christmas', true, null], ['Performance Red', false, { do: 'look', id: 'red' }], ['Luxury Carbon', false, { do: 'look', id: 'carbon' }]], 'White Christmas is the default');
+eq(looks(f), [['Titanium', false, { do: 'look', id: 'titan' }], ['Happy New Year', true, null], ['Performance Red', false, { do: 'look', id: 'red' }], ['Luxury Carbon', false, { do: 'look', id: 'carbon' }]], 'White Christmas is the default');
 eq(looks(screen('settings-titan')).filter((l) => l[1]).map((l) => l[0]), ['Titanium']);
 eq(looks(screen('settings-red')).filter((l) => l[1]).map((l) => l[0]), ['Performance Red']);
 // the look in use sets the screen's theme and the accent
 {
     const look = require('../src/bcs_look.js');
     const stOf = (lk) => require('../src/store_frame.js').layoutOf(fixture.model({ tab: 'settings', stack: [{ name: 'main' }], look: lk }), { layout: ID7.layout, textScale: ID7.scale }).st;
-    eq([stOf('xmas').theme, stOf('red').theme, stOf('carbon').theme], ['m_xmas', 'm_red', 'm_carbon'], 'each look has its screen theme');
+    eq([stOf('newyear').theme, stOf('red').theme, stOf('carbon').theme], ['m_newyear', 'm_red', 'm_carbon'], 'each look has its screen theme');
     eq([stOf('carbon').components.length - stOf('titan').components.length, stOf('red').components.length - stOf('titan').components.length, stOf('titan').theme], [1, 1, 'm_titan'], 'a backdrop in the photo looks, none in Titanium'); look.use('carbon'); eq(look.accent('#e4002b'), '#d4b36a'); look.use('red');
-    look.use('xmas'); eq(look.accent('#e4002b'), '#e8c25a', 'White Christmas uses warm gold'); look.use('blue'); eq(look.get().id, 'xmas', 'BCS Blue is gone: a car that chose it gets BCS White Christmas'); look.use('red'); eq(look.accent('#e4002b'), '#ff4560');
+    look.use('newyear'); eq(look.accent('#e4002b'), '#9cc8ff', 'Happy New Year uses ice blue'); look.use('xmas'); eq([look.known('xmas'), look.get().id], [false, 'newyear'], 'White Christmas is gone: a car that chose it gets Happy New Year'); look.use('blue'); eq(look.get().id, 'newyear', 'BCS Blue is gone: a car that chose it gets the default'); look.use('red'); eq(look.accent('#e4002b'), '#ff4560');
 }
 // Announcements: one at a time, NEW on the first showing, arrows only with more than one; Settings and its tab say what is new
 f = screen('news');

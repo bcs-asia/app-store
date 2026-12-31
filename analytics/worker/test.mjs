@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import worker, { shorten } from './src/index.js';
 import { monthsOn, today } from './src/cluster.js';
+import { said } from './src/apps.js';
 
 function d1() {
     const db = new DatabaseSync(':memory:');
@@ -469,7 +470,7 @@ test('BCS Cluster: six months from the first check-in, kept with the car, renewe
     const A = '3fa9c21b-0000-4000-8000-000000000001', B = '71d0e4aa-0000-4000-8000-000000000002', V = 'WBASAMPLE00E12345';
     const lic = async (id, more) => (await (await call(env, 'GET', `/v1/feed.json?id=${id}&v=3.6.1&hmi=ID7${more}`)).json()).components.map((c) => c.id).filter((x) => /^bcs-lic-/.test(x));
     const api = async (what, b, tok) => { const r = await call(env, b ? 'POST' : 'GET', `/api/cluster${what}`, b || undefined, { authorization: `Bearer ${tok || 's3cret'}` }); return [r.status, await r.json()]; };
-    const t = today(Math.floor(Date.now() / 1000)), six = monthsOn(t, 6);
+    const t = today(Math.floor(Date.now() / 1000)), six = monthsOn(t, 6), year = monthsOn(t, 12);
     assert.deepEqual([monthsOn('20261226', 6), monthsOn('20270831', 6)], ['20270626', '20280229']);
     assert.deepEqual(await lic(A, ''), [], 'a Store that does not say so hears nothing'); assert.deepEqual(await lic(A, '&cl=x'), []);
     assert.deepEqual(await lic(A, '&cl=1.30.0'), [`bcs-lic-cluster-on-${six}`]);
@@ -484,11 +485,89 @@ test('BCS Cluster: six months from the first check-in, kept with the car, renewe
     assert.equal((await api('', null, 'no'))[0], 401); assert.equal((await api('/off', { id: V }, 'no'))[0], 401);
     let [, d] = await api(''); assert.deepEqual([d.installed, d.active, d.expired, d.off, d.cars[0].id, d.cars[0].vin], [1, 0, 1, 0, 'c0c0c0c0', V]); assert.ok(!JSON.stringify(d).includes(C), 'never the whole id');
     assert.equal((await api('/search', { q: 'e12345' }))[1].cars.length, 1); assert.equal((await api('/search', { q: 'C0C0' }))[1].cars.length, 1); assert.equal((await api('/search', { q: '%%%' }))[0], 400); assert.equal((await api('/search', { q: 'zzz' }))[1].cars.length, 0);
-    assert.deepEqual((await api('/renew', { id: 'C0C0C0C0' }))[1].ends, six, 'over: from today'); assert.equal((await api('/renew', { id: V }))[1].ends, monthsOn(six, 6), 'not over: from its last day');
-    assert.equal((await api('/off', { id: V }))[1].off, 1); assert.deepEqual(await lic(C, '&cl=1.30.1'), [`bcs-lic-cluster-off-${monthsOn(six, 6)}`]); assert.equal((await api('/on', { id: 'c0c0c0c0' }))[1].off, 0);
+    assert.deepEqual((await api('/renew', { id: 'C0C0C0C0' }))[1].ends, year, 'over: from today'); assert.equal((await api('/renew', { id: V, from: '20260701' }))[0], 409, 'a page from before the renewal'); assert.equal((await api('/renew', { id: V, from: year }))[1].ends, monthsOn(t, 24), 'not over: from its last day');
+    [, d] = await api(''); assert.deepEqual([d.cars[0].trial, d.cars[0].next], [false, monthsOn(t, 36)]);
+    assert.equal((await api('/off', { id: V }))[1].off, 1); assert.deepEqual(await lic(C, '&cl=1.30.1'), [`bcs-lic-cluster-off-${monthsOn(t, 24)}`]); assert.equal((await api('/on', { id: 'c0c0c0c0' }))[1].off, 0);
     assert.equal((await api('/renew', { id: V, ends: '2027-02-30' }))[0], 400); assert.equal((await api('/renew', { id: V, ends: '2028-01-31' }))[1].ends, '20280131'); assert.deepEqual(await lic(C, '&cl=1.30.1'), ['bcs-lic-cluster-on-20280131']);
     assert.equal((await api('/off', { id: 'c0c0' }))[0], 400); assert.equal((await api('/off', { id: 'ffffffff' }))[0], 404); assert.equal((await api('/x', { id: V }))[0], 404);
     const page = await call(env, 'GET', '/cluster'); assert.equal(page.status, 200); assert.match(await page.text(), /BCS Cluster licenses/);
     // the database without the new table: the feed answers as before
     env.DB.raw.exec('DROP TABLE clusters'); assert.deepEqual(await lic(C, '&cl=1.30.1'), []);
+});
+
+test('All apps: what each car has, by app and by the country of its first check-in', async () => {
+    const env = { DB: d1(), DASH_TOKEN: 's3cret', GET_RAW: async () => new Response('{"items":[]}') };
+    const A = 'aaaa0001-0000-4000-8000-000000000001', B = 'bbbb0002-0000-4000-8000-000000000002', C = 'cccc0003-0000-4000-8000-000000000003', V = 'WBASAMPLE00E12345';
+    const feed = async (id, v, more, cf) => { const r = await call(env, 'GET', `/v1/feed.json?id=${id}&v=${v}&hmi=ID7${more}`, undefined, {}, cf); assert.equal(r.status, 200); env.DB.raw.exec('UPDATE installs SET last_seen = last_seen - 60'); };
+    const api = async (what, b, tok) => { const r = await call(env, b ? 'POST' : 'GET', `/api/apps${what}`, b || undefined, { authorization: `Bearer ${tok || 's3cret'}` }); return [r.status, await r.json()]; };
+    const count = async () => Object.fromEntries((await api(''))[1].apps.map((a) => [a.id, a.cars]));
+    assert.deepEqual(said('bcs_nav:1.8.41,bcs_nav:1,evil:1.0,bcs_x:<b>,bcs_engine_dev:0.1.0,bcs_store:3.6.5', null), { list: [['bcs_nav', '1.8.41']], whole: true });
+    assert.deepEqual(said('bcs_engine:0.2.1,bcs_youtube8:1.3.2', null).list, [['bcs_engine', '0.2.1'], ['bcs_youtube', '1.3.2']], 'BCS TUBE is one app on both iDrives');
+    assert.deepEqual([said(null, null), said('', 'x'), said('rubbish', null), said('none', '1.0')], [null, null, null, { list: [], whole: true }]);
+    await feed(A, '3.6.5', '&cl=1.36.1&apps=bcs_cluster_theme:1.36.1,bcs_nav:1.8.41', { country: 'MY', city: 'Kuala Lumpur' });
+    await feed(B, '3.6.4', '&cl=1.36.0', { country: 'SG', city: 'Singapore' });
+    await feed(C, '3.6.4', '', {});
+    assert.deepEqual(await count(), { bcs_store: 3, bcs_cluster_theme: 2, bcs_nav: 1, bcs_youtube: 0 });
+    let [, d] = await api('');
+    assert.deepEqual([d.cars, d.reporting, d.countries.map((c) => [c.k, c.n.bcs_store, c.n.bcs_nav || 0]).sort()], [3, 1, [['', 1, 0], ['MY', 1, 1], ['SG', 1, 0]]]);
+    assert.deepEqual(d.apps[1].versions, [{ v: '1.36.1', n: 1 }, { v: '1.36.0', n: 1 }]);
+    // it drives abroad: installed from Malaysia all the same; NAV updated, Cluster removed, TUBE new
+    await feed(A, '3.6.5', `&cl=1.36.1&apps=bcs_nav:1.8.42,bcs_youtube:1.0.23&vin=${V}`, { country: 'TH', city: 'Hat Yai' });
+    assert.deepEqual(await count(), { bcs_store: 3, bcs_cluster_theme: 1, bcs_nav: 1, bcs_youtube: 1 });
+    const cars = async (b) => (await api('/cars', b))[1].cars;
+    let [a] = await cars({ q: 'E12345' });
+    assert.deepEqual([a.id, a.country, a.city, a.nowIn, a.reports, a.apps.map((x) => x.title + ' ' + x.v)], ['aaaa0001', 'MY', 'Kuala Lumpur', 'TH', true, ['BCS NAV 1.8.42', 'BCS TUBE 1.0.23']]);
+    assert.deepEqual([(await cars({ app: 'bcs_cluster_theme' })).map((x) => x.id), (await cars({ country: 'SG' })).map((x) => x.id), (await cars({ country: '-' })).map((x) => x.id), (await cars({})).length, (await cars({ app: 'bcs_nav', country: 'SG' })).length], [['bbbb0002'], ['bbbb0002'], ['cccc0003'], 3, 0]);
+    // the same car under a new install id counts once; an older Store's word takes nothing away
+    await feed(B, '3.6.5', `&apps=bcs_nav:1.8.42&vin=${V}`, { country: 'SG' });
+    assert.deepEqual(await count(), { bcs_store: 3, bcs_cluster_theme: 0, bcs_nav: 1, bcs_youtube: 0 });
+    await feed(B, '3.6.4', '&cl=1.36.1'); assert.equal((await count()).bcs_nav, 1);
+    await feed(B, '3.6.5', '&apps=none'); assert.deepEqual([(await count()).bcs_nav, (await count()).bcs_cluster_theme], [0, 0]);
+    await feed(B, '3.6.5', '&apps=bcs_engine:0.2.0'); assert.equal((await api(''))[1].apps[4].title, 'BCS Engine', 'a new app shows by itself');
+    for (const [p, b] of [['', null], ['/cars', {}]]) { assert.equal((await api(p, b, 'no'))[0], 401); }
+    assert.equal((await api('/cars', { q: 'ab' }))[0], 400); assert.equal((await api('/x', {}))[0], 404);
+    assert.ok(!JSON.stringify([await cars({}), (await api(''))[1]]).includes(A), 'never the whole id');
+    assert.match(await (await call(env, 'GET', '/apps')).text(), /BCS apps installed/);
+    // cars from before the tables, and the file run once more
+    env.DB.raw.exec('DELETE FROM origins; DELETE FROM app_installs'); env.DB.raw.exec(readFileSync(new URL('./schema.sql', import.meta.url), 'utf8'));
+    assert.deepEqual([(await cars({ q: 'aaaa' }))[0].country, (await count()).bcs_cluster_theme], ['TH', 1]);
+    await call(env, 'POST', '/v1/optout', { v: 1, id: A }); assert.equal(env.DB.raw.prepare('SELECT (SELECT COUNT(*) FROM origins WHERE install_id = ?1) + (SELECT COUNT(*) FROM app_installs WHERE install_id = ?1) AS n').get(A).n, 0);
+    env.DB.raw.exec('DROP TABLE app_installs'); await feed(B, '3.6.5', '&apps=bcs_nav:1.0.0'); assert.equal((await api(''))[0], 503);
+});
+
+test('BCS Cluster themes: one a car, the most used first', async () => {
+    const env = { DB: d1(), DASH_TOKEN: 's3cret', GET_RAW: async () => new Response('{"items":[]}') }, id = (n) => `aaaa000${n}-0000-4000-8000-00000000000${n}`;
+    const feed = async (n, more) => { const r = await call(env, 'GET', `/v1/feed.json?id=${id(n)}&v=3.6.6&hmi=ID7${more}`); assert.equal(r.status, 200); env.DB.raw.exec('UPDATE installs SET last_seen = last_seen - 60'); };
+    const get = async () => (await (await call(env, 'GET', '/api/apps', undefined, { authorization: 'Bearer s3cret' })).json()).themes, top = async () => (await get()).list.filter((t) => t.cars).map((t) => [t.title, t.cars]);
+    const C = '&cl=1.49.0&apps=bcs_cluster_theme:1.49.0';
+    assert.deepEqual([(await get()).cars, (await get()).list.length], [0, 8], 'every theme is listed, with no car too');
+    await feed(1, `${C}&ct=eve`); await feed(2, `${C}&ct=anya`); await feed(3, `${C}&ct=eve`); await feed(4, C); await feed(5, '&apps=bcs_nav:1.0.0&ct=eve');
+    assert.deepEqual(await top(), [['Blue Racer Eve', 2], ['Pink Racer Anya', 1]], 'only cars with BCS Cluster');
+    await feed(3, `${C}&ct=anya`); assert.deepEqual(await top(), [['Pink Racer Anya', 2], ['Blue Racer Eve', 1]], 'a change moves the car');
+    await feed(3, C); await feed(3, `${C}&ct=%3Cb%3E`); await feed(3, `${C}&ct=${'x'.repeat(40)}`); assert.equal((await top())[0][1], 2, 'nothing said, or rubbish: the last one stays');
+    await feed(2, `${C}&ct=new_look`); assert.deepEqual((await top()).map((t) => t[0]).sort(), ['Blue Racer Eve', 'Pink Racer Anya', 'new look'], 'a new theme shows by itself');
+    await feed(1, '&apps=none'); assert.deepEqual((await top()).some((t) => t[0] === 'Blue Racer Eve'), false, 'BCS Cluster removed');
+    await call(env, 'POST', '/v1/optout', { v: 1, id: id(3) }); assert.equal(env.DB.raw.prepare('SELECT COUNT(*) AS n FROM cluster_themes WHERE install_id = ?').get(id(3)).n, 0);
+    env.DB.raw.exec('DROP TABLE cluster_themes'); await feed(2, `${C}&ct=eve`); assert.equal(await get(), null, 'the table not made yet: the page works without it');
+});
+
+test('season: the picture of the country the car is online from, only to Stores that know it', async () => {
+    const env = { DB: d1(), DASH_TOKEN: 's3cret', GET_RAW: async () => new Response('{"items":[]}') };
+    const feed = async (v, country) => (await (await call(env, 'GET', `/v1/feed.json?id=${ID}&v=${v}&hmi=ID7`, undefined, {}, { country })).json()).components.filter((c) => /^bcs-season/.test(c.id));
+    const sg = await feed('3.6.8', 'SG'); assert.ok(sg.length >= 2); assert.match(sg[0].id, /^bcs-season-sg-1of\d$/); assert.equal(sg[0].icon, 'https://x.example/season/sg-1.png');
+    assert.deepEqual([(await feed('3.6.7', 'SG')).length, (await feed('', 'SG')).length, (await feed('3.6.8', 'MY')).length, (await feed('3.6.8', undefined)).length, (await feed('3.6.8', 'constructor')).length], [0, 0, 0, 0, 0]);
+    assert.equal((await feed('3.10.0', 'JP'))[0].id.slice(0, 13), 'bcs-season-jp');
+    const { createHash } = await import('node:crypto'), { PICS } = await import('./src/season_pics.js'); assert.equal(Object.keys(PICS).length, 29);
+    for (const cc of Object.keys(PICS)) { PICS[cc].sha.forEach((sha, i) => { const b = readFileSync(new URL(`./public/season/${cc.toLowerCase()}-${i + 1}.png`, import.meta.url)); assert.ok(b.length <= 128 * 1024); assert.equal(createHash('sha256').update(b).digest('hex'), sha); }); }
+});
+
+test('season: one car shown another country, from the page', async () => {
+    const env = { DB: d1(), DASH_TOKEN: 's3cret', GET_RAW: async () => new Response('{"items":[]}') }, auth = { authorization: 'Bearer s3cret' };
+    const feed = async () => ((await (await call(env, 'GET', `/v1/feed.json?id=${ID}&v=3.6.8&hmi=ID7`, undefined, {}, { country: 'MY' })).json()).components.find((c) => /^bcs-season/.test(c.id)) || {}).icon;
+    const set = async (b) => { const r = await call(env, 'POST', '/api/season', b, auth); return [r.status, (await r.json()).tests]; }, code = ID.slice(0, 8);
+    assert.equal((await call(env, 'GET', '/api/season')).status, 401); assert.equal((await call(env, 'POST', '/api/season', { id: code, country: 'SG' })).status, 401);
+    assert.equal((await set({ id: code, country: 'SG' }))[0], 404, 'no such car yet'); assert.equal(await feed(), undefined, 'Malaysia: the Store\'s own');
+    assert.deepEqual(await set({ id: code.toUpperCase(), country: 'SG' }), [200, [{ id: code, country: 'SG' }]]); assert.equal(await feed(), 'https://x.example/season/sg-1.png');
+    assert.equal((await set({ id: code, country: 'MY' }))[0], 400); assert.equal((await set({ id: 'x', country: 'SG' }))[0], 400);
+    assert.deepEqual(await set({ id: code, country: '' }), [200, []]); assert.equal(await feed(), undefined);
 });
