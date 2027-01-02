@@ -24,7 +24,8 @@ Your car's 17-character chassis number (VIN) is sent to BCS's server with each c
 so BCS staff can identify which car an install belongs to: to activate it, to find it if you contact them for help, or if it turns
 out to have been installed without BCS's authorization. The VIN comes from the technician who set the car up (with the BCS
 Installer) or, when there is none, is read by the Store from the head unit itself. BCS staff can also enter the VIN you give them,
-with the car code the Store shows, when they activate your car.
+with the car code the Store shows, when they activate your car. BCS's own team can send both through a private
+Telegram bot, so they also pass through Telegram; the bot keeps a record of who asked and what was decided.
 
 ## Updates from BCS's own server
 

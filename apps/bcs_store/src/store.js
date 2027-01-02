@@ -121,7 +121,9 @@ const APP_ID = WHICH.ID;
 const RETIRED_SOURCE = new RegExp('^(bcs-develop/|bcs-asia/bcs-apps$|' + ['eroobeeroo/idrive7-apps', 'arefahmad/idrive7-apps', 'nickgcode/idrive7-apps',
     'aurelmarius/bmw-games', 'isaakbruno2/carplay-map-cluster', 'istt1899/x3', 'waliworld/MGU-Styles2',
     // 3.7.3, the owner's word: repositories that offer other people's apps over again. What a car has from them goes to the original's source by its id and title
-    'Acmilangr365/idrive7-apps', 'aidac/apps'].map((r) => r.replace(/[/-]/g, '\\$&') + '$').join('|') + ')', 'i');
+    'Acmilangr365/idrive7-apps', 'aidac/apps',
+    // 3.7.6, the owner's word: gone from GitHub (HTTP 404 on the car), and its error covered the Store's status line
+    'idrive-labs/mgu-apps'].map((r) => r.replace(/[/-]/g, '\\$&') + '$').join('|') + ')', 'i');
 // [repo, channel]: BCS's own source first, then the community feeds BCS Store adds when they are missing
 /* [repo, channel, head unit (optional: only for cars with that head unit)]; channel 'https' means repo is actually a direct
  * release-asset URL (added as an https source, not a github one) - see _ensureBcsSources. */
@@ -166,8 +168,7 @@ const BCS_SOURCES = [
     // (3.4.16: waliworld/MGU-Styles2 dropped: HTTP 404 on the car)
     // 3.4.13: waliworld's Beem-Net, a web browser for iDrive 7 and 8 (releases; beta)
     ['waliworld/Beem-Net', 'releases'],
-    // 3.4.21: iDrive Labs' apps (Sideways drift telemetry; iDrive 7 and 8; releases catalog) and NamelsMissing's apps (heating, cluster lyrics, light flasher...; iDrive 7; built from the main branch)
-    ['idrive-labs/mgu-apps', 'releases'],
+    // 3.4.21: NamelsMissing's apps (heating, cluster lyrics, light flasher...; iDrive 7; built from the main branch)
     ['NamelsMissing/mgu-apps', 'branch:main'],
     // 3.4.22: more community sources found in the AQ MGU audit (read and checked for a Store catalog; the third item says which head unit)
     ['alexp50/bmw-apps', 'releases'],                       // ambient studio, drive HUD, ADAS probe...
