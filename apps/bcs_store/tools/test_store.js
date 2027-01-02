@@ -770,7 +770,7 @@ function run() {
         app._bcsSourceAttempted = Object.create(null);
         const wasConnected = app._connected;
         app._connected = true;
-        const stSources = { busy: false, unit: { hmi: 'ID7' }, sources: [{ id: 'a', label: 'bcs-develop/bcs-store' }, { id: 'b', label: 'bcs-develop/bcs-mgu-apps' }, { id: 'r1', label: 'nickgcode/idrive7-apps' }, { id: 'r2', label: 'aurelmarius/bmw-games' }, { id: 'k1', label: 'aurelmarius/bmw-apps' },
+        const stSources = { busy: false, unit: { hmi: 'ID7' }, sources: [{ id: 'a', label: 'bcs-develop/bcs-store' }, { id: 'b', label: 'bcs-develop/bcs-mgu-apps' }, { id: 'r1', label: 'idrive-labs/mgu-apps' }, { id: 'r2', label: 'aurelmarius/bmw-games' }, { id: 'k1', label: 'aurelmarius/bmw-apps' },
             { id: 'c', label: 'bcs-asia/app-store' }] };
         app._ensureBcsSources(stSources);
         app._ensureBcsSources(stSources);
@@ -1308,7 +1308,7 @@ function run() {
             const mm = app._moreModel();
             // BCS_SOURCES minus CORE_SOURCES, counting only this HMI's own sources (the ID7-only and ID8-only ones are
             // mutually exclusive, so the two HMIs wait on a different number; see store.js's _wantedSources)
-            eq([mm.pending, mm.loading], [HMI === 'ID8' ? 17 : 30, false], `${HMI === 'ID8' ? 17 : 30} sources wait, nothing loads`);
+            eq([mm.pending, mm.loading], [HMI === 'ID8' ? 16 : 29, false], `${HMI === 'ID8' ? 16 : 29} sources wait, nothing loads`);
             const sui = require('../src/store_ui.js');
             const vm = (more, view) => sui.view({ st: Object.assign({ components: [], catalog: { checking: false }, online: true, busy: null }, stSources), connected: true, secret: true, version: 'x', look: 'red', stack: [{ name: 'main' }], tab: 'store', filter: 'all',
                 view, held: null, more, news: { count: 0, unseen: 0, index: 0, item: null, error: '', busy: false }, checking: false, language: 'en' }).values.grid;
@@ -1339,7 +1339,7 @@ function run() {
             // a partial list of the waiting sources' names (not every one: some of these 20 are ID7-only, so fewer of them
             // are among the sources ID8 waits on)
             eq(sent.filter((x) => x.op === 'source-add' && /mlurker|dwz365365|Vizualyse|sas46|jsbaughman|Beem-Net|idrive-labs|NamelsMissing|alexp50|pinguinooo|hexlay|iAbadia|Impossible43|alexpereap|HasMan|BMWEnthusiastUK|mistergahan|MaxxxFoka|ALMSTRA|robertnisipeanu\/idrive-apps/.test(x.repo || '')).length,
-                HMI === 'ID8' ? 11 : 20, `${HMI === 'ID8' ? 11 : 20} of them, each asked for once`);
+                HMI === 'ID8' ? 10 : 19, `${HMI === 'ID8' ? 10 : 19} of them, each asked for once`);
             app._spinStop();
         }
         {
@@ -1616,6 +1616,7 @@ function runWidgetsExtra() {
             eq(nChecks() - c0, 0, 'opened while the car is offline: no check');
             app._setVisible(false);
             app._st = Object.assign({}, wasSt, { online: true });
+            app._openCheckedAt = 0;      // (on a slow machine an earlier opening's own check, 3 s later, has run by now)
             const realTO = global.setTimeout, later = [];
             global.setTimeout = (fn, ms) => { later.push([fn, ms]); return { unref() {} }; };
             app._setVisible(true);

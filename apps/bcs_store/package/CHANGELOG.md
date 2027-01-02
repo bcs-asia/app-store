@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.7.6
+
+- The community source idrive-labs/mgu-apps is gone: it no longer exists on GitHub, so every check ended in "Check failed ... HTTP 404". The Store also takes it
+  off cars that have it.
+
 ## 3.7.3
 
 - Community sources: two that offered copies of other people's apps are gone (Acmilangr365, aidac); the originals stay. New: Paget96 Garage (iDrive 7 and 8) and
